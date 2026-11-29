@@ -11,7 +11,7 @@ import { Input, Select, Field, Textarea } from '../../../components/common/contr
 import Modal from '../../../components/common/Modal';
 import TimeSelect from '../../../components/common/TimeSelect';
 import ChuyenPicker from '../../../components/common/ChuyenPicker';
-import { listChuyen, getVaiTem, suaVaiTem, suaTem, reprintTem, getTemLabel, listToIn, datKhoaTem, huyLaiErpTem } from '../../../services/productionService';
+import { listChuyen, getVaiTem, suaTem, reprintTem, getTemLabel, listToIn, datKhoaTem, huyLaiErpTem } from '../../../services/productionService';
 import { listUserOptions } from '../../../services/userService';
 import SearchableSelect from '../../../components/common/SearchableSelect';
 import NhieuNguoiSelect from '../../../components/common/NhieuNguoiSelect';
@@ -643,12 +643,7 @@ export default function DanhSachTemView({
       />
       <Pagination page={meta.page} totalPages={meta.totalPages} total={meta.total} onPage={setPage} />
 
-      <TemPanel tem={tem} onClose={() => setTem(null)} laGiaCong={laGiaCong} layNhan={layNhan}
-        coSuaVai={coNutHuy && !!tem && !khoaVoiToi(tem)} laAdmin={laAdmin} show={show}
-        onDaLuuVai={(kq) => {
-          setTem((t) => (t ? { ...t, sl_vai_huy_tem: kq.huy, sl_vai_thieu_tem: kq.thieu } : t));
-          load();
-        }} />
+      <TemPanel tem={tem} onClose={() => setTem(null)} laGiaCong={laGiaCong} layNhan={layNhan} laAdmin={laAdmin} show={show} />
       {huy.modal}
       {moLai.modal}
       {huyLai.modal}
@@ -682,7 +677,7 @@ export default function DanhSachTemView({
 // ⚠⚠ Route đó gác `PROD_RUN`/`PROD_MONITOR` ⇒ trang GIA CÔNG (quyền RELEASE1/RELEASE2) gọi vào sẽ
 //    403 ⇒ chỉ trang Sản xuất truyền `layNhan`. Ngoài ra tem 13 vốn được in từ dữ liệu LỆNH
 //    (`printGiaCongVeTem`), không phải từ bản ghi tem, nên khối này cũng không đúng nguồn cho nó.
-function TemPanel({ tem, onClose, laGiaCong, layNhan, coSuaVai = false, laAdmin = false, show, onDaLuuVai }) {
+function TemPanel({ tem, onClose, laGiaCong, layNhan, laAdmin = false, show }) {
   const [nhan, setNhan] = useState(null);
   const [dangTai, setDangTai] = useState(false);
   const temId = tem?.id;
@@ -822,7 +817,7 @@ function TemPanel({ tem, onClose, laGiaCong, layNhan, coSuaVai = false, laAdmin 
         )}
 
         {!laGiaCong && layNhan && (
-          <KhoiVaiTem key={t.id} tem={t} choSua={coSuaVai && t.trang_thai !== 'HUY'} show={show} onDaLuu={onDaLuuVai} />
+          <KhoiVaiTem key={t.id} tem={t} />
         )}
 
         <div>
@@ -869,7 +864,8 @@ function TemPanel({ tem, onClose, laGiaCong, layNhan, coSuaVai = false, laAdmin 
 // 28/10/2026 (người dùng: "cho thêm sửa các thông tin trong phân công"): khối PHÂN CÔNG của RIÊNG tem này (ca trưởng ·
 //   chuyền trưởng · thợ in · tổ in) — đổ sẵn từ nhãn tem (`GET /production/tem/:id/label`: phân công riêng của tem nếu
 //   đã sửa, không thì của phiếu). Lưu = ghi đè riêng tem (không đổi phiếu / tem khác), rồi gửi lại ERP cùng IDMES.
-//   Vải hủy / thiếu KHÔNG ở đây — sửa ở khối "Vải hủy / thiếu" của panel tem (đã gửi lại ERP).
+//   29/11/2026: + VẢI HỦY / THIẾU của tem (trước sửa ở khối trong panel — nay khối đó chỉ hiện số). BE ghi sổ vải như cũ
+//   (`kiemVaiTem` / `ghiVaiTem`) rồi gửi SF0 1 lần cùng IDMES.
 const NGAY_CA_RE = /^\d{6}(C1|C2|C3|D1|D2|HC)$/;
 const PC_TRONG = { caTruongId: '', chuyenTruong: '', thoIn: '', toInId: '' };
 const chuanTho = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean).join(', ');
@@ -895,6 +891,12 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
   // SL BỔ SUNG do Công ty / Khách CỦA TEM (16/11/2026, mig 135 — theo từng tem). Chuỗi số; trống = không có.
   const [bsCty, setBsCty] = useState('');
   const [bsKhach, setBsKhach] = useState('');
+  // VẢI HỦY / THIẾU của tem (29/11/2026 — chuyển từ khối trong panel về đây). `vaiGoc` = `GET /production/tem/:id/vai`
+  //   (null = đang tải / lỗi). Ô để trống = 0 (bản cũ: xóa trống 1 ô ⇒ nút Lưu khóa im, người dùng tưởng không gửi ERP).
+  const [vaiGoc, setVaiGoc] = useState(null);
+  const [vHuy, setVHuy] = useState('');
+  const [vThieu, setVThieu] = useState('');
+  const [vDot, setVDot] = useState('');
   const temId = tem?.id;
   useEffect(() => {
     if (!tem) return;
@@ -907,6 +909,12 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
     if (!temId) return undefined;
     let song = true;
     setPcGoc(null); setPc(PC_TRONG); setChuyenGoc(''); setChuyenId(''); setGcGoc(null); setGc('');
+    setVaiGoc(null); setVHuy(''); setVThieu(''); setVDot('');
+    getVaiTem(temId).then((r) => {
+      if (!song) return;
+      const d = r.data || {};
+      setVaiGoc(d); setVHuy(String(Number(d.huy) || 0)); setVThieu(String(Number(d.thieu) || 0)); setVDot(d.dot_vai_ve_id || '');
+    }).catch(() => { if (song) setVaiGoc(null); });
     getTemLabel(temId).then((r) => {
       if (!song) return;
       const d = r.data || {};
@@ -957,6 +965,15 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
       ...(coToIn ? { toInId: pc.toInId || null } : {}),
     };
   }
+  // Vải hủy / thiếu: chỉ gửi khi đổi. Nhiều đợt vải ⇒ phải chọn đợt (BE kiểm lại).
+  const coVai = !!(vaiGoc && vaiGoc.co_cot);
+  const soVai = (s) => (String(s).trim() === '' ? 0 : Number(s));
+  const vaiSai = coVai && (!/^\d*$/.test(String(vHuy).trim()) || !/^\d*$/.test(String(vThieu).trim()));
+  const doiVai = coVai && !vaiSai
+    && (soVai(vHuy) !== (Number(vaiGoc.huy) || 0) || soVai(vThieu) !== (Number(vaiGoc.thieu) || 0));
+  const vaiNhieuDot = coVai && (vaiGoc.dot_vai || []).length > 1;
+  const vaiThieuDot = doiVai && vaiNhieuDot && !vDot;
+  if (doiVai) { body.vaiHuy = soVai(vHuy); body.vaiThieu = soVai(vThieu); body.dotVaiId = vDot || null; }
   const coDoi = Object.keys(body).length > 0;
   const setP = (k, v) => setPc((x) => ({ ...x, [k]: v }));
 
@@ -980,7 +997,7 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
       footer={(
         <>
           <Button chiXemOk variant="ghost" onClick={onClose} disabled={dangLuu}>Hủy</Button>
-          <Button onClick={luu} loading={dangLuu} disabled={!coDoi || slSai || caSai || pcThieuTho || bsVuot || !lyDo.trim()}>Lưu &amp; gửi ERP</Button>
+          <Button onClick={luu} loading={dangLuu} disabled={!coDoi || slSai || caSai || pcThieuTho || bsVuot || vaiSai || vaiThieuDot || !lyDo.trim()}>Lưu &amp; gửi ERP</Button>
         </>
       )}>
       <div className="space-y-3">
@@ -1061,7 +1078,37 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
             <p className="text-xs text-ink-soft">Số của RIÊNG tem này — lưu xong gửi lại phiếu in tem (SF0) của tem sang ERP cùng IDMES.</p>
           </div>
         )}
-        <p className="text-xs text-ink-soft">Vải hủy / thiếu: sửa ở khối &quot;Vải hủy / thiếu&quot; trong panel tem (bấm vào dòng tem) — lưu ở đó cũng tự gửi lại ERP.</p>
+        {coVai && (
+          <div className="space-y-2 rounded-control border border-line p-3">
+            <h4 className="text-sm font-semibold text-ink">Vải hủy / thiếu (tem đại diện của đợt vải)</h4>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Vải hủy (pcs)">
+                <Input inputMode="numeric" value={vHuy} placeholder="0" className={vaiSai ? 'border-danger' : ''}
+                  onChange={(e) => setVHuy(e.target.value.replace(/[^\d]/g, ''))} />
+              </Field>
+              <Field label="Vải thiếu (pcs)">
+                <Input inputMode="numeric" value={vThieu} placeholder="0" className={vaiSai ? 'border-danger' : ''}
+                  onChange={(e) => setVThieu(e.target.value.replace(/[^\d]/g, ''))} />
+              </Field>
+            </div>
+            {vaiNhieuDot && (
+              <Field label="Đợt vải của phần in">
+                <Select value={vDot} onChange={(e) => setVDot(e.target.value)}>
+                  <option value="">— Chọn đợt vải —</option>
+                  {vaiGoc.dot_vai.map((d) => (
+                    <option key={d.dot_vai_ve_id} value={d.dot_vai_ve_id}>
+                      {[d.ma_phan, d.ma_dot_vai, d.mau_vai].filter(Boolean).join(' · ')}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {vaiThieuDot && <p className="text-xs text-danger">Chọn đợt vải để ghi số hủy / thiếu.</p>}
+            <p className="text-xs text-ink-soft">
+              Đang ghi: hủy {fmtNum(vaiGoc.huy)} · thiếu {fmtNum(vaiGoc.thieu)}. Ô để trống = 0. Đổi hủy sang thiếu: sửa cả 2 ô.
+            </p>
+          </div>
+        )}
         <Field label="Lý do sửa" required>
           <Textarea rows={2} value={lyDo} onChange={(e) => setLyDo(e.target.value)} placeholder="Vì sao sửa tem (vd: nhập nhầm số lượng / ca)..." />
         </Field>
@@ -1111,57 +1158,23 @@ function InLaiTemModal({ tem, onClose, onDaIn, show }) {
   );
 }
 
-// ─── KHỐI VẢI HỦY / THIẾU CỦA TEM (21/10/2026) ──────────────────────────────────────────────────
-// Hủy / thiếu vẫn là số của ĐỢT VẢI của phần in; tem chỉ là TEM ĐẠI DIỆN mang số đó sang ERP (thường là tem
-//   cuối — in xong mới biết thiếu / hủy bao nhiêu). Nhập ở đây = ĐẶT số của tem này (backend ghi phần chênh vào sổ
-//   đợt, gắn tem) rồi tự gửi lại phiếu in tem sang ERP cùng IDMES. Tem in trước mig 118 (`nguon: 'ERP'`): số đang
-//   hiện là số đã gửi ERP lúc in — lưu thì backend chuyển số đó sang sổ của tem (tổng của đợt vẫn đúng).
-function KhoiVaiTem({ tem, choSua, show, onDaLuu }) {
+// ─── KHỐI VẢI HỦY / THIẾU CỦA TEM (21/10/2026) — CHỈ HIỂN THỊ (29/11/2026) ─────────────────────────────────────────
+// Hủy / thiếu là số của ĐỢT VẢI của phần in; tem chỉ là TEM ĐẠI DIỆN mang số đó sang ERP. 29/11/2026 người dùng: sửa
+//   ô ở đây dễ nhầm (xóa trống 1 ô ⇒ nút Lưu khóa im, tưởng "không link ERP") ⇒ khối chỉ HIỆN số; sửa ở nút "Sửa" của
+//   dòng tem (`SuaTemModal` → `PUT /production/tem/:id/sua` ghi sổ vải + gửi lại SF0 cùng IDMES 1 lần).
+function KhoiVaiTem({ tem }) {
   const [du, setDu] = useState(null);       // dữ liệu từ `GET /production/tem/:id/vai`
   const [loi, setLoi] = useState('');
-  const [huy, setHuy] = useState('');
-  const [thieu, setThieu] = useState('');
-  const [dot, setDot] = useState('');
-  const [lyDo, setLyDo] = useState('');
-  const [dangLuu, setDangLuu] = useState(false);
   const temId = tem.id;
 
-  const nap = useCallback(async () => {
-    try {
-      const res = await getVaiTem(temId);
-      const d = res.data;
-      setDu(d); setLoi('');
-      setHuy(String(d.huy ?? 0)); setThieu(String(d.thieu ?? 0));
-      setDot(d.dot_vai_ve_id || ''); setLyDo('');
-    } catch (e) { setDu(null); setLoi(e.message || 'Không tải được số vải hủy / thiếu'); }
-  }, [temId]);
-
-  useEffect(() => { nap(); }, [nap]);
-
-  const soHopLe = (v) => v !== '' && /^\d+$/.test(String(v).trim());
-  const doi = !!du && (Number(huy) !== Number(du.huy) || Number(thieu) !== Number(du.thieu));
-  const daCoSo = !!du && (Number(du.huy) > 0 || Number(du.thieu) > 0);
-  const nhieuDot = !!du && (du.dot_vai || []).length > 1;
-  const thieuLyDo = daCoSo && doi && !lyDo.trim();
-  const sai = !soHopLe(huy) || !soHopLe(thieu);
-
-  const luu = async () => {
-    if (sai) { show('Vải hủy / vải thiếu phải là số nguyên ≥ 0', 'error'); return; }
-    if (thieuLyDo) { show('Tem đã có số vải hủy / thiếu — nhập lý do sửa', 'error'); return; }
-    setDangLuu(true);
-    try {
-      const res = await suaVaiTem(temId, {
-        huy: Number(huy), thieu: Number(thieu), dotVaiId: dot || null, lyDo: lyDo.trim() || null,
-      });
-      const kq = res.data;
-      show(kq.gui_erp
-        ? `Đã lưu hủy ${fmtNum(kq.huy)} · thiếu ${fmtNum(kq.thieu)} cho tem ${tem.ma_tem} — đang gửi lại ERP`
-        : `Đã lưu hủy ${fmtNum(kq.huy)} · thiếu ${fmtNum(kq.thieu)} cho tem ${tem.ma_tem}`);
-      if (onDaLuu) onDaLuu(kq);
-      await nap();
-    } catch (e) { show(e.message || 'Lưu vải hủy / thiếu thất bại', 'error'); }
-    finally { setDangLuu(false); }
-  };
+  useEffect(() => {
+    let song = true;
+    setDu(null); setLoi('');
+    getVaiTem(temId)
+      .then((res) => { if (song) setDu(res.data); })
+      .catch((e) => { if (song) setLoi(e.message || 'Không tải được số vải hủy / thiếu'); });
+    return () => { song = false; };
+  }, [temId, tem.sl_vai_huy_tem, tem.sl_vai_thieu_tem]);
 
   return (
     <div>
@@ -1171,58 +1184,20 @@ function KhoiVaiTem({ tem, choSua, show, onDaLuu }) {
           <div className="text-sm text-danger">{loi}</div>
         ) : !du ? (
           <div className="flex items-center gap-2 py-2 text-sm text-ink-soft"><Spinner size={18} /><span>Đang tải...</span></div>
-        ) : !du.co_cot ? (
-          <div className="grid grid-cols-2 gap-3">
-            <O nhan="Vải hủy (kèm tem)">{fmtNum(tem.sl_vai_huy_tem)}</O>
-            <O nhan="Vải thiếu (kèm tem)">{fmtNum(tem.sl_vai_thieu_tem)}</O>
-            <div className="col-span-2 text-xs text-ink-soft">Chưa chạy migration 118 — chưa nhập được số theo tem.</div>
-          </div>
-        ) : !choSua ? (
-          <div className="grid grid-cols-2 gap-3">
-            <O nhan="Vải hủy"><span className={Number(du.huy) ? 'text-danger' : ''}>{fmtNum(du.huy)}</span></O>
-            <O nhan="Vải thiếu"><span className={Number(du.thieu) ? 'text-warning' : ''}>{fmtNum(du.thieu)}</span></O>
-          </div>
         ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-xs text-ink-soft">Vải hủy (pcs)</span>
-                <Input type="number" min="0" inputMode="numeric" value={huy} onChange={(e) => setHuy(e.target.value)} />
-              </label>
-              <label className="block">
-                <span className="text-xs text-ink-soft">Vải thiếu (pcs)</span>
-                <Input type="number" min="0" inputMode="numeric" value={thieu} onChange={(e) => setThieu(e.target.value)} />
-              </label>
-            </div>
-            {nhieuDot && (
-              <label className="block">
-                <span className="text-xs text-ink-soft">Đợt vải của phần in</span>
-                <Select value={dot} onChange={(e) => setDot(e.target.value)}>
-                  <option value="">— Chọn đợt vải —</option>
-                  {du.dot_vai.map((d) => (
-                    <option key={d.dot_vai_ve_id} value={d.dot_vai_ve_id}>
-                      {[d.ma_phan, d.ma_dot_vai, d.mau_vai].filter(Boolean).join(' · ')}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            )}
-            {daCoSo && doi && (
-              <label className="block">
-                <span className="text-xs text-ink-soft">Lý do sửa <span className="text-danger">*</span></span>
-                <Input value={lyDo} maxLength={200} placeholder="Vì sao sửa số (vd: nhập nhầm, kiểm lại vải)..."
-                  onChange={(e) => setLyDo(e.target.value)} />
-              </label>
-            )}
-            <div className="text-xs text-ink-soft">
-              {du.nguon === 'ERP'
-                ? 'Số đang hiện là số đã gửi ERP lúc in tem. Lưu sẽ chuyển số này sang tem (tổng của đợt vải vẫn đúng).'
-                : 'Số thuộc đợt vải của phần in; tem này là tem đại diện mang số sang ERP. Lưu xong tự gửi lại phiếu in tem sang ERP.'}
-            </div>
-            <div className="flex justify-end">
-              <Button onClick={luu} loading={dangLuu} disabled={!doi || sai || thieuLyDo || (nhieuDot && !dot)}>
-                Lưu hủy / thiếu
-              </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <O nhan="Vải hủy">
+              <span className={Number(du.co_cot ? du.huy : tem.sl_vai_huy_tem) ? 'text-danger' : ''}>
+                {fmtNum(du.co_cot ? du.huy : tem.sl_vai_huy_tem)}
+              </span>
+            </O>
+            <O nhan="Vải thiếu">
+              <span className={Number(du.co_cot ? du.thieu : tem.sl_vai_thieu_tem) ? 'text-warning' : ''}>
+                {fmtNum(du.co_cot ? du.thieu : tem.sl_vai_thieu_tem)}
+              </span>
+            </O>
+            <div className="col-span-2 text-xs text-ink-soft">
+              Sửa vải hủy / thiếu ở nút <b>Sửa</b> của dòng tem — lưu xong tự gửi lại phiếu in tem sang ERP (cùng IDMES).
             </div>
           </div>
         )}
