@@ -363,7 +363,8 @@ export default function SuaPage() {
     }
   };
   const oErp = (r) => {
-    if (!r.sua_id || !(Number(r.so_luong) > 0)) return <span className="text-ink-soft">—</span>;
+    // 30/11/2026: lượt CHỈ CÓ HỦY cũng gửi SK6 (mã = nhãn 16, SL 0, lỗi = hủy) ⇒ có trạng thái ERP + nút Gửi lại.
+    if (!r.sua_id || !(Number(r.so_luong) > 0 || Number(r.so_luong_sua_huy) > 0)) return <span className="text-ink-soft">—</span>;
     const tt = erpGui[r.sua_id] || r.erp_sua_dat;
     if (tt === 'OK') return <Badge tone="success">Đã gửi</Badge>;
     return (

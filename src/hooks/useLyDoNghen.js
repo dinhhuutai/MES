@@ -37,6 +37,8 @@ const dongGhi = ({ k, d, ma }) => ({
   tg_bat_dau_nghen: d?.batDau ? d.batDau.toISOString() : null,
   so_phut_nghen: d?.qua != null ? Math.max(0, d.qua) : null, sla_phut: d?.sla || null,
 });
+// Không có phản hồi từ máy chủ (axiosClient gắn `NETWORK_ERROR` — mất mạng / hết giờ chờ).
+const laMatMang = (e) => !!e && e.errorCode === 'NETWORK_ERROR';
 // Ghi các mục lấy lại lý do — mỗi lý do 1 lượt gọi (API nhận 1 lý do chung / lượt).
 async function ghiLayLai(maTrang, hanhDong, coSan) {
   const theoLyDo = new Map();
@@ -112,15 +114,26 @@ export default function useLyDoNghen({ maTrang, trangThai, khoa, thoiGian } = {}
     const t = lyDo.trim();
     if (!t) { setLoi('Vui lòng nhập lý do nghẽn'); return; }
     setLuu(true); setLoi('');
+    const body = {
+      maTrang: optsRef.current.maTrang, lyDo: t, hanhDong: phien.hanhDong,
+      items: phien.ds.map(dongGhi),
+    };
     try {
-      await ghiLyDoNghen({
-        maTrang: optsRef.current.maTrang, lyDo: t, hanhDong: phien.hanhDong,
-        items: phien.ds.map(dongGhi),
-      });
+      try {
+        await ghiLyDoNghen(body);
+      } catch (e) {
+        // 30/11/2026 (KCS báo "Network Error" ở hộp này): không tới được máy chủ (mạng chập chờn) ⇒ tự thử lại 1 lần sau
+        //   1,5 s rồi mới báo. Hết giờ chờ (45 s) thì không thử lại. Lý do có ghi đôi cũng vô hại (Lịch sử nghẽn tự gộp).
+        if (!laMatMang(e) || /timeout/i.test(e.message || '')) throw e;
+        await new Promise((r) => { setTimeout(r, 1500); });
+        await ghiLyDoNghen(body);
+      }
       if (phien.coSan?.length) await ghiLayLai(optsRef.current.maTrang, phien.hanhDong, phien.coSan);
       dong(true);
     } catch (e) {
-      setLoi(e.message || 'Không lưu được lý do nghẽn');
+      setLoi(laMatMang(e)
+        ? `Mất kết nối tới máy chủ (${e.message || 'mạng lỗi'}) — kiểm tra mạng rồi bấm lại. Bấm Hủy thì chưa xác nhận gì, số đã nhập vẫn còn trên bảng.`
+        : (e.message || 'Không lưu được lý do nghẽn'));
     } finally { setLuu(false); }
   };
 

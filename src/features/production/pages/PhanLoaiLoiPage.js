@@ -28,6 +28,7 @@ import exportCheckpointExcel, { cotTemChung, moTaBoLoc } from '../../../utils/ex
 import taiHetTrang from '../../../utils/taiHetTrang';
 import ChipTabs from '../../../components/common/ChipTabs';
 import Badge from '../../../components/common/Badge';
+import { CongDoanDuoiTem } from '../../../components/common/CodePhanCongDoan';
 import NgayInput from '../../../components/common/NgayInput';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,7 +332,8 @@ export default function PhanLoaiLoiPage() {
     // ⚠ Hiện mã tem với TIỀN TỐ 16 = nhãn HÀNG LỖI dán túi sửa — đúng cái nhãn người phân loại đang
     //   cầm trên tay. DB lưu mã gốc tiền tố 15 (KCS đạt); chỉ đổi phần HIỂN THỊ, `traTem` vẫn gửi
     //   `r.ma_tem` gốc (backend quy mọi công đoạn về mã gốc bằng `baseMaTem`).
-    { key: '_ma_tem', header: 'Mã tem', render: (r) => <span className="font-mono text-xs">{temCode(r.ma_tem, 16)}</span> },
+    { key: '_ma_tem', header: 'Mã tem', render: (r) => (
+      <div><span className="font-mono text-xs">{temCode(r.ma_tem, 16)}</span><CongDoanDuoiTem r={r} /></div>) },
     { key: '_sl_in', header: 'SL in', render: (r) => Number(r.so_luong || 0).toLocaleString('vi-VN'), center: true },
     { key: '_dat', header: 'Đạt', render: (r) => <span className="text-emerald-600">{Number(r.sl_kcs_dat || 0)}</span>, center: true },
     { key: '_sua', header: 'Sửa', render: (r) => <span className="text-amber-600">{Number(r.sl_kcs_sua || 0)}</span>, center: true },

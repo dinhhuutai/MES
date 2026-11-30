@@ -13,6 +13,17 @@
 import CongDoanBadge, { CongDoanPhanInBadges } from './CongDoanBadge';
 import { chuanGd, GD_EP, laHaiCongDoan, dotCaHaiCongDoan } from '../../utils/luongSanXuat';
 
+// PA hiển thị của DÒNG SIDEBAR Lịch sử / Đã hoàn thành (30/11/2026, BE `utils/thongTinLichSu.js ganCongDoan` gắn `luong_sx` ·
+//   `giai_doan` · `pa_cd_ep`): dòng công đoạn ép ⇒ `pa_cd_ep` (4 Ép / 5 Logo theo tính chất in), còn lại ⇒ `phuong_an_in`.
+export const paCuaDong = (r) => (r && chuanGd(r.giai_doan) === GD_EP && r.pa_cd_ep != null ? r.pa_cd_ep : r && r.phuong_an_in);
+
+// Badge công đoạn DƯỚI MÃ TEM (30/11/2026 — Phân loại lỗi · Giao · Chờ GN tích, cùng kiểu KCS / Sửa / OQC): chỉ phần in
+//   2 công đoạn; `r` = dòng có `luong_sx` · `giai_doan` (+ `pa_cd_ep` / `phuong_an_in`).
+export function CongDoanDuoiTem({ r }) {
+  if (!r || !laHaiCongDoan(r.luong_sx)) return null;
+  return <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={paCuaDong(r)} /></div>;
+}
+
 // `pa` = phương án in của dòng (`r.phuong_an_in`) ⇒ badge công đoạn ép ghi "Ép" (4) hay "Logo" (`CongDoanBadge`).
 export default function CodePhanCongDoan({
   ma, luong, gd, pa, hienLogo = false, caCongDoan = false, caHaiDot, paEp, epTruoc = false, muiTen = true, children, className = '',

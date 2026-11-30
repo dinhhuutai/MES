@@ -9,6 +9,7 @@ import useToast from '../../hooks/useToast';
 import { ngayLocalISO } from '../../utils/format';
 import { khopTungTu } from '../../utils/timKiem';
 import NgayInput from './NgayInput';
+import CodePhanCongDoan, { paCuaDong } from './CodePhanCongDoan';
 
 const todayStr = () => ngayLocalISO(new Date());
 const fmtTime = (t) => (t ? new Date(t).toLocaleTimeString('vi-VN') : '');
@@ -122,7 +123,10 @@ export default function HistoryPanel({ open, onClose, title = 'Lịch sử', fet
         ...COT_PHAN_IN.filter((c) => !['mau_vai', 'kich_vai', 'kich_phim'].includes(c.key)).map((c) => ({
           key: c.key, header: c.label,
           className: c.key === 'ma_phan' ? 'whitespace-nowrap font-medium text-ink' : 'max-w-[12rem]',
-          render: (r) => r[c.key] || '—' })),
+          // Code phần + badge công đoạn (phần in 2 công đoạn — BE `ganCongDoan`, 30/11/2026).
+          render: (r) => (c.key === 'ma_phan'
+            ? <CodePhanCongDoan ma={r.ma_phan} luong={r.luong_sx} gd={r.giai_doan} pa={paCuaDong(r)} muiTen={false} />
+            : (r[c.key] || '—')) })),
         { key: 'mau_kich', header: 'Màu · Kích vải · Kích phim', className: 'max-w-[12rem]', render: (r) => (
           <div className="leading-tight">
             <div className="text-ink">{r.mau_vai || '—'}</div>
@@ -131,7 +135,8 @@ export default function HistoryPanel({ open, onClose, title = 'Lịch sử', fet
         ) },
       ]
       : rows.some((r) => r.ma_phan) && moiNgay
-        ? [{ key: 'ma_phan', header: 'Code phần', className: 'whitespace-nowrap', render: (r) => r.ma_phan || '—' }] : []),
+        ? [{ key: 'ma_phan', header: 'Code phần', className: 'whitespace-nowrap', render: (r) => (
+          <CodePhanCongDoan ma={r.ma_phan} luong={r.luong_sx} gd={r.giai_doan} pa={paCuaDong(r)} muiTen={false} />) }] : []),
     { key: 'nguoi', header: 'Người', className: 'font-medium text-ink' },
     { key: 'hanh_dong', header: 'Hành động' },
     { key: 'doi_tuong', header: 'Đối tượng' },

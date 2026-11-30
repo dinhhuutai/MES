@@ -13,6 +13,7 @@ import useToast from '../../hooks/useToast';
 import { fmtNum, ngayLocalISO } from '../../utils/format';
 import { chuanTim } from '../../utils/timKiem';
 import NgayInput from './NgayInput';
+import CodePhanCongDoan, { paCuaDong } from './CodePhanCongDoan';
 import { laMaTemTim } from './HistoryPanel';
 
 const todayStr = () => ngayLocalISO(new Date());
@@ -166,7 +167,9 @@ export default function DonePanel({
     { key: 'ma', header: maHeader, className: 'whitespace-nowrap', merge: true, render: (r) => <Badge tone="info">{r.ma || '—'}</Badge> },
     // Cột "Code phần" CHỈ hiện ở panel theo LỆNH/TEM — panel READY/QC lấy chính code phần làm cột mã
     // (`pin.ma_phan AS ma`) nên thêm nữa là 2 cột giống hệt nhau.
-    ...(rows.some((r) => r.ma_phan) ? [{ key: 'ma_phan', header: 'Code phần', className: 'whitespace-nowrap', render: (r) => r.ma_phan || '—' }] : []),
+    // + badge công đoạn của phần in 2 công đoạn (BE `ganCongDoan` gắn `luong_sx` / `giai_doan` / `pa_cd_ep`, 30/11/2026).
+    ...(rows.some((r) => r.ma_phan) ? [{ key: 'ma_phan', header: 'Code phần', className: 'whitespace-nowrap', render: (r) => (
+      <CodePhanCongDoan ma={r.ma_phan} luong={r.luong_sx} gd={r.giai_doan} pa={paCuaDong(r)} muiTen={false} />) }] : []),
     { key: 'ten_khach_hang', header: 'Khách hàng', className: 'font-medium text-ink', render: (r) => r.ten_khach_hang || '—' },
     { key: 'ma_don_hang', header: 'Đơn hàng', render: (r) => r.ma_don_hang || '—' },
     { key: 'ma_hang', header: 'Mã hàng', render: (r) => r.ma_hang || '—' },

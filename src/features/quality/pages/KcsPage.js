@@ -840,10 +840,14 @@ export default function KcsPage() {
           return dg.ok && thieuNguoiKiem(f) ? { ok: false, chu: 'Nhập người kiểm' } : dg;
         }}
         luu={async (r, f) => {
-          const res = await recordKcs(r.tem_id, { ...f, nguoiKiemId: idNguoi(f.nguoiKiem) });
+          // `conKcsMongDoi` (30/11/2026): số còn kiểm LÚC QUÉT — mạng chập chờn mà lượt trước thật ra đã lưu (mất phản hồi),
+          //   bấm Xác nhận lại ⇒ BE 409 `DA_DOI_HANG_DOI` thay vì ghi lượt KCS thứ 2 (cùng chốt của hàng đợi tích tem).
+          const res = await recordKcs(r.tem_id, { ...f, nguoiKiemId: idNguoi(f.nguoiKiem), conKcsMongDoi: Number(r.con_kcs) || 0 });
           nhoTen.dat(KHOA_NGUOI_KIEM, f.nguoiKiem);
           return res;
         }}
+        // Nút "Lưu tạm" + tự lưu tạm khi lượt không trọn (mạng lỗi / ERP xoay lâu) — `TichTemNhapModal` (30/11/2026).
+        luuTam="KCS"
         truocXacNhan={(rs) => hoiLyDoNghen(rs)} onXong={sauTichTem} hangDoi={hangDoiTichTem}
         phuTro={({ apMoiDong, dangLuu, coDong }) => (
           <Button variant="secondary" icon="check" disabled={dangLuu || !coDong}

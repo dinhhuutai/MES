@@ -38,7 +38,7 @@ import { printPhieuGiao, laHangRcs, klgSo } from '../utils/printPhieuGiao';
 import TemJourneyPanel from '../../../components/common/TemJourneyPanel';
 import Icon from '../../../components/common/Icon';
 import { getTemHanhTrinh } from '../../../services/qualityService';
-import CodePhanCongDoan from '../../../components/common/CodePhanCongDoan';
+import CodePhanCongDoan, { CongDoanDuoiTem } from '../../../components/common/CodePhanCongDoan';
 
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 // DANH SÁCH TEM GIAO (module Giao hàng) — luồng chốt 08/09/2026:
@@ -449,7 +449,8 @@ export default function GiaoHangPage() {
       <input type="checkbox" checked={!!selected[r._key]} onChange={() => toggle(r)}
         className="h-4 w-4 rounded border-line text-primary focus:ring-primary" />
     ) },
-    { key: 'ma_tem', header: 'Tem', render: (r) => <Badge tone={r.nguon === 'SUA' ? 'warning' : 'info'}>{r.ma_tem_display || r.ma_tem}</Badge> },
+    { key: 'ma_tem', header: 'Tem', render: (r) => (
+      <div><Badge tone={r.nguon === 'SUA' ? 'warning' : 'info'}>{r.ma_tem_display || r.ma_tem}</Badge><CongDoanDuoiTem r={r} /></div>) },
     { key: 'nguon', header: 'Nguồn', render: (r) => (r.la_sua ? 'Sửa (tem 17)' : 'KCS (tem 15)') },
     { key: 'khach_don', header: 'Khách hàng · Đơn hàng', render: (r) => (
       <div className="leading-tight">
@@ -511,7 +512,7 @@ export default function GiaoHangPage() {
     { key: 'ten_khach_hang', header: 'Khách hàng', merge: true, render: (r) => r.ten_khach_hang || '—' },
     { key: 'ma_don_hang', header: 'Đơn hàng', merge: true, render: (r) => r.ma_don_hang || '—' },
     { key: 'ma_tem_hien', header: 'Tem', className: 'whitespace-nowrap', render: (r) => (r.ma_tem_hien
-      ? <Badge tone={r.la_tem_sua || r.nguon === 'SUA' ? 'warning' : 'default'}>{r.ma_tem_hien}</Badge> : '—') },
+      ? <div><Badge tone={r.la_tem_sua || r.nguon === 'SUA' ? 'warning' : 'default'}>{r.ma_tem_hien}</Badge><CongDoanDuoiTem r={r} /></div> : '—') },
     { key: 'ma_phan', header: 'Code phần', className: 'whitespace-nowrap', render: (r) => r.ma_phan || '—' },
     { key: 'ma_hang', header: 'Mã hàng', render: (r) => r.ma_hang || '—' },
     { key: 'mau_vai', header: 'Màu vải', render: (r) => r.mau_vai || '—' },

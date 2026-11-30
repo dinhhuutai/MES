@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Toolbar from '../../../components/common/Toolbar';
 import DataTable from '../../../components/common/DataTable';
 import Badge from '../../../components/common/Badge';
+import { CongDoanDuoiTem } from '../../../components/common/CodePhanCongDoan';
 import Button from '../../../components/common/Button';
 import Toast from '../../../components/common/Toast';
 import Icon from '../../../components/common/Icon';
@@ -151,7 +152,7 @@ export default function TichGiaoPage() {
         className="h-4 w-4 rounded border-line text-primary focus:ring-primary" />
     ) },
     { key: 'ma_tem', header: 'Tem', render: (r) => (
-      <Badge tone={r.la_tem_sua ? 'warning' : 'info'}>{r.ma_tem}</Badge>
+      <div><Badge tone={r.la_tem_sua ? 'warning' : 'info'}>{r.ma_tem}</Badge><CongDoanDuoiTem r={r} /></div>
     ) },
     { key: 'nguon', header: 'Loại', render: (r) => (r.la_tem_sua ? 'Hàng sửa (tem 17)' : `KCS đạt (tem ${/^17/.test(r.ma_tem || '') ? 17 : 15})`) },
     { key: 'khach_don', header: 'Khách hàng · Đơn hàng', render: (r) => (

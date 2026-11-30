@@ -1,11 +1,13 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import Modal from './Modal';
 import Button from './Button';
 import ConfirmDialog from './ConfirmDialog';
 import SearchableSelect from './SearchableSelect';
 import Icon from './Icon';
-import { fmtNum } from '../../utils/format';
+import { fmtNum, fmtDateTime } from '../../utils/format';
 import { tenNguoi, timNguoi } from '../../hooks/useDsNguoi';
+import { selectAuth } from '../../store/authSlice';
 
 // ─── TÍCH TEM — QUÉT + NHẬP NHIỀU TEM THEO DÒNG (29/10/2026, người dùng: "có nút tích → modal gần full màn hình,
 //   dạng bảng, cột đầu ô tích, rồi khách · đơn · mã · màu · kích · kích film, rồi các ô nhập; mở lên con trỏ ở ô quét,
@@ -48,6 +50,34 @@ import { tenNguoi, timNguoi } from '../../hooks/useDsNguoi';
 //   có mục CHỜ ở bước trước (KCS → Phân loại lỗi → Nhận sửa → Sửa) ⇒ dòng mang SỐ DỰ KIẾN + `row.qua_hang_doi`; ô Kiểm tra ghi
 //   "vào hàng đợi sau …" (vàng). Xác nhận: các dòng này KHÔNG lưu thẳng (DB chưa có số) mà vào THẲNG hàng đợi — BE xếp sau bước
 //   trước của tem, chạy đúng thứ tự. Không in tem 17 trong lượt (in ở "Đã hoàn thành").
+// ─── LƯU TẠM (`luuTam`, 30/11/2026 — người dùng: "thêm 1 nút lưu tạm để lần sau mạng ổn định thì bấm chạy lại chứ không
+//   phải tích và nhập lại, đề phòng ERP xoay lâu") ─── prop `luuTam` = khóa màn (vd 'KCS'); chỉ bảng 1 tem 1 dòng (không `nhom`).
+//   · Nút "Lưu tạm" ghi các dòng đã tra (mã tem + số đã nhập + số cần lúc đó) vào localStorage CỦA MÁY NÀY, theo tài khoản + màn.
+//   · TỰ lưu tạm khi lượt xác nhận không trọn: bấm Hủy ở hộp lý do nghẽn (mạng lỗi) · còn dòng lỗi sau khi lưu; và khi đóng
+//     bảng chọn "Lưu tạm & đóng". Dòng lưu được / vào hàng đợi tự rời bản lưu.
+//   · Mở bảng có bản lưu ⇒ dải vàng "Nạp lại" ⇒ TRA LẠI từng mã (số còn MỚI) rồi đổ số đã nhập. Số cần đã đổi so với lúc lưu
+//     (có thể lượt trước đã lưu được một phần) ⇒ KHÔNG đổ số cũ (về như quét mới), dòng báo đỏ để kiểm lại; tem không còn ở
+//     màn ⇒ dòng lỗi. Màn KCS còn gửi `conKcsMongDoi` ⇒ bấm lại sau lỗi mạng không ghi đôi.
+//   · Chỉ là tiện ích trên máy (trình duyệt chặn / xóa dữ liệu ⇒ mất) — không phải sổ sách, mọi đọc ghi bọc try/catch.
+const KHOA_LUU_TAM = 'tichTem.luuTam';
+const docLuuTam = (khoa) => {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(khoa) || 'null');
+    return v && Array.isArray(v.ds) && v.ds.length ? v : null;
+  } catch (e) { return null; }
+};
+const ghiLuuTam = (khoa, ds) => {
+  try {
+    if (ds.length) window.localStorage.setItem(khoa, JSON.stringify({ tg: Date.now(), ds }));
+    else window.localStorage.removeItem(khoa);
+    return true;
+  } catch (e) { return false; }
+};
+// Lỗi không tới được máy chủ (axiosClient gắn `NETWORK_ERROR` khi không có phản hồi) ⇒ câu dễ hiểu cho xưởng.
+const chuLoi = (e, macDinh) => (e && e.errorCode === 'NETWORK_ERROR'
+  ? `Mất kết nối máy chủ (${e.message || 'mạng lỗi'}) — chưa chắc đã lưu, bấm Xác nhận lại khi mạng ổn định`
+  : (e && e.message) || macDinh);
+
 const TOI_DA_DONG = 100;
 const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
 
@@ -173,7 +203,7 @@ export default function TichTemNhapModal({
   open, onClose, title, nhanXacNhan, show,
   traMa, khoaDong, maHien, soCan, nhanSoCan, truong, formMoi, danhGia, luu,
   truocXacNhan, onXong, phuTro, moTruoc, sauKhiLuu, iconXacNhan = 'check-circle', nhom, hangDoi, luuLo,
-  soDa, nhanSoDa,
+  soDa, nhanSoDa, luuTam,
 }) {
   // `soDa` / `nhanSoDa` (tùy chọn, 26/11/2026 — KCS: "thêm cột Đã kiểm bên trái Còn kiểm"): cột số ĐÃ LÀM của tem, đứng ngay
   //   trước cột `nhanSoCan`. Không truyền ⇒ không có cột (Phân loại lỗi / Nhận sửa / Sửa như cũ).
@@ -182,6 +212,15 @@ export default function TichTemNhapModal({
   const [dangLuu, setDangLuu] = useState(false);
   const [tienDo, setTienDo] = useState('');
   const [hoiDong, setHoiDong] = useState(false);
+  // LƯU TẠM (xem đầu file): khóa theo màn + tài khoản; `banLuu` = bản lưu có sẵn lúc mở bảng (dải "Nạp lại");
+  //   `daLuuTam` = { so, tg } lần lưu tạm gần nhất trong lượt mở bảng (hiện ở chân bảng).
+  const { user } = useSelector(selectAuth);
+  const coLuuTam = !!luuTam && !nhom;
+  const khoaLT = `${KHOA_LUU_TAM}.${luuTam || ''}.${(user && user.id) || 'an'}`;
+  const [banLuu, setBanLuu] = useState(null);
+  const [daLuuTam, setDaLuuTam] = useState(null);
+  const [dangNap, setDangNap] = useState(false);
+  const [hoiXoaLT, setHoiXoaLT] = useState(false);
   const [muonFocus, setMuonFocus] = useState(null); // { id, k, n } — đặt con trỏ sau lần vẽ kế
   const dongRef = useRef(dong);
   dongRef.current = dong;
@@ -218,9 +257,10 @@ export default function TichTemNhapModal({
     if (!open) return undefined;
     const d0 = dongTrong();
     setDong([d0]); setTienDo(''); setHoiDong(false);
+    setBanLuu(coLuuTam ? docLuuTam(khoaLT) : null); setDaLuuTam(null); setDangNap(false); setHoiXoaLT(false);
     const hen = [80, 250].map((ms) => setTimeout(() => datConTro(d0.id, 'ma'), ms));
     return () => hen.forEach(clearTimeout);
-  }, [open, datConTro]);
+  }, [open, datConTro, coLuuTam, khoaLT]);
 
   // Mỗi yêu cầu đặt con trỏ chỉ thực hiện 1 lần (đánh dấu `daDat`) — không thì gõ ở ô khác (đổi `dong`) bị kéo con trỏ về.
   // ⚠ Ô chọn người vừa đóng danh sách thì Headless UI còn khóa (`inert`) các ô khác vài nhịp ⇒ đặt con trỏ có THỬ LẠI.
@@ -303,6 +343,21 @@ export default function TichTemNhapModal({
     else sang(id, ds[0], 1);
   };
 
+  // Tra 1 mã ⇒ { row } | { loi }. Màn không có tem này ⇒ tem có đang chờ BƯỚC TRƯỚC trong hàng đợi không (dòng số dự kiến);
+  //   hỏi lỗi ⇒ giữ câu của màn. Dùng chung cho quét và "Nạp lại" bản lưu tạm.
+  const traDayDu = async (code) => {
+    let kq;
+    try { kq = await traMa(code); } catch (e) { kq = { loi: chuLoi(e, 'Không tra được mã') }; }
+    if (!kq?.row && hangDoi?.duKien) {
+      try {
+        const dk = await hangDoi.duKien(code);
+        if (dk && dk.row) kq = { row: dk.row };
+        else if (dk && dk.loi) kq = { loi: dk.loi };
+      } catch (e) { /* giữ câu lỗi của màn */ }
+    }
+    return kq;
+  };
+
   // `giaTri` = mã vừa gõ (gọi ngay trong onChange thì state chưa vẽ lại) · `goTay` = tra do hẹn giờ 0,5 s (người đang gõ).
   const tra = async (id, giaTri, goTay = false) => {
     huyHenTra(id);
@@ -312,16 +367,7 @@ export default function TichTemNhapModal({
     if (!code || dangTra.current[id] === code) return;
     dangTra.current[id] = code;
     sua(id, { tt: 'TRA', chu: 'Đang tra…' });
-    let kq;
-    try { kq = await traMa(code); } catch (e) { kq = { loi: e.message || 'Không tra được mã' }; }
-    // Màn không có tem này ⇒ tem có đang chờ BƯỚC TRƯỚC trong hàng đợi không (dòng số dự kiến). Hỏi lỗi ⇒ giữ câu của màn.
-    if (!kq?.row && hangDoi?.duKien) {
-      try {
-        const dk = await hangDoi.duKien(code);
-        if (dk && dk.row) kq = { row: dk.row };
-        else if (dk && dk.loi) kq = { loi: dk.loi };
-      } catch (e) { /* giữ câu lỗi của màn */ }
-    }
+    const kq = await traDayDu(code);
     delete dangTra.current[id];
     // Trong lúc chờ người dùng đã sửa mã ⇒ bỏ kết quả cũ (lượt tra của mã mới tự chạy).
     const hienTai = dongRef.current.find((x) => x.id === id);
@@ -466,10 +512,85 @@ export default function TichTemNhapModal({
     });
   });
 
+  // ─── LƯU TẠM ───
+  // Số cần đã đổi ⇒ chỉ giữ ô TÊN NGƯỜI (cột `nguoi`) của bản lưu, các ô số về như QUÉT MỚI (`formMoi` — KCS: Đạt = còn mới).
+  const keThuaTen = (f0, fCu) => {
+    const out = { ...f0 };
+    truong.filter((t) => t.kieu === 'nguoi' && fCu && String(fCu[t.k] || '').trim()).forEach((t) => { out[t.k] = fCu[t.k]; });
+    return out;
+  };
+  // Ghi bản lưu = các dòng ĐÃ TRA trong `dsDong` (mã tem + số đã nhập + số cần lúc đó) + mục cũ của bản lưu không có trong
+  //   bảng; `xong` = mã đã lưu được (rời bản lưu). Trả số mục còn trong bản lưu, null = trình duyệt không cho ghi.
+  const capNhatLuuTam = (dsDong, xong = new Set()) => {
+    if (!coLuuTam) return null;
+    const moi = dsDong.filter((d) => d.tt === 'OK' && d.row)
+      .map((d) => ({ ma: String(maHien(d.row) || d.ma || '').trim(), f: d.f, can: n(soCan(d.row)) }))
+      .filter((x) => x.ma && !xong.has(x.ma));
+    const coMa = new Set(moi.map((x) => x.ma));
+    const cu = ((docLuuTam(khoaLT) || {}).ds || []).filter((x) => x && x.ma && !coMa.has(x.ma) && !xong.has(x.ma));
+    const ds = [...moi, ...cu].slice(0, TOI_DA_DONG);
+    return ghiLuuTam(khoaLT, ds) ? ds.length : null;
+  };
+  const luuTamNgay = () => {
+    const so = capNhatLuuTam(dongRef.current);
+    if (so == null) { show?.('Không lưu tạm được — trình duyệt đang chặn / đầy bộ nhớ', 'error'); return false; }
+    setDaLuuTam({ so, tg: Date.now() });
+    show?.(`Đã lưu tạm ${so} tem trên máy này — mạng ổn định thì mở lại "Tích tem", bấm "Nạp lại" rồi Xác nhận`);
+    return true;
+  };
+  // Nạp lại bản lưu: TRA LẠI từng mã (tuần tự — đỡ dồn câu nặng lên máy chủ) để có số còn MỚI, rồi đổ số đã nhập.
+  //   Số cần đổi so với lúc lưu ⇒ không đổ số (có thể lượt trước đã lưu được một phần) — dòng báo đỏ để nhập lại.
+  const napLuuTam = async () => {
+    const lt = docLuuTam(khoaLT);
+    setBanLuu(null);
+    if (!lt) return;
+    setDangNap(true);
+    const daCo = new Set(dongRef.current.filter((d) => d.tt === 'OK').map((d) => khoaDong(d.row)));
+    const ds = lt.ds.slice(0, TOI_DA_DONG);
+    const moi = [];
+    for (let i = 0; i < ds.length; i += 1) {
+      const it = ds[i];
+      setTienDo(`Đang nạp lại ${i + 1}/${ds.length} · ${it.ma}`);
+      const kq = await traDayDu(it.ma); // eslint-disable-line no-await-in-loop
+      if (kq?.row) {
+        const k = khoaDong(kq.row);
+        if (!daCo.has(k)) {
+          daCo.add(k);
+          const canMoi = n(soCan(kq.row));
+          const doiSo = it.can != null && Number(it.can) !== canMoi;
+          moi.push({
+            ...dongTrong(), ma: it.ma, tt: 'OK', row: kq.row, tich: true,
+            f: doiSo ? keThuaTen(formMoi(kq.row), it.f) : { ...formMoi(kq.row), ...(it.f || {}) },
+            kq: doiSo ? `Số còn đã đổi ${fmtNum(it.can)} → ${fmtNum(canMoi)} từ lúc lưu tạm (có thể đã lưu một phần) — số đã về như quét mới, kiểm lại trước khi xác nhận` : null,
+          });
+        }
+      } else {
+        moi.push({ ...dongTrong(), ma: it.ma, tt: 'LOI', chu: `${kq?.loi || 'Không tìm thấy tem'} (bản lưu tạm — tem có thể đã được lưu trước đó)` });
+      }
+    }
+    setTienDo('');
+    setDangNap(false);
+    const trong = dongTrong();
+    setDong((cu) => {
+      const giu = cu.filter((d) => d.tt === 'OK' || String(d.ma || '').trim());
+      const tong = [...giu, ...moi].slice(0, TOI_DA_DONG);
+      return tong.length < TOI_DA_DONG ? [...tong, trong] : tong;
+    });
+    datConTro(trong.id, 'ma');
+    const soOk = moi.filter((d) => d.tt === 'OK' && !d.kq).length;
+    show?.(`Đã nạp lại ${soOk}/${ds.length} tem từ bản lưu tạm${soOk < ds.length ? ` — ${ds.length - soOk} dòng cần xem lại (cột Kiểm tra)` : ''}`,
+      soOk < ds.length ? 'error' : undefined);
+  };
+
   const xacNhan = async () => {
     if (!nhomTich.length) { show?.('Chưa quét tem nào', 'error'); return; }
     if (soSai) { show?.(`Còn ${soSai} ${donVi} chưa hợp lệ — sửa số hoặc bỏ dòng (×) trước khi xác nhận`, 'error'); return; }
-    if (truocXacNhan && !(await truocXacNhan(nhomTich.map((g) => g.ds[0].row)))) return;
+    if (truocXacNhan && !(await truocXacNhan(nhomTich.map((g) => g.ds[0].row)))) {
+      // Bấm Hủy ở bước trước (thường là hộp lý do nghẽn lưu hỏng vì mạng) ⇒ bảng giữ nguyên + TỰ lưu tạm để khỏi nhập lại.
+      const so = capNhatLuuTam(dongRef.current);
+      if (so) setDaLuuTam({ so, tg: Date.now() });
+      return;
+    }
     // Tem còn chờ bước trước trong hàng đợi ⇒ vào THẲNG hàng đợi (không lưu thẳng, không in trong lượt này).
     const nhomHd = nhomTich.filter((g) => g.ds[0].row && g.ds[0].row.qua_hang_doi);
     const nhomThang = nhomTich.filter((g) => !(g.ds[0].row && g.ds[0].row.qua_hang_doi));
@@ -529,7 +650,7 @@ export default function TichTemNhapModal({
         soOk += 1;
         daLuu.push({ row: d.row, f: d.f, fs: g.ds.map((x) => x.f), data: res && res.data !== undefined ? res.data : res });
       } catch (e) {
-        g.ds.forEach((x) => { kq[x.id] = e.message || 'Lưu lỗi'; });
+        g.ds.forEach((x) => { kq[x.id] = chuLoi(e, 'Lưu lỗi'); });
         loi.push(maHien(d.row));
       }
     }
@@ -552,6 +673,12 @@ export default function TichTemNhapModal({
     const con = dongRef.current.filter((d) => !okIds.has(d.id)).map((d) => (kq[d.id] ? { ...d, kq: kq[d.id] } : d));
     const conDong = con.length ? con : [dongTrong()];
     setDong(conDong);
+    if (coLuuTam) {
+      // Tem đã lưu được / vào hàng đợi rời bản lưu tạm; dòng lỗi còn lại TỰ lưu tạm (đóng bảng cũng không mất số).
+      const xong = new Set(dongRef.current.filter((d) => okIds.has(d.id) && d.row).map((d) => String(maHien(d.row) || '').trim()));
+      const so = capNhatLuuTam(con, xong);
+      setDaLuuTam(loi.length && so ? { so, tg: Date.now() } : null);
+    }
     onXong?.(soOk, loi, ketIn, soHangDoi);
     if (loi.length) {
       const dauLoi = conDong.find((d) => d.kq);
@@ -560,7 +687,7 @@ export default function TichTemNhapModal({
   };
 
   const xinDong = () => {
-    if (dangLuu) return;
+    if (dangLuu || dangNap) return;
     if (dong.some((d) => d.tt === 'OK')) { setHoiDong(true); return; }
     onClose();
   };
@@ -581,14 +708,36 @@ export default function TichTemNhapModal({
                     {tongSo.map(([l, v]) => (v ? <span key={l}> · {l.toLowerCase()} <b className="text-ink">{fmtNum(v)}</b></span> : null))}
                   </>
                 ))}
+              {!tienDo && daLuuTam && (
+                <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
+                  · đã lưu tạm {fmtNum(daLuuTam.so)} tem lúc {fmtDateTime(new Date(daLuuTam.tg))}
+                </span>
+              )}
             </span>
-            <Button chiXemOk variant="ghost" onClick={xinDong} disabled={dangLuu}>Đóng</Button>
-            <Button icon={iconXacNhan} onClick={xacNhan} loading={dangLuu} disabled={!nhomTich.length || soSai > 0}>
+            <Button chiXemOk variant="ghost" onClick={xinDong} disabled={dangLuu || dangNap}>Đóng</Button>
+            {coLuuTam && (
+              // Lưu tạm trên máy (không gọi máy chủ) — mạng lỗi / ERP xoay lâu thì giữ số đã nhập cho lần sau.
+              <Button variant="secondary" icon="save" onClick={luuTamNgay} disabled={dangLuu || dangNap || !nhomTich.length}>
+                Lưu tạm
+              </Button>
+            )}
+            <Button icon={iconXacNhan} onClick={xacNhan} loading={dangLuu} disabled={dangNap || !nhomTich.length || soSai > 0}>
               {nhanXacNhan} ({nhomTich.length})
             </Button>
           </>
         )}>
         <div className="flex h-full min-h-0 flex-col gap-3">
+          {banLuu && (
+            <div className="flex flex-wrap items-center gap-2 rounded-control border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+              <Icon name="history" size={16} />
+              <span className="mr-auto">
+                Có <b>{fmtNum(banLuu.ds.length)} tem lưu tạm</b> lúc {fmtDateTime(new Date(banLuu.tg))} trên máy này, chưa xác nhận.
+                {' '}Bấm <b>Nạp lại</b> để tra lại số mới và đổ sẵn số đã nhập.
+              </span>
+              <Button variant="secondary" icon="history" onClick={napLuuTam} disabled={dangLuu || dangNap}>Nạp lại</Button>
+              <Button chiXemOk variant="ghost" onClick={() => setHoiXoaLT(true)} disabled={dangLuu || dangNap}>Xóa bản lưu</Button>
+            </div>
+          )}
           <div className="flex flex-wrap items-end gap-2 text-sm">
             {phuTro && phuTro({ apMoiDong, dangLuu, coDong: dongOk.length > 0 })}
             <Button variant="secondary" icon="plus" onClick={themDong} disabled={dangLuu}>Thêm dòng (↓)</Button>
@@ -637,8 +786,21 @@ export default function TichTemNhapModal({
         </div>
       </Modal>
       <ConfirmDialog open={hoiDong} onClose={() => setHoiDong(false)} variant="danger" confirmText="Đóng, bỏ dữ liệu"
-        title="Đóng bảng tích tem?" message={`Còn ${dongOk.length} tem đã quét chưa xác nhận — đóng là bỏ số đã nhập.`}
-        onConfirm={() => { setHoiDong(false); onClose(); }} />
+        title="Đóng bảng tích tem?"
+        message={coLuuTam
+          ? `Còn ${dongOk.length} tem đã quét chưa xác nhận. Muốn giữ số đã nhập cho lần sau (mạng lỗi, ERP xoay lâu) thì bấm "Lưu tạm & đóng".`
+          : `Còn ${dongOk.length} tem đã quét chưa xác nhận — đóng là bỏ số đã nhập.`}
+        onConfirm={() => { setHoiDong(false); onClose(); }}>
+        {coLuuTam && (
+          <Button variant="secondary" icon="save" onClick={() => { if (luuTamNgay()) { setHoiDong(false); onClose(); } }}>
+            Lưu tạm &amp; đóng
+          </Button>
+        )}
+      </ConfirmDialog>
+      <ConfirmDialog open={hoiXoaLT} onClose={() => setHoiXoaLT(false)} variant="danger" confirmText="Xóa bản lưu"
+        title="Xóa bản lưu tạm?"
+        message={`Bỏ ${banLuu ? banLuu.ds.length : 0} tem đã lưu tạm trên máy này (chưa xác nhận). Không ảnh hưởng dữ liệu đã lưu trên hệ thống.`}
+        onConfirm={() => { ghiLuuTam(khoaLT, []); setBanLuu(null); setHoiXoaLT(false); }} />
     </>
   );
 }

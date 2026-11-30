@@ -139,6 +139,28 @@ export const ttBadge = (v) => {
 
 const chu = (v) => (v == null || v === '' ? '—' : v);
 
+// TRẠNG THÁI TÁCH THEO NHÃN (30/11/2026 — BE `utils/trangThaiNhanTem.js` trả `nhan_tt`): `trang_thai` chỉ là công đoạn kém
+//   tiến độ nhất (tem 1.155 chờ OQC + 45 chờ sửa vẫn "Chờ sửa") ⇒ mỗi nhãn 1 hàng: 15 (hàng KCS đạt) · 16 (hàng lỗi) · từng
+//   tem 17 (NGUYÊN barcode + giao trước / sửa đạt). Rê chuột ⇒ trạng thái tổng của tem (cột Excel vẫn là trạng thái tổng).
+function TrangThaiNhan({ ds, tong }) {
+  return (
+    <div className="flex flex-col gap-1" title={`Trạng thái tổng của tem: ${(TT[tong] || [tong])[0]}`}>
+      {ds.map((l, i) => (
+        // eslint-disable-next-line react/no-array-index-key
+        <div key={`${l.nhan}-${l.ma}-${i}`} className="flex flex-wrap items-center gap-1 leading-tight">
+          <span className={`whitespace-nowrap font-mono text-[11px] font-semibold ${l.nhan === '17' ? 'text-primary' : 'text-ink-soft'}`}>
+            {l.nhan === '17' ? l.ma : `Tem ${l.nhan}`}
+          </span>
+          {l.loai && <span className="text-[11px] text-ink-soft">({l.loai}{l.sl ? ` ${fmtNum(l.sl)}` : ''})</span>}
+          {l.ds.length
+            ? l.ds.map((d) => <Badge key={d.ten} tone={d.tone}>{d.ten} {fmtNum(d.so)}</Badge>)
+            : <span className="text-[11px] text-ink-soft">—</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ⚠⚠ MÃ TEM HIỆN THEO ĐÚNG NHÃN NGƯỜI DÙNG ĐANG CẦM, không phải mã thô trong DB (cùng luật đã áp ở
 // trang *Phân loại lỗi* — ở đó hiện tiền tố `16` vì người phân loại cầm nhãn túi sửa).
 //   · tem GIA CÔNG: từ 06/09/2026 mã `13…` do ERP cấp riêng (`/barcode-tem-13`) và lưu THẲNG vào DB
@@ -473,7 +495,7 @@ export default function DanhSachTemView({
         <span className="whitespace-nowrap text-[11px] font-medium text-warning"
           title="Tem đã hủy ở MES nhưng còn IDMES phiếu in tem chưa được ERP xác nhận hủy — bấm “Hủy lại ERP”">ERP chưa hủy</span>
       </span>
-    ) : ttBadge(r.trang_thai)) },
+    ) : (r.nhan_tt && r.nhan_tt.length ? <TrangThaiNhan ds={r.nhan_tt} tong={r.trang_thai} /> : ttBadge(r.trang_thai))) },
     { key: 'so_luong', header: 'SL in', className: 'text-right tabular-nums', headerClassName: 'text-right', render: (r) => fmtNum(r.so_luong) },
     // Vải hủy / thiếu CỦA TEM (21/10/2026 — hủy/thiếu theo tem). Không có ⇒ để trống.
     ...(laGiaCong ? [] : [{ key: 'sl_vai_huy_tem', header: 'Hủy / Thiếu', className: 'text-right tabular-nums whitespace-nowrap', headerClassName: 'text-right',
@@ -747,7 +769,8 @@ function TemPanel({ tem, onClose, laGiaCong, layNhan, laAdmin = false, show }) {
           <O nhan="Mã tem">{chu(maHienThi(t, laGiaCong))}</O>
           {/* Mã GỐC trong DB — hiện khi khác mã trên nhãn, để đối chiếu khi tra cứu/hỗ trợ. */}
           {laGiaCong && t.ma_tem !== maHienThi(t, laGiaCong) && <O nhan="Mã gốc (DB)">{chu(t.ma_tem)}</O>}
-          <div><div className="text-xs text-ink-soft">Trạng thái</div><div className="mt-1">{ttBadge(t.trang_thai)}</div></div>
+          <div><div className="text-xs text-ink-soft">Trạng thái</div><div className="mt-1">{ttBadge(t.trang_thai)}</div>
+            {t.nhan_tt && t.nhan_tt.length > 0 && <div className="mt-1.5"><TrangThaiNhan ds={t.nhan_tt} tong={t.trang_thai} /></div>}</div>
           <O nhan="Số lượng in">{fmtNum(t.so_luong)}</O>
           <O nhan={laGiaCong ? 'Giờ nhận về' : 'Giờ in tem'}>{fmtDateTime(t.created_date)}</O>
           <O nhan="Mã đợt SX">{chu(t.ma_lenh_san_xuat)}</O>

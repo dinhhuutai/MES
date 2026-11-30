@@ -330,6 +330,7 @@ export default function LichSuApiPanel({ open, onClose, ma, ten, laGhiInTem }) {
           )}
           <Button variant={r.thanh_cong ? 'ghost' : 'secondary'} icon="rotate-cw" className="whitespace-nowrap px-2.5 py-1 text-xs"
             loading={dangGui === r.id} disabled={!!dangGui}
+            title="Gửi lại cùng ID kết nối — giữ ĐÚNG ngày giờ (Ngày CT, ngày ca, từ giờ / đến giờ…) của lần gửi cũ"
             onClick={(e) => { e.stopPropagation(); guiLai(r); }}>
             Gửi lại ERP
           </Button>
