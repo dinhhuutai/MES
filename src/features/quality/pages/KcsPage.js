@@ -847,7 +847,7 @@ export default function KcsPage() {
           return res;
         }}
         // Nút "Lưu tạm" + tự lưu tạm khi lượt không trọn (mạng lỗi / ERP xoay lâu) — `TichTemNhapModal` (30/11/2026).
-        luuTam="KCS"
+        luuTam="KCS" thuLaiMatMang
         truocXacNhan={(rs) => hoiLyDoNghen(rs)} onXong={sauTichTem} hangDoi={hangDoiTichTem}
         phuTro={({ apMoiDong, dangLuu, coDong }) => (
           <Button variant="secondary" icon="check" disabled={dangLuu || !coDong}

@@ -78,6 +78,9 @@ const chuLoi = (e, macDinh) => (e && e.errorCode === 'NETWORK_ERROR'
   ? `Mất kết nối máy chủ (${e.message || 'mạng lỗi'}) — chưa chắc đã lưu, bấm Xác nhận lại khi mạng ổn định`
   : (e && e.message) || macDinh);
 
+// Mất kết nối THẬT (không có phản hồi) — loại trừ hết giờ chờ 45 s (máy chủ có thể vẫn đang chạy lượt đó).
+const laMatMangThat = (e) => !!e && e.errorCode === 'NETWORK_ERROR' && !/timeout/i.test(e.message || '');
+
 const TOI_DA_DONG = 100;
 const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
 
@@ -203,7 +206,7 @@ export default function TichTemNhapModal({
   open, onClose, title, nhanXacNhan, show,
   traMa, khoaDong, maHien, soCan, nhanSoCan, truong, formMoi, danhGia, luu,
   truocXacNhan, onXong, phuTro, moTruoc, sauKhiLuu, iconXacNhan = 'check-circle', nhom, hangDoi, luuLo,
-  soDa, nhanSoDa, luuTam,
+  soDa, nhanSoDa, luuTam, thuLaiMatMang = false,
 }) {
   // `soDa` / `nhanSoDa` (tùy chọn, 26/11/2026 — KCS: "thêm cột Đã kiểm bên trái Còn kiểm"): cột số ĐÃ LÀM của tem, đứng ngay
   //   trước cột `nhanSoCan`. Không truyền ⇒ không có cột (Phân loại lỗi / Nhận sửa / Sửa như cũ).
@@ -644,8 +647,26 @@ export default function TichTemNhapModal({
       const d = g.ds[0];
       setTienDo(`Đang lưu ${i + 1}/${nhomThang.length} · ${maHien(d.row)}`);
       try {
-        // eslint-disable-next-line no-await-in-loop
-        const res = nhom ? await nhom.luu(d.row, g.ds.map((x) => x.f)) : await luu(d.row, d.f);
+        const luuMot = () => (nhom ? nhom.luu(d.row, g.ds.map((x) => x.f)) : luu(d.row, d.f));
+        let res;
+        try {
+          res = await luuMot(); // eslint-disable-line no-await-in-loop
+        } catch (e) {
+          // `thuLaiMatMang` (30/11/2026 — xưởng đi 2 đường Internet, 1 đường chập chờn ⇒ request rơi ngẫu nhiên): mất kết nối
+          //   (không phản hồi, không phải hết giờ chờ) ⇒ thử lại 1 lần sau 1,5 s. CHỈ màn có chốt chống ghi đôi mới bật (KCS gửi
+          //   `conKcsMongDoi`): lần trước thật ra đã lưu ⇒ lần thử lại bị 409 `DA_DOI_HANG_DOI`, không ghi lượt thứ 2.
+          if (!thuLaiMatMang || !laMatMangThat(e)) throw e;
+          setTienDo(`Mất kết nối — đang thử lại ${maHien(d.row)}…`);
+          await new Promise((r) => { setTimeout(r, 1500); }); // eslint-disable-line no-await-in-loop
+          try {
+            res = await luuMot(); // eslint-disable-line no-await-in-loop
+          } catch (e2) {
+            if (e2 && e2.errorCode === 'DA_DOI_HANG_DOI') {
+              throw Object.assign(new Error(`Có thể ĐÃ LƯU ở lần trước (mạng mất phản hồi) — xem Lịch sử trước khi nhập lại · ${e2.message}`), { errorCode: e2.errorCode });
+            }
+            throw e2;
+          }
+        }
         g.ds.forEach((x) => okIds.add(x.id));
         soOk += 1;
         daLuu.push({ row: d.row, f: d.f, fs: g.ds.map((x) => x.f), data: res && res.data !== undefined ? res.data : res });
