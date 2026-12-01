@@ -60,49 +60,15 @@ export function danhGiaOqc(r, f) {
     : { ok: true, khongDat: true, chu: `Không đạt (${fmtNum(mau - Number(f.soLuongDat))} lỗi) → cho giao ngoại lệ ${fmtNum(lo)}` };
 }
 
-// ─── BẢNG "TÍCH TEM" OQC (01/12/2026, người dùng: "thêm nút tích OQC rồi hiện modal có thao tác nhanh như bên KCS") ───
-// Bảng quét không có nút Đạt / Không đạt: KẾT QUẢ SUY TỪ SỐ — ô Đạt để trống = đạt HẾT mẫu; nhập đạt < mẫu ⇒ Không đạt
-//   (cùng luật bốc mẫu của form). `formTuTich` dựng form đầy đủ để dùng lại `danhGiaOqc` / `bodyOqc`.
-export const ketQuaTuSo = (f) => {
-  const mau = String(f.soLuongKiem ?? '').trim(); const dat = String(f.soLuongDat ?? '').trim();
-  return mau !== '' && dat !== '' && Number(dat) < Number(mau) ? 'KHONG_DAT' : 'DAT';
-};
-export const laKhongDatTich = (f) => ketQuaTuSo(f) === 'KHONG_DAT';
-export const formTuTich = (f) => {
-  const ketQua = ketQuaTuSo(f);
-  const dat = String(f.soLuongDat ?? '').trim();
-  return { ...f, ketQua, soLuongDat: dat === '' ? f.soLuongKiem : f.soLuongDat };
-};
-// Kiểm 1 dòng bảng tích (mọi dòng đã quét đều vào lượt ⇒ thiếu mẫu là LỖI, không phải "bỏ qua" như modal nhiều tem).
-//   Trả { ok, chu, motPhan } — `motPhan` = tô vàng (Không đạt → giao ngoại lệ).
-export function danhGiaTichOqc(r, f) {
-  if (String(f.soLuongKiem ?? '').trim() === '') return { ok: false, chu: 'Nhập SL bốc mẫu' };
-  const dg = danhGiaOqc(r, formTuTich(f));
-  return dg.ok ? { ok: true, chu: dg.chu, motPhan: !!dg.khongDat } : { ok: false, chu: dg.chu };
-}
-export const FORM_TICH_MOI = () => ({
-  soLuongKiem: '', soLuongDat: '', ownerChoGiaoId: '', loaiLoiChoGiaoId: '', lyDoChoGiao: '', nguoiKiem: '',
-});
-
 export const loaiTem = (r) => (r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : r.la_tem_giao_truoc ? 'giao trước' : 'từ KCS');
 const KQ_CHU = { OQC_DAT: 'Đạt — cả lô qua giao', CHO_GIAO_NGOAI_LE: 'Không đạt — cho giao ngoại lệ' };
 const O_INPUT = 'h-9 w-full rounded-input border border-line bg-surface px-2 text-right text-sm tabular-nums focus:border-primary focus:outline-none disabled:opacity-50';
-
-// Enter / ↓ / ↑ trong 2 ô số: Enter đi Mẫu → Đạt → Mẫu dòng dưới; ↓ ↑ đổi dòng cùng cột (không tăng giảm số).
-const diChuyen = (e, i, j) => {
-  let toi = null;
-  if (e.key === 'Enter') toi = j === 0 ? `${i}-1` : `${i + 1}-0`;
-  else if (e.key === 'ArrowDown') toi = `${i + 1}-${j}`;
-  else if (e.key === 'ArrowUp') toi = `${i - 1}-${j}`;
-  if (!toi) return;
-  e.preventDefault();
-  const el = document.querySelector(`[data-oqc-o="${toi}"]`);
-  if (el) { el.focus(); el.select?.(); }
-};
+const TOI_DA_DONG = 100;
 
 // 1 DÒNG của modal — bọc `memo` (01/12/2026, người dùng: "modal xác nhận nhiều tem bị lag"): gõ ở 1 dòng chỉ vẽ lại dòng đó
-//   (bản đầu vẽ lại MỌI dòng + 1–3 ô chọn Combobox mỗi dòng ở từng phím, và cả mỗi giây theo đồng hồ của trang). Hàm sửa form đi
-//   qua REF ổn định `h` (`h.current.doiForm` / `onBo`); `f` / `kq` là object của riêng dòng — đổi dòng khác không đổi tham chiếu.
+//   (bản đầu vẽ lại MỌI dòng + 1–3 ô chọn Combobox mỗi dòng ở từng phím, và cả mỗi giây theo đồng hồ của trang). Hàm đi qua REF
+//   ổn định `h` (`doiForm` · `boDong` · `phim` · `sangSau`); `f` / `kq` là object của riêng dòng — đổi dòng khác không đổi tham chiếu.
+// Ô đặt được con trỏ mang `data-oqc-o` = `${i}-0` (mẫu) · `${i}-1` (đạt) · `${i}-owner` · `${i}-loi` · `${i}-lydo` · `${i}-nk`.
 const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen, users, dsLoi, h }) {
   const k = r._key;
   const dg = danhGiaOqc(r, f);
@@ -125,12 +91,12 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
       <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-primary">{fmtNum(r.con_src ?? r.con_oqc)}</td>
       <td className="px-1 py-1">
         <input type="number" min="1" inputMode="numeric" value={f.soLuongKiem} disabled={khoa} data-oqc-o={`${i}-0`}
-          autoFocus={i === 0} onKeyDown={(e) => diChuyen(e, i, 0)}
+          onKeyDown={(e) => h.current.phim(e, i, '0')}
           onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => apBocMau(x, v)); }} className={O_INPUT} />
       </td>
       <td className="px-1 py-1">
         <input type="number" min="0" inputMode="numeric" value={f.soLuongDat} disabled={khoa} data-oqc-o={`${i}-1`}
-          onKeyDown={(e) => diChuyen(e, i, 1)}
+          onKeyDown={(e) => h.current.phim(e, i, '1')}
           onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => apSlDat(x, v)); }} className={O_INPUT} />
       </td>
       <td className="px-1 py-1">
@@ -145,9 +111,12 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
       </td>
       <td className="px-1 py-1">
         {khoa ? <span className="px-1 text-xs text-ink">{f.nguoiKiem || '—'}</span> : (
-          <SearchableSelect chapNhanTuDo options={dsTen || []} value={f.nguoiKiem || ''}
-            getValue={tenNguoi} getLabel={tenNguoi} getSearch={timNguoi}
-            onChange={(v) => h.current.doiForm(k, (x) => ({ ...x, nguoiKiem: v }))} placeholder="Chọn / gõ tên…" />
+          <div data-oqc-o={`${i}-nk`}>
+            <SearchableSelect chapNhanTuDo options={dsTen || []} value={f.nguoiKiem || ''}
+              getValue={tenNguoi} getLabel={tenNguoi} getSearch={timNguoi}
+              onChange={(v) => { h.current.doiForm(k, (x) => ({ ...x, nguoiKiem: v })); if (v) h.current.sangSau(i, 'nk'); }}
+              placeholder="Chọn / gõ tên…" />
+          </div>
         )}
       </td>
       <td className="px-1 py-1">
@@ -160,15 +129,20 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
             </div>
           ) : (
             <div className="space-y-1">
-              <SearchableSelect value={f.ownerChoGiaoId}
-                onChange={(v) => h.current.doiForm(k, (x) => ({ ...x, ownerChoGiaoId: v }))}
-                options={users || []} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
-                getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Chọn owner…" />
-              <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
-                onChange={(v) => h.current.doiForm(k, (x) => ({ ...x, loaiLoiChoGiaoId: v }))}
-                options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
-                placeholder="Chọn lỗi…" />
-              <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…"
+              <div data-oqc-o={`${i}-owner`}>
+                <SearchableSelect value={f.ownerChoGiaoId}
+                  onChange={(v) => { h.current.doiForm(k, (x) => ({ ...x, ownerChoGiaoId: v })); if (v) h.current.sangSau(i, 'owner'); }}
+                  options={users || []} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+                  getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Chọn owner…" />
+              </div>
+              <div data-oqc-o={`${i}-loi`}>
+                <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
+                  onChange={(v) => { h.current.doiForm(k, (x) => ({ ...x, loaiLoiChoGiaoId: v })); if (v) h.current.sangSau(i, 'loi'); }}
+                  options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
+                  placeholder="Chọn lỗi…" />
+              </div>
+              <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…" data-oqc-o={`${i}-lydo`}
+                onKeyDown={(e) => h.current.phim(e, i, 'lydo')}
                 onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => ({ ...x, lyDoChoGiao: v })); }}
                 className="h-9 w-full rounded-input border border-line bg-surface px-2 text-sm focus:border-primary focus:outline-none" />
             </div>
@@ -180,7 +154,7 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
       </td>
       <td className="px-1 py-1 text-right">
         {coBo && (
-          <button type="button" disabled={dangLuu} onClick={() => h.current.onBo(k)} title="Bỏ tích dòng này"
+          <button type="button" disabled={dangLuu} onClick={() => h.current.boDong(k)} title="Bỏ dòng này"
             className="rounded p-1 text-ink-soft hover:bg-danger/10 hover:text-danger disabled:opacity-40">✕</button>
         )}
       </td>
@@ -192,20 +166,65 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
 //   rồi cho nhập thông tin từng tem giống kiểu của tích KCS hay in nhiều tem") ───────────────────────────────────────────
 // Mỗi dòng = 1 dòng OQC (tem × nguồn): SL bốc mẫu · SL đạt · Kết quả · Người kiểm · Owner + Lỗi + Lý do cho giao (Không đạt).
 //   Mỗi dòng đi ĐÚNG `recordOqc` (POST /quality/oqc/:temId — đủ guard khóa tem + ERP QO6), TUẦN TỰ, dòng lỗi không chặn dòng sau.
-//   Dòng để trống SL bốc mẫu = chưa xác nhận lượt này (vẫn giữ tích ở trang) ⇒ xác nhận được TỪNG PHẦN.
-//   `rows` = ẢNH CHỤP lúc mở (trang tải lại ngầm không làm mất số đã gõ / kết quả từng dòng).
-export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truocXacNhan, show, users, dsTen, idTheoTen, dsLoi }) {
+//   Dòng để trống SL bốc mẫu = chưa xác nhận lượt này ⇒ xác nhận được TỪNG PHẦN. Dòng xong hiện ✓ + khóa; hết dòng ⇒ trang đóng.
+// 2 CHẾ ĐỘ, CÙNG 1 BẢNG (01/12/2026, người dùng: "modal Tích OQC các cột với layout bảng phải giống y hệt modal Xác nhận OQC"):
+//   · Không `traMa` — XÁC NHẬN NHANH: `rows` = ẢNH CHỤP các dòng đã tích ở trang lúc mở; ✕ = `onBo` (trang bỏ tích).
+//   · Có `traMa(code)` ⇒ { row } | { loi } — TÍCH OQC: mở bảng trống + DÒNG QUÉT ở cuối (đủ 12 số tự tra, mã khác Enter / ngừng gõ
+//     0,5 s); tra được ⇒ thêm dòng, con trỏ vào Bốc mẫu; quét trùng ⇒ báo + nhảy về dòng đã có; ✕ = bỏ dòng khỏi bảng.
+//     Người kiểm dòng mới = dòng trên (chưa có ⇒ tên nhớ trên máy).
+//   Phím: Mẫu Enter → Đạt Enter → (Không đạt: Owner → Lỗi → Lý do Enter) → (thiếu người kiểm: Người kiểm) → Mẫu dòng dưới / ô quét.
+//   ↓ ↑ ở ô số = đổi dòng cùng cột (dòng cuối ↓ ⇒ ô quét).
+export default function OqcNhieuModal({
+  open, rows, onClose, onXong, onBo, truocXacNhan, show, users, dsTen, idTheoTen, dsLoi, traMa, tieuDe = 'Xác nhận OQC',
+}) {
+  const cheDoQuet = typeof traMa === 'function';
+  const [ds, setDs] = useState([]);
   const [forms, setForms] = useState({});
   const [ketQua, setKetQua] = useState({}); // _key → { ok, chu }
   const [dangLuu, setDangLuu] = useState(false);
   const [tienDo, setTienDo] = useState('');
+  const [ma, setMa] = useState('');
+  const [quetTT, setQuetTT] = useState({ tt: 'TRONG', chu: '' });
+  const [muonFocus, setMuonFocus] = useState(null); // { sel, chon, n }
 
-  // Mở modal ⇒ điền sẵn dòng mới; giữ số đã gõ của dòng còn ở lại.
+  const dsRef = useRef(ds); dsRef.current = ds;
+  const formsRef = useRef(forms); formsRef.current = forms;
+  const maRef = useRef(ma); maRef.current = ma;
+  const henTra = useRef(null);
+  const dangTra = useRef(null);
+  const lucGoMa = useRef(0);
+  const datConTro = (sel, chon = true) => setMuonFocus((m) => ({ sel, chon, n: (m?.n || 0) + 1 }));
+
+  // Mở modal ⇒ dựng bảng: xác nhận nhanh = các dòng đã tích (giữ số đã gõ của dòng còn ở lại); tích OQC = bảng trống + ô quét.
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    setDs(rows || []);
     setForms((cu) => Object.fromEntries((rows || []).map((r) => [r._key, cu[r._key] || FORM_MOI()])));
     setKetQua((cu) => Object.fromEntries(Object.entries(cu).filter(([k]) => (rows || []).some((r) => r._key === k))));
-  }, [open, rows]);
+    if (cheDoQuet) { setMa(''); setQuetTT({ tt: 'TRONG', chu: '' }); }
+    // Con trỏ lúc mở: tích OQC ⇒ ô quét · xác nhận nhanh ⇒ Bốc mẫu dòng 1 (Headless UI tự đặt focus lúc mở ⇒ đợi vài nhịp).
+    const dich = cheDoQuet ? 'quet' : ((rows || []).length ? '0-0' : null);
+    if (!dich) return undefined;
+    const hen = [80, 250].map((ms) => setTimeout(() => datConTro(dich), ms));
+    return () => hen.forEach(clearTimeout);
+  }, [open, rows, cheDoQuet]);
+  useEffect(() => () => clearTimeout(henTra.current), []);
+
+  // Đặt con trỏ SAU lần vẽ kế (dòng mới vừa thêm chưa có trong DOM lúc gọi). Ô chọn vừa đóng danh sách thì Headless UI còn khóa
+  //   (`inert`) các ô khác vài nhịp ⇒ THỬ LẠI tới ~0,3 s.
+  useEffect(() => {
+    if (!muonFocus) return undefined;
+    let lan = 0; let hen = null;
+    const dat = () => {
+      const el = document.querySelector(`[data-oqc-o="${muonFocus.sel}"]`);
+      const o = el && (el.tagName === 'INPUT' ? el : el.querySelector('input'));
+      if (o) o.focus();
+      if ((!o || document.activeElement !== o) && lan < 20) { lan += 1; hen = setTimeout(dat, 16); return; }
+      if (o && muonFocus.chon && o.select) o.select();
+    };
+    dat();
+    return () => clearTimeout(hen);
+  }, [muonFocus]);
 
   const idNguoi = (ten) => idTheoTen?.get(String(ten || '').trim()) || null;
   const daXong = (k) => !!ketQua[k]?.ok;
@@ -214,18 +233,106 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
     setForms((f) => ({ ...f, [k]: fn(f[k] || FORM_MOI()) }));
     setKetQua((kq) => (kq[k] && !kq[k].ok ? Object.fromEntries(Object.entries(kq).filter(([x]) => x !== k)) : kq));
   };
+  const boDong = (k) => {
+    if (!cheDoQuet) { onBo?.(k); return; }
+    setDs((cu) => cu.filter((r) => r._key !== k));
+    setForms((f) => Object.fromEntries(Object.entries(f).filter(([x]) => x !== k)));
+    setKetQua((kq) => Object.fromEntries(Object.entries(kq).filter(([x]) => x !== k)));
+  };
+
+  // ─── ĐI Ô ───
+  // Ô kế của dòng i: dòng dưới (Bốc mẫu) · hết dòng ⇒ ô quét (tích OQC).
+  const dongKe = (i) => {
+    if (i + 1 < dsRef.current.length) datConTro(`${i + 1}-0`);
+    else if (cheDoQuet) datConTro('quet');
+  };
+  // Sau ô `tu` của dòng i: Đạt ⇒ (Không đạt: Owner) ⇒ Lỗi ⇒ Lý do ⇒ (thiếu người kiểm: Người kiểm) ⇒ dòng kế.
+  const sangSau = (i, tu) => {
+    const r = dsRef.current[i];
+    if (!r) return;
+    const f = formsRef.current[r._key] || FORM_MOI();
+    const khongDat = f.ketQua === 'KHONG_DAT';
+    const thuTu = ['1', ...(khongDat ? ['owner', 'loi', 'lydo'] : []), 'nk'];
+    const j = thuTu.indexOf(tu);
+    for (let x = j + 1; x < thuTu.length; x += 1) {
+      const o = thuTu[x];
+      if (o === 'nk' && String(f.nguoiKiem || '').trim()) continue; // đã có người kiểm (kế thừa) ⇒ bỏ qua
+      setTimeout(() => datConTro(`${i}-${o}`), o === 'lydo' || o === 'nk' ? 60 : 0);
+      return;
+    }
+    setTimeout(() => dongKe(i), tu === 'nk' ? 60 : 0);
+  };
+  const phim = (e, i, o) => {
+    if (e.nativeEvent?.isComposing) return;
+    // Enter / mũi tên của đầu đọc tới sát sau mã quét mà con trỏ đã sang ô nhập ⇒ bỏ (không thì nhảy mất ô Bốc mẫu).
+    if (Date.now() - lucGoMa.current < 250 && ['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); return; }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (o === '0') datConTro(`${i}-1`); else sangSau(i, o === 'lydo' ? 'lydo' : '1');
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && o !== 'lydo') {
+      e.preventDefault();
+      const j = e.key === 'ArrowDown' ? i + 1 : i - 1;
+      if (j >= 0 && j < dsRef.current.length) datConTro(`${j}-${o}`);
+      else if (j >= dsRef.current.length && cheDoQuet) datConTro('quet');
+    }
+  };
+
+  // ─── QUÉT (tích OQC) ───
+  const tra = async (giaTri) => {
+    clearTimeout(henTra.current);
+    const code = String(giaTri ?? maRef.current ?? '').trim();
+    if (!code || dangTra.current === code) return;
+    dangTra.current = code;
+    setQuetTT({ tt: 'TRA', chu: 'Đang tra…' });
+    let kq;
+    try { kq = await traMa(code); } catch (e) { kq = { loi: e.message || 'Không tra được mã' }; }
+    dangTra.current = null;
+    if (String(maRef.current || '').trim() !== code) return; // người dùng đã gõ mã khác trong lúc chờ
+    if (!kq?.row) { setQuetTT({ tt: 'LOI', chu: kq?.loi || 'Không tìm thấy tem' }); datConTro('quet'); return; }
+    const cu = dsRef.current;
+    const trung = cu.findIndex((r) => r._key === kq.row._key);
+    if (trung >= 0) {
+      setMa(''); setQuetTT({ tt: 'LOI', chu: `Tem ${kq.row.ma_tem_display || kq.row.ma_tem} đã có ở dòng ${trung + 1}` });
+      datConTro(`${trung}-0`);
+      return;
+    }
+    if (cu.length >= TOI_DA_DONG) { setQuetTT({ tt: 'LOI', chu: `Tối đa ${TOI_DA_DONG} dòng một lượt` }); return; }
+    // Người kiểm kế thừa dòng trên cùng (chưa có ⇒ tên nhớ trên máy — FORM_MOI).
+    const tren = [...cu].reverse().map((r) => formsRef.current[r._key]).find((f) => f && String(f.nguoiKiem || '').trim());
+    const fMoi = { ...FORM_MOI(), ...(tren ? { nguoiKiem: tren.nguoiKiem } : {}) };
+    setForms((f) => ({ ...f, [kq.row._key]: fMoi }));
+    setDs((d) => [...d, kq.row]);
+    setMa(''); setQuetTT({ tt: 'TRONG', chu: '' });
+    datConTro(`${cu.length}-0`);
+  };
+  // Gõ ở ô quét: ĐỦ 12 SỐ (mã ERP — đầu đọc / dán) ⇒ tra NGAY; còn lại (≥ 4 ký tự) ⇒ ngừng gõ 0,5 s mới tra.
+  const doiMa = (v) => {
+    lucGoMa.current = Date.now();
+    clearTimeout(henTra.current);
+    setMa(v);
+    if (quetTT.tt === 'LOI') setQuetTT({ tt: 'TRONG', chu: '' });
+    const m = v.trim();
+    if (/^\d{12}$/.test(m)) { tra(m); return; }
+    if (m.length >= 4) henTra.current = setTimeout(() => tra(), 500);
+  };
+  const phimQuet = (e) => {
+    lucGoMa.current = Date.now();
+    if (e.key === 'Enter') { e.preventDefault(); tra(); } else if (e.key === 'ArrowUp' && dsRef.current.length) {
+      e.preventDefault(); datConTro(`${dsRef.current.length - 1}-0`);
+    }
+  };
 
   // Hàm cho dòng `memo` đọc qua REF — tham chiếu ổn định, dòng không vẽ lại vì hàm mới mỗi lần vẽ.
   const h = useRef({});
-  h.current = { doiForm, onBo };
+  h.current = { doiForm, boDong, phim, sangSau };
 
-  const danhGia = useMemo(() => Object.fromEntries((rows || []).map((r) => [r._key, danhGiaOqc(r, forms[r._key] || FORM_MOI())])), [rows, forms]);
-  const conLai = (rows || []).filter((r) => !daXong(r._key));
+  const danhGia = useMemo(() => Object.fromEntries(ds.map((r) => [r._key, danhGiaOqc(r, forms[r._key] || FORM_MOI())])), [ds, forms]);
+  const conLai = ds.filter((r) => !daXong(r._key));
   const dsGui = conLai.filter((r) => !danhGia[r._key]?.trong);
   const soSai = dsGui.filter((r) => !danhGia[r._key]?.ok).length;
   const soTrong = conLai.length - dsGui.length;
 
-  // Chép dòng ĐẦU (chưa xong) xuống mọi dòng chưa xong: mẫu · đạt · kết quả · người kiểm · owner · lý do.
+  // Chép dòng ĐẦU (chưa xong) xuống mọi dòng chưa xong: mẫu · đạt · kết quả · người kiểm · owner · lỗi · lý do.
   const dau = conLai[0];
   const fDau = dau ? (forms[dau._key] || FORM_MOI()) : null;
   const chepDongDau = () => {
@@ -269,12 +376,12 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
   const tongCho = conLai.reduce((s, r) => s + (Number(r.con_src ?? r.con_oqc) || 0), 0);
   return (
     <Modal open={open} onClose={() => (dangLuu ? null : onClose())} size="full" lapDay
-      title={`Xác nhận OQC — ${rows.length} dòng`}
+      title={`${tieuDe} — ${ds.length} dòng`}
       footer={(
         <>
           {tienDo && <span className="mr-auto text-sm text-ink-soft">{tienDo}</span>}
           {!tienDo && soSai > 0 && <span className="mr-auto text-sm text-danger">{soSai} dòng nhập chưa đúng</span>}
-          {!tienDo && !soSai && soTrong > 0 && <span className="mr-auto text-sm text-ink-soft">{soTrong} dòng chưa nhập mẫu — giữ tích, chưa xác nhận</span>}
+          {!tienDo && !soSai && soTrong > 0 && <span className="mr-auto text-sm text-ink-soft">{soTrong} dòng chưa nhập mẫu — {cheDoQuet ? 'chưa xác nhận' : 'giữ tích, chưa xác nhận'}</span>}
           <Button chiXemOk variant="ghost" onClick={onClose} disabled={dangLuu}>Đóng</Button>
           <Button onClick={luu} loading={dangLuu} disabled={!dsGui.length || soSai > 0}>Xác nhận OQC ({dsGui.length})</Button>
         </>
@@ -287,8 +394,9 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
           <Button variant="secondary" icon="check" onClick={datHet} disabled={dangLuu || !conLai.length}>Đạt hết (dòng đã nhập mẫu)</Button>
           <span className="text-ink-soft">Chờ OQC <b className="text-ink">{fmtNum(tongCho)}</b> pcs · sẽ xác nhận <b className="text-ink">{dsGui.length}</b> dòng</span>
           <span className="text-xs text-ink-soft">
+            {cheDoQuet && <>Quét mã tem ở <b>dòng cuối</b> để thêm tem. </>}
             Kiểm <b>bốc mẫu</b>: <b>Đạt</b> (đạt hết mẫu) → cả lô của tem qua giao · SL đạt nhỏ hơn mẫu tự chuyển <b>Không đạt</b> → bắt buộc owner + lỗi + lý do cho giao.
-            Dòng <b>để trống SL bốc mẫu</b> chưa xác nhận lượt này. Enter: Mẫu → Đạt → dòng dưới.
+            Dòng <b>để trống SL bốc mẫu</b> chưa xác nhận lượt này. Enter: Mẫu → Đạt → (không đạt: Owner → Lỗi → Lý do) → {cheDoQuet ? 'ô quét' : 'dòng dưới'}.
           </span>
         </div>
         <div className="min-h-0 flex-1 overflow-auto rounded-card border border-line">
@@ -311,11 +419,25 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {ds.map((r, i) => (
                 <DongOqc key={r._key} r={r} i={i} f={forms[r._key] || FORM_MOI()} kq={ketQua[r._key]}
-                  khoa={dangLuu || daXong(r._key)} coBo={!daXong(r._key) && !!onBo} dangLuu={dangLuu}
+                  khoa={dangLuu || daXong(r._key)} coBo={!daXong(r._key) && (cheDoQuet || !!onBo)} dangLuu={dangLuu}
                   dsTen={dsTen} users={users} dsLoi={dsLoi} h={h} />
               ))}
+              {cheDoQuet && (
+                // DÒNG QUÉT — luôn ở cuối bảng.
+                <tr className="border-t border-line/70 bg-primary-wash/40 align-middle">
+                  <td className="px-2 py-1.5 text-right tabular-nums text-ink-soft">{ds.length + 1}</td>
+                  <td className="px-1 py-1" colSpan={2}>
+                    <input value={ma} data-oqc-o="quet" placeholder="Quét / gõ mã tem…" disabled={dangLuu} autoComplete="off"
+                      onChange={(e) => doiMa(e.target.value)} onKeyDown={phimQuet}
+                      className="h-9 w-full min-w-[150px] rounded-input border border-primary/50 bg-surface px-2 font-mono text-sm focus:border-primary focus:outline-none disabled:opacity-50" />
+                  </td>
+                  <td className={`px-2 py-1.5 text-xs ${quetTT.tt === 'LOI' ? 'text-danger' : 'text-ink-soft'}`} colSpan={9}>
+                    {quetTT.chu || 'Quét mã tem để thêm dòng — mã 12 số tự tra, mã khác bấm Enter.'}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
