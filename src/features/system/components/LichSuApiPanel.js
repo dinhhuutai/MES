@@ -124,7 +124,7 @@ function CacLanGui({ r }) {
               <span className="font-semibold text-ink">Lần gửi {i + 1}</span>
               <span className="text-ink-soft">
                 {fmtDt(g.thoi_gian)}{g.nguoi ? ` · ${g.nguoi}` : ''}{g.sua_tay ? ' · sửa tay' : ''}
-                {g.tu_gui_lai ? ' · hệ thống tự gửi lại' : ''}
+                {g.tu_gui_lai ? (g.tu_gui_lai.don_trung ? ' · hệ thống tự gửi lại để dọn phiếu trùng sau timeout' : ' · hệ thống tự gửi lại') : ''}
               </span>
               {g.thanh_cong
                 ? <Badge tone="success">Thành công{g.so_lan_thu ? ` ở lần thử ${g.so_lan_thu}` : ''}</Badge>
