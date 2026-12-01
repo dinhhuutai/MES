@@ -60,6 +60,30 @@ export function danhGiaOqc(r, f) {
     : { ok: true, khongDat: true, chu: `Không đạt (${fmtNum(mau - Number(f.soLuongDat))} lỗi) → cho giao ngoại lệ ${fmtNum(lo)}` };
 }
 
+// ─── BẢNG "TÍCH TEM" OQC (01/12/2026, người dùng: "thêm nút tích OQC rồi hiện modal có thao tác nhanh như bên KCS") ───
+// Bảng quét không có nút Đạt / Không đạt: KẾT QUẢ SUY TỪ SỐ — ô Đạt để trống = đạt HẾT mẫu; nhập đạt < mẫu ⇒ Không đạt
+//   (cùng luật bốc mẫu của form). `formTuTich` dựng form đầy đủ để dùng lại `danhGiaOqc` / `bodyOqc`.
+export const ketQuaTuSo = (f) => {
+  const mau = String(f.soLuongKiem ?? '').trim(); const dat = String(f.soLuongDat ?? '').trim();
+  return mau !== '' && dat !== '' && Number(dat) < Number(mau) ? 'KHONG_DAT' : 'DAT';
+};
+export const laKhongDatTich = (f) => ketQuaTuSo(f) === 'KHONG_DAT';
+export const formTuTich = (f) => {
+  const ketQua = ketQuaTuSo(f);
+  const dat = String(f.soLuongDat ?? '').trim();
+  return { ...f, ketQua, soLuongDat: dat === '' ? f.soLuongKiem : f.soLuongDat };
+};
+// Kiểm 1 dòng bảng tích (mọi dòng đã quét đều vào lượt ⇒ thiếu mẫu là LỖI, không phải "bỏ qua" như modal nhiều tem).
+//   Trả { ok, chu, motPhan } — `motPhan` = tô vàng (Không đạt → giao ngoại lệ).
+export function danhGiaTichOqc(r, f) {
+  if (String(f.soLuongKiem ?? '').trim() === '') return { ok: false, chu: 'Nhập SL bốc mẫu' };
+  const dg = danhGiaOqc(r, formTuTich(f));
+  return dg.ok ? { ok: true, chu: dg.chu, motPhan: !!dg.khongDat } : { ok: false, chu: dg.chu };
+}
+export const FORM_TICH_MOI = () => ({
+  soLuongKiem: '', soLuongDat: '', ownerChoGiaoId: '', loaiLoiChoGiaoId: '', lyDoChoGiao: '', nguoiKiem: '',
+});
+
 export const loaiTem = (r) => (r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : r.la_tem_giao_truoc ? 'giao trước' : 'từ KCS');
 const KQ_CHU = { OQC_DAT: 'Đạt — cả lô qua giao', CHO_GIAO_NGOAI_LE: 'Không đạt — cho giao ngoại lệ' };
 const O_INPUT = 'h-9 w-full rounded-input border border-line bg-surface px-2 text-right text-sm tabular-nums focus:border-primary focus:outline-none disabled:opacity-50';

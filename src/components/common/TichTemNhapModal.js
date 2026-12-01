@@ -18,7 +18,9 @@ import { selectAuth } from '../../store/authSlice';
 //   dòng sau; dòng lưu được rời bảng, dòng lỗi ở lại kèm câu lỗi.
 // Phím: ô quét Enter = tra mã · ô nhập Enter = sang ô kế (ô cuối ⇒ dòng dưới, chưa có thì thêm) · ↓ / ↑ = dòng dưới / trên
 //   (dòng cuối bấm ↓ ⇒ thêm 1 dòng mới, con trỏ vào ô quét). Ô chọn (danh mục) giữ ↑↓ cho danh sách thả xuống.
-// `truong`: [{ k, label, kieu: 'so' | 'chon' | 'nguoi', options, getSearch, placeholder, minW, keThua, macDinh }].
+// `truong`: [{ k, label, kieu: 'so' | 'chon' | 'nguoi' | 'chu', options, getSearch, placeholder, minW, keThua, macDinh,
+//   moNgay, hien, anChu, tong }] — `chu` = ô chữ tự do; `moNgay` (ô chọn) = bấm là bung danh sách; `tong(f)` = số cộng ở chân
+//   bảng thay giá trị ô; `placeholder` cũng hiện ở ô số; `hien(f, row)` / `anChu` xem dưới.
 //   · `kieu: 'nguoi'` (09/11/2026 — cột Người kiểm / Người sửa ở CUỐI bảng): ô chọn người lưu TÊN (gõ tên ngoài danh sách
 //     được), `options` = `useDsNguoi().dsTen`; ↑ ↓ đi dòng như modal In tem KCS — ↓ sang dòng dưới đang TRỐNG thì chép tên.
 //   · `keThua: true`: dòng vừa tra được lấy giá trị của dòng ĐÃ TRA GẦN NHẤT phía trên; chưa có ⇒ `macDinh()` (tên nhớ trên máy).
@@ -86,6 +88,11 @@ const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
 
 const O_SO = 'h-9 w-full min-w-[52px] rounded-input border border-line bg-surface px-1.5 text-right text-sm tabular-nums focus:border-primary focus:outline-none disabled:opacity-50';
 const O_MA = 'h-9 w-full min-w-[124px] rounded-input border border-line bg-surface px-2 font-mono text-sm focus:border-primary focus:outline-none';
+const O_CHU = 'h-9 w-full min-w-[120px] rounded-input border border-line bg-surface px-2 text-sm focus:border-primary focus:outline-none disabled:opacity-50';
+// Ô SỐ = không khai `kieu` hoặc `kieu: 'so'` (cộng tổng ở chân bảng). `hien(f, row)` (tùy chọn, 01/12/2026 — OQC: Owner · Lỗi · Lý do
+//   chỉ khi Không đạt): false ⇒ ô hiện "—", Enter / ↑↓ BỎ QUA ô đó (`oCua`). Ô ẩn vẫn giữ giá trị trong `f` — màn tự bỏ khi gửi.
+const laOSo = (t) => !t.kieu || t.kieu === 'so';
+const hienO = (t, f, row) => !t.hien || !!t.hien(f || {}, row);
 // Cột 3 ô riêng chỉ hiện ở màn ≥ 2xl; cột gộp chỉ hiện dưới 2xl.
 const CHI_MAN_RONG = 'hidden 2xl:table-cell';
 const CHI_MAN_HEP = '2xl:hidden';
@@ -151,7 +158,9 @@ const DongTichTem = memo(function DongTichTem({
           <td {...gop} className={`px-1.5 py-1 text-right font-semibold tabular-nums text-primary ${nen} ${dem}`}>{ok ? fmtNum(H.soCan(r)) : ''}</td>
         </>
       )}
-      {truong.map((t) => (
+      {truong.map((t) => (ok && !hienO(t, d.f, r) ? (
+        <td key={t.k} className="px-1.5 py-1 text-xs text-ink-soft">{t.anChu || '—'}</td>
+      ) : (
         <td key={t.k} className="px-1 py-1">
           {ok && t.kieu === 'chon' && (
             // ⚠ Ô chọn: Enter khi danh sách đang mở do Combobox xử lý (chọn mục, chặn nổi bọt) ⇒ `onChange` tự sang ô kế;
@@ -159,7 +168,7 @@ const DongTichTem = memo(function DongTichTem({
             <div ref={(el) => h.current.datRef(`${d.id}|${t.k}`, el)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); h.current.oKe(d.id, t.k); } }}>
               <SearchableSelect options={t.options} value={d.f[t.k] || ''} getSearch={t.getSearch}
-                placeholder={t.placeholder}
+                placeholder={t.placeholder} moNgay={!!t.moNgay}
                 onChange={(v) => { h.current.setF(d.id, t.k, v); if (v) h.current.henSangKe(d.id, t.k); }} />
             </div>
           )}
@@ -175,14 +184,21 @@ const DongTichTem = memo(function DongTichTem({
                 onChange={(v) => { h.current.setF(d.id, t.k, v); if (v) h.current.henSangKe(d.id, t.k); }} />
             </div>
           )}
-          {ok && t.kieu !== 'chon' && t.kieu !== 'nguoi' && (
+          {ok && t.kieu === 'chu' && (
+            // Ô CHỮ (lý do…): Enter sang ô kế, ↑↓ đổi dòng như ô số.
+            <input ref={(el) => h.current.datRef(`${d.id}|${t.k}`, el)} type="text"
+              className={O_CHU} value={d.f[t.k] ?? ''} disabled={dangLuu} placeholder={t.placeholder}
+              onChange={(e) => h.current.setF(d.id, t.k, e.target.value)}
+              onKeyDown={(e) => h.current.phim(e, d, t.k)} />
+          )}
+          {ok && laOSo(t) && (
             <input ref={(el) => h.current.datRef(`${d.id}|${t.k}`, el)} type="number" min="0" inputMode="numeric"
-              className={O_SO} value={d.f[t.k] ?? ''} disabled={dangLuu}
+              className={O_SO} value={d.f[t.k] ?? ''} disabled={dangLuu} placeholder={t.placeholder}
               onChange={(e) => h.current.setF(d.id, t.k, e.target.value)}
               onKeyDown={(e) => h.current.phim(e, d, t.k)} />
           )}
         </td>
-      ))}
+      )))}
       {dau && (
         <td {...gop} className={`min-w-[100px] break-words px-1.5 py-1 text-xs leading-snug ${nen} ${dem}`}>
           {d.kq ? <span className="text-danger">✗ {d.kq}</span>
@@ -230,7 +246,8 @@ export default function TichTemNhapModal({
   const refs = useRef({});
 
   const keys = useMemo(() => truong.map((t) => t.k), [truong]);
-  const oCua = (d) => (d.tt === 'OK' ? keys : ['ma']);
+  // Ô đặt được con trỏ của dòng: dòng đã tra = các ô nhập đang HIỆN (`hien`); chưa tra = ô quét.
+  const oCua = (d) => (d.tt === 'OK' ? truong.filter((t) => hienO(t, d.f, d.row)).map((t) => t.k) : ['ma']);
   // Bảng KHÔNG có ô nhập (`truong` rỗng — Nhận sửa 18/11/2026: "tích thì nhảy xuống dòng dưới, SL nhận lấy theo phân loại
   //   lỗi"): dòng đã tra không còn ô nào để đặt con trỏ ⇒ quét xong tự sang ô quét của dòng dưới (chưa có thì thêm).
   const khongONhap = keys.length === 0;
@@ -498,7 +515,8 @@ export default function TichTemNhapModal({
   const tongSo = khongONhap
     // Không ô nhập ⇒ tổng theo cột số cần (vd Nhận sửa: SL nhận = chờ nhận theo phân loại lỗi).
     ? [[nhanSoCan || 'Số lượng', nhomTich.reduce((s, g) => s + n(soCan(g.ds[0].row)), 0)]]
-    : truong.filter((t) => t.kieu !== 'chon' && t.kieu !== 'nguoi').map((t) => [t.label, dongTich.reduce((s, d) => s + n(d.f[t.k]), 0)]);
+    // `t.tong(f)` (tùy chọn) = số đưa vào tổng của ô (vd OQC: ô Đạt để trống = đạt hết mẫu).
+    : truong.filter(laOSo).map((t) => [t.label, dongTich.reduce((s, d) => s + n(t.tong ? t.tong(d.f) : d.f[t.k]), 0)]);
 
   // Áp 1 hàm cho mọi dòng đã tra được (nút phụ trợ của màn: "Đạt hết", "Mã lỗi chung"…).
   //   `fn(row, f, { thu, so })` — `thu` = vị trí dòng trong tem, `so` = số dòng của tem (chế độ `nhom`; không có ⇒ 0 / 1).

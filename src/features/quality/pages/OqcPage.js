@@ -41,7 +41,9 @@ import { laMaTemTim } from '../../../components/common/HistoryPanel';
 //   và modal xác nhận nhiều tem.
 import OqcNhieuModal, {
   KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem, nhanLoi, timLoi,
+  formTuTich, danhGiaTichOqc, laKhongDatTich, FORM_TICH_MOI,
 } from '../components/OqcNhieuModal';
+import TichTemNhapModal from '../../../components/common/TichTemNhapModal';
 // "Ngày kiểm" theo NGUỒN của dòng (18/10/2026, BE `tgKiemByTems`): nguồn Sửa (dữ liệu cũ) = lượt sửa gần nhất; còn lại
 // = lượt KCS gần nhất / lượt sửa sinh ra tem 17 / lúc nhận hàng gia công.
 const tgKiem = (r, nguon) => (nguon === 'SUA' ? (r.tg_kiem_sua || r.tg_kiem_kcs) : r.tg_kiem_kcs) || null;
@@ -98,6 +100,7 @@ export default function OqcPage() {
   const [chon, setChon] = useState(() => new Set()); // `_key` các dòng đang tích
   const [nhanhOpen, setNhanhOpen] = useState(false);
   const [nhanhRows, setNhanhRows] = useState([]); // ảnh chụp các dòng đã tích lúc mở modal nhiều tem
+  const [tichTemOpen, setTichTemOpen] = useState(false); // bảng "Tích tem" quét + nhập nhiều tem (như KCS)
 
   // Danh sách người để chọn owner. Dùng /users/options (chỉ cần đăng nhập) — endpoint /users cũ đòi
   // quyền USER_VIEW mà role QA/OQC không có ⇒ 403 → combobox rỗng, gõ tên không ra ai.
@@ -222,6 +225,55 @@ export default function OqcPage() {
     const con = nhanhRows.filter((r) => r._key !== k);
     setNhanhRows(con);
     if (!con.length) setNhanhOpen(false);
+  };
+
+  // ── BẢNG "TÍCH TEM" (01/12/2026, người dùng: "thêm nút tích OQC rồi hiện modal có thao tác nhanh như bên KCS") ──
+  // Quét mã ⇒ 1 dòng OQC (tem × nguồn): tem 15 / tem 17 thật ⇒ nguồn KCS; dữ liệu cũ quét nhãn 17 của tem gốc còn phần Sửa
+  //   ⇒ nguồn SỬA; tem chỉ còn phần Sửa ⇒ SỬA. Khóa dòng = `_key` (cùng khóa ô tích của trang).
+  const traTemOqc = async (code) => {
+    const res = await listOqcCandidates({ search: code });
+    const r = timTheoMaTem(res.data || [], code);
+    if (!r) return { loi: 'Không có tem chờ OQC khớp mã này' };
+    const kcs = Number(r.con_oqc_kcs) || 0;
+    const sua = Number(r.con_oqc_sua) || 0;
+    const quetNhan17 = /^17/.test(String(code).trim()) && !r.la_tem_sua;
+    const nguon = sua > 0 && (quetNhan17 || !(kcs > 0)) ? 'SUA' : 'KCS';
+    const con = nguon === 'SUA' ? sua : (kcs || Number(r.con_oqc) || 0);
+    if (!(con > 0)) return { loi: 'Tem không còn phần chờ OQC' };
+    return { row: {
+      ...r, _key: `${r.tem_id}-${nguon}`, nguon, con_src: con, ma_tem_display: maHien(r, nguon),
+      la_sua: nguon === 'SUA' || !!r.la_tem_sua, tg_kiem: tgKiem(r, nguon),
+    } };
+  };
+  // Ô chọn của bảng tích dùng dạng { id, label, search } (`TichTemNhapModal` kiểu 'chon').
+  const usersChon = useMemo(() => users.map((u) => ({
+    id: u.id, label: u.ho_ten || u.ten_dang_nhap || '', search: `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`,
+  })), [users]);
+  const loiChon = useMemo(() => dsLoi.map((l) => ({ id: l.id, label: nhanLoi(l), search: timLoi(l) })), [dsLoi]);
+  // Cột nhập: Bốc mẫu · Đạt (trống = đạt hết mẫu) · Owner · Lỗi · Lý do (CHỈ hiện khi đạt < mẫu — Enter nhảy qua khi Đạt) ·
+  //   Người kiểm (cuối, kế thừa dòng trên / tên nhớ trên máy).
+  const truongTichTem = useMemo(() => [
+    { k: 'soLuongKiem', label: 'Bốc mẫu' },
+    // Trống = đạt hết mẫu ⇒ chân bảng cộng theo `formTuTich` (không thì dòng Đạt tính 0).
+    { k: 'soLuongDat', label: 'Đạt', placeholder: '= mẫu', tong: (f) => Number(formTuTich(f).soLuongDat) || 0 },
+    { k: 'ownerChoGiaoId', label: 'Owner cho giao', kieu: 'chon', options: usersChon, getSearch: (o) => o.search,
+      placeholder: 'Owner…', minW: 130, hien: laKhongDatTich, anChu: 'Chỉ khi không đạt' },
+    { k: 'loaiLoiChoGiaoId', label: 'Lỗi cho giao', kieu: 'chon', options: loiChon, getSearch: (o) => o.search,
+      placeholder: 'Lỗi…', minW: 140, moNgay: true, hien: laKhongDatTich },
+    { k: 'lyDoChoGiao', label: 'Lý do cho giao', kieu: 'chu', placeholder: 'Vì sao cho giao…', minW: 120, hien: laKhongDatTich },
+    { k: 'nguoiKiem', label: 'Người kiểm', kieu: 'nguoi', options: dsTen, keThua: true, minW: 150,
+      placeholder: 'Chọn / gõ tên người kiểm…', macDinh: () => nhoTen.lay(KHOA_NGUOI_KIEM_OQC) },
+  ], [usersChon, loiChon, dsTen]);
+  // Lưu xong: tải lại NGẦM (giữ ô tìm + bộ lọc + ô tích), bỏ tích các dòng đã xác nhận; hết lỗi ⇒ đóng bảng.
+  const sauTichTem = (so, loi) => {
+    load(true);
+    if (!loi.length) {
+      show(`Đã xác nhận OQC ${so} tem`);
+      setTichTemOpen(false);
+      oTim.datConTro();
+    } else {
+      show(`Đã xác nhận ${so}/${so + loi.length} tem — lỗi: ${loi.join(', ')}`, 'error');
+    }
   };
 
   // Quét QR (ma_tem) → tra tem đang chờ OQC → mở modal nhập (ưu tiên nguồn KCS nếu còn).
@@ -363,6 +415,7 @@ export default function OqcPage() {
       <Toolbar title="OQC — Kiểm cuối" subtitle="Kiểm cuối theo tem trước giao hàng"
         search={search} onSearch={setSearch} searchPlaceholder="Quét/nhập mã tem..." searchRef={oTim.ref}>
         {canOqc && <Button variant="secondary" icon="scan-line" onClick={() => setScanOpen(true)}>Quét QR</Button>}
+        {canOqc && <Button icon="barcode" onClick={() => setTichTemOpen(true)}>Tích tem</Button>}
         <div className="flex items-center gap-1.5 text-xs text-ink-soft">
           <span>Ngày in tem</span>
           <div className="w-60"><DateRangePicker value={range} onChange={setRange} placeholder="Chọn khoảng ngày in tem" /></div>
@@ -524,6 +577,26 @@ export default function OqcPage() {
         tenMan="OQC" rows={rows} trangThai={(r) => evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status} tenFile="nghen-oqc"
         maTrang="CL_OQC" />
       {lyDoNghenModal}
+
+      {/* TÍCH TEM — bảng quét + nhập nhiều tem theo dòng, cùng khung với KCS (01/12/2026). Mỗi dòng đi ĐÚNG `recordOqc`. */}
+      <TichTemNhapModal open={tichTemOpen} onClose={() => { setTichTemOpen(false); oTim.datConTro(); }}
+        title="Tích tem — xác nhận OQC nhiều tem" nhanXacNhan="Xác nhận OQC" show={show}
+        traMa={traTemOqc} khoaDong={(r) => r._key} maHien={(r) => r.ma_tem_display || r.ma_tem}
+        soCan={(r) => r.con_src} nhanSoCan="Chờ OQC" truong={truongTichTem} formMoi={FORM_TICH_MOI}
+        danhGia={danhGiaTichOqc}
+        luu={async (r, f) => {
+          const res = await recordOqc(r.tem_id, { ...bodyOqc(formTuTich(f), idNguoi), nguon: r.nguon });
+          nhoTen.dat(KHOA_NGUOI_KIEM_OQC, f.nguoiKiem);
+          boChon([r._key]);
+          return res;
+        }}
+        truocXacNhan={(rs) => hoiLyDoNghen(rs)} onXong={sauTichTem}
+        phuTro={({ apMoiDong, dangLuu, coDong }) => (
+          <Button variant="secondary" icon="check" disabled={dangLuu || !coDong}
+            onClick={() => apMoiDong((r, f) => ({ ...f, soLuongDat: '' }))}>
+            Đạt hết (đạt = mẫu)
+          </Button>
+        )} />
 
       {/* XÁC NHẬN NHIỀU TEM — modal gần toàn màn hình, nhập thông tin TỪNG tem (01/12/2026). */}
       <OqcNhieuModal open={nhanhOpen} rows={nhanhRows} onClose={dongNhanh} onXong={sauNhanh} onBo={boDongNhanh}
