@@ -74,6 +74,7 @@ const DanhMucSanXuatPage = taiLuoi(() => import('./features/production/pages/Dan
 const BaoCaoSanXuatPage = taiLuoi(() => import('./features/production/pages/BaoCaoSanXuatPage'));
 const BaoCaoDungChuyenPage = taiLuoi(() => import('./features/production/pages/BaoCaoDungChuyenPage'));
 const BaoCaoKiemHangPage = taiLuoi(() => import('./features/production/pages/BaoCaoKiemHangPage'));
+const BaoCaoNhatKyKiemHangPage = taiLuoi(() => import('./features/production/pages/BaoCaoNhatKyKiemHangPage'));
 const BaoCaoSuaHangPage = taiLuoi(() => import('./features/production/pages/BaoCaoSuaHangPage'));
 const BaoCaoPhanLoaiLoiPage = taiLuoi(() => import('./features/production/pages/BaoCaoPhanLoaiLoiPage'));
 const ReadyQcPage = taiLuoi(() => import('./features/quality/pages/ReadyQcPage'));
@@ -121,6 +122,7 @@ const PAGES = {
   '/san-xuat/bao-cao': <BaoCaoSanXuatPage />,
   '/san-xuat/bao-cao-dung-chuyen': <BaoCaoDungChuyenPage />,
   '/san-xuat/bao-cao-kiem-hang': <BaoCaoKiemHangPage />,
+  '/san-xuat/nhat-ky-kiem-hang': <BaoCaoNhatKyKiemHangPage />,
   '/san-xuat/bao-cao-sua-hang': <BaoCaoSuaHangPage />,
   '/san-xuat/bao-cao-phan-loai-loi': <BaoCaoPhanLoaiLoiPage />,
   '/san-xuat/kcs': <KcsPage />,

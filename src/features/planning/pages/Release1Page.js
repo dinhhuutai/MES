@@ -158,7 +158,15 @@ function DataCells({ r, pa }) {
         </div>
         {(r.tra_ve || r.tra_ve_ly_do) && <div className="mt-1"><TraVeBadge data={r.tra_ve || r.tra_ve_ly_do} label="Bị Test Run trả về" nguon="Test Run (QA)" /></div>}
       </td>
-      <td className={TD}>{r.ma_hang || '—'}</td>
+      {/* BADGE CÔNG ĐOẠN dưới mã hàng (01/12/2026, người dùng: "1 code phần có nhiều hơn 1 công đoạn thì cho badge để biết dòng
+          đó của công đoạn nào") — bảng chính trước chỉ có badge ở khối Test Run trả về / panel. Phần in 2 công đoạn ⇒ "In" /
+          "In kiếng" / "Ép" / "Logo" theo dòng; 1 công đoạn Logo / In kiếng ⇒ badge của nó (`hienLogo`); in thường ⇒ không vẽ. */}
+      <td className={TD}>
+        <div className="leading-tight">
+          <div>{r.ma_hang || '—'}</div>
+          <CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} hienLogo className="mt-1" />
+        </div>
+      </td>
       <td className={TD}>
         <div className="leading-tight">
           <div className="text-ink">{r.mau_vai || '—'}</div>

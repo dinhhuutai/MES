@@ -69,8 +69,12 @@ export const MODULES = [
       { ten: 'Báo cáo sản xuất', route: '/san-xuat/bao-cao', perm: ['PROD_RUN', 'PROD_MONITOR'] },
       // Báo cáo bất thường dừng chuyền (02/10/2026) — từ các lần "Ngừng chuyền" ở RunPanel; cùng quyền API.
       { ten: 'Báo cáo dừng chuyền', route: '/san-xuat/bao-cao-dung-chuyen', perm: ['PROD_RUN', 'PROD_MONITOR'] },
-      // Báo cáo kết quả kiểm hàng (02/10/2026) — khuôn tờ "Kết quả kiểm tra CLSP theo dây chuyền"; cùng quyền API.
-      { ten: 'Báo cáo kiểm hàng', route: '/san-xuat/bao-cao-kiem-hang', perm: ['PROD_RUN', 'PROD_MONITOR', 'KCS', 'PHAN_LOAI_LOI'] },
+      // Báo cáo CLSP (02/10/2026, tên cũ "Báo cáo kiểm hàng" — đổi 01/12/2026, người dùng) — khuôn tờ "Kết quả kiểm tra CLSP theo
+      //   dây chuyền"; giữ route cũ. Tên "Báo cáo kiểm hàng" nay là báo cáo nhật ký kiểm hàng theo tờ ERP SX_NhatKyKiemHang.
+      { ten: 'Báo cáo CLSP', route: '/san-xuat/bao-cao-kiem-hang', perm: ['PROD_RUN', 'PROD_MONITOR', 'KCS', 'PHAN_LOAI_LOI'] },
+      // Báo cáo kiểm hàng (01/12/2026) — nhật ký kiểm hàng theo tem, khuôn tờ ERP SX_NhatKyKiemHang + số tổng theo khu chuyền /
+      //   chuyền / khách hàng / ca / tổ / thợ in (như Báo cáo sản xuất).
+      { ten: 'Báo cáo kiểm hàng', route: '/san-xuat/nhat-ky-kiem-hang', perm: ['PROD_RUN', 'PROD_MONITOR', 'KCS', 'PHAN_LOAI_LOI'] },
       // Báo cáo sửa hàng (09/10/2026) — khuôn tờ xưởng: kết quả sửa · kiểm hàng sửa · tồn sửa · nghẽn theo dây chuyền.
       { ten: 'Báo cáo sửa hàng', route: '/san-xuat/bao-cao-sua-hang', perm: ['PROD_RUN', 'PROD_MONITOR', 'SUA', 'KCS', 'PHAN_LOAI_LOI'] },
       // Báo cáo phân loại lỗi (11/10/2026) — khuôn tờ xưởng "Báo cáo PLL": mã lỗi × dây chuyền / chuyền / thợ in / khách hàng.

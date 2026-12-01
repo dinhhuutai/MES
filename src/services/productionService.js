@@ -57,6 +57,9 @@ export const getBaoCaoDungChuyen = (tuNgay, denNgay) =>
 // Báo cáo kết quả kiểm hàng (02/10/2026) — theo dây chuyền / chuyền / lượt KCS, khoảng ngày SX.
 export const getBaoCaoKiemHang = (tuNgay, denNgay) =>
   client.get('/production/bao-cao-kiem-hang', { params: { tuNgay, denNgay } });
+// Báo cáo kiểm hàng — nhật ký theo tem, khuôn tờ ERP SX_NhatKyKiemHang (01/12/2026), khoảng ngày SX.
+export const getNhatKyKiemHang = (tuNgay, denNgay) =>
+  client.get('/production/nhat-ky-kiem-hang', { params: { tuNgay, denNgay } });
 // Báo cáo sửa hàng (09/10/2026) — kết quả sửa · kiểm hàng sửa · tồn sửa · nghẽn theo dây chuyền, khoảng ngày SX.
 export const getBaoCaoSuaHang = (tuNgay, denNgay) =>
   client.get('/production/bao-cao-sua-hang', { params: { tuNgay, denNgay } });

@@ -31,21 +31,51 @@ import { fmtDateTime } from '../utils/format';
 //   có lý do cũ ⇒ tự ghi rồi đi tiếp, KHÔNG mở hộp; còn mục chưa có ⇒ hộp chỉ hỏi các mục đó, các mục kia được
 //   ghi cùng lúc với lý do cũ của nhóm mình (bấm Hủy thì không ghi gì). Tra hỏng ⇒ hỏi như cũ.
 // ─────────────────────────────────────────────────────────────────────────────
-const dongGhi = ({ k, d, ma }) => ({
+// Bỏ trường rỗng (BE coi thiếu = null) ⇒ mỗi mục ~150 byte thay vì ~215 — xem `ghiTungMuc`.
+const dongGhi = ({ k, d, ma }) => Object.fromEntries(Object.entries({
   phan_in_id: k.phan_in_id || null, dot_vai_ve_id: k.dot_vai_ve_id || null,
   lenh_san_xuat_id: k.lenh_san_xuat_id || null, tem_id: k.tem_id || null, ma: ma || null,
   tg_bat_dau_nghen: d?.batDau ? d.batDau.toISOString() : null,
   so_phut_nghen: d?.qua != null ? Math.max(0, d.qua) : null, sla_phut: d?.sla || null,
-});
+}).filter(([, v]) => v !== null && v !== undefined));
 // Không có phản hồi từ máy chủ (axiosClient gắn `NETWORK_ERROR` — mất mạng / hết giờ chờ).
 const laMatMang = (e) => !!e && e.errorCode === 'NETWORK_ERROR';
-// Ghi các mục lấy lại lý do — mỗi lý do 1 lượt gọi (API nhận 1 lý do chung / lượt).
-async function ghiLayLai(maTrang, hanhDong, coSan) {
-  const theoLyDo = new Map();
-  coSan.forEach((x) => { const a = theoLyDo.get(x.goiY.ly_do) || []; a.push(x); theoLyDo.set(x.goiY.ly_do, a); });
-  for (const [ly, ds] of theoLyDo) {
+
+// ⚠⚠ GỬI TỪNG TEM MỘT (01/12/2026 — KCS "tích nhiều tem là quay, 5–6 tem thì được"; người dùng: "tự động gửi từng tem"): đường
+//   mạng xưởng → máy chủ RỚT GÓI TCP ĐẦY CỠ (MTU black hole — đo từ mạng xưởng 01/12: POST body ≤ 1.280 byte ~0,12 s, ≥ 1.300 byte
+//   ~2,3 s hoặc treo tới hết giờ; ping không phân mảnh 1.464 qua, 1.472 rớt). Lý do nghẽn N mục gửi 1 lượt ⇒ ≥ 6 mục vượt ngưỡng ⇒
+//   hộp "Phần in đã quá thời gian" xoay mãi. Nay mỗi request CHỈ 1 MỤC (~200 byte), gửi TUẦN TỰ; mỗi lần chờ tối đa `CHO_MOT_LAN`
+//   rồi tự thử lại tới `SO_LAN_THU` lần (cả khi hết giờ chờ — ghi đôi lý do vô hại, Lịch sử nghẽn tự gộp). Gốc lỗi là MẠNG (router
+//   / máy chủ cần hạ MTU hoặc kẹp MSS) — xem CLAUDE.md.
+const CHO_MOT_LAN = 20000;
+const SO_LAN_THU = 3;
+async function ghiMotMuc(body) {
+  for (let lan = 1; ; lan += 1) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await ghiLyDoNghen(body, { timeout: CHO_MOT_LAN });
+      return;
+    } catch (e) {
+      if (!laMatMang(e) || lan >= SO_LAN_THU) throw e;
+      await new Promise((r) => { setTimeout(r, 1500); }); // eslint-disable-line no-await-in-loop
+    }
+  }
+}
+// `tienDo(xong, tong)` (tùy chọn) — vẽ "Đang lưu x/N" trong hộp.
+async function ghiTungMuc(body, tienDo) {
+  const { items, ...vo } = body;
+  for (let i = 0; i < items.length; i += 1) {
+    if (tienDo) tienDo(i, items.length);
+    await ghiMotMuc({ ...vo, items: [items[i]] }); // eslint-disable-line no-await-in-loop
+  }
+}
+// Ghi các mục lấy lại lý do — mỗi mục 1 lượt gọi (API nhận 1 lý do chung / lượt).
+async function ghiLayLai(maTrang, hanhDong, coSan, tienDo) {
+  const items = coSan.map((x) => ({ ly: x.goiY.ly_do, it: dongGhi(x) }));
+  for (let i = 0; i < items.length; i += 1) {
+    if (tienDo) tienDo(i, items.length);
     // eslint-disable-next-line no-await-in-loop
-    await ghiLyDoNghen({ maTrang, lyDo: ly, hanhDong, items: ds.map(dongGhi) });
+    await ghiMotMuc({ maTrang, lyDo: items[i].ly, hanhDong, items: [items[i].it] });
   }
 }
 
@@ -57,6 +87,7 @@ export default function useLyDoNghen({ maTrang, trangThai, khoa, thoiGian } = {}
   const [lyDo, setLyDo] = useState('');
   const [luu, setLuu] = useState(false);
   const [loi, setLoi] = useState('');
+  const [tienDo, setTienDo] = useState(''); // "Đang lưu x/N" khi gửi từng tem
 
   const hoiLyDoNghen = useCallback(async (rows, opts = {}) => {
     const o = optsRef.current;
@@ -118,23 +149,18 @@ export default function useLyDoNghen({ maTrang, trangThai, khoa, thoiGian } = {}
       maTrang: optsRef.current.maTrang, lyDo: t, hanhDong: phien.hanhDong,
       items: phien.ds.map(dongGhi),
     };
+    const tong = body.items.length + (phien.coSan?.length || 0);
+    const bao = (dau) => (i) => { if (tong > 1) setTienDo(`Đang lưu lý do ${dau + i + 1}/${tong}…`); };
     try {
-      try {
-        await ghiLyDoNghen(body);
-      } catch (e) {
-        // 30/11/2026 (KCS báo "Network Error" ở hộp này): không tới được máy chủ (mạng chập chờn) ⇒ tự thử lại 1 lần sau
-        //   1,5 s rồi mới báo. Hết giờ chờ (45 s) thì không thử lại. Lý do có ghi đôi cũng vô hại (Lịch sử nghẽn tự gộp).
-        if (!laMatMang(e) || /timeout/i.test(e.message || '')) throw e;
-        await new Promise((r) => { setTimeout(r, 1500); });
-        await ghiLyDoNghen(body);
-      }
-      if (phien.coSan?.length) await ghiLayLai(optsRef.current.maTrang, phien.hanhDong, phien.coSan);
+      // Gửi từng tem + tự thử lại (`ghiTungMuc`). Lý do có ghi đôi cũng vô hại (Lịch sử nghẽn tự gộp).
+      await ghiTungMuc(body, bao(0));
+      if (phien.coSan?.length) await ghiLayLai(optsRef.current.maTrang, phien.hanhDong, phien.coSan, bao(body.items.length));
       dong(true);
     } catch (e) {
       setLoi(laMatMang(e)
-        ? `Mất kết nối tới máy chủ (${e.message || 'mạng lỗi'}) — kiểm tra mạng rồi bấm lại. Bấm Hủy thì chưa xác nhận gì, số đã nhập vẫn còn trên bảng.`
+        ? `Mất kết nối tới máy chủ (${e.message || 'mạng lỗi'}) — đã thử ${SO_LAN_THU} lần. Kiểm tra mạng rồi bấm lại. Bấm Hủy thì chưa xác nhận gì, số đã nhập vẫn còn trên bảng.`
         : (e.message || 'Không lưu được lý do nghẽn'));
-    } finally { setLuu(false); }
+    } finally { setLuu(false); setTienDo(''); }
   };
 
   const laGhiTay = phien?.hanhDong === 'GHI_TAY';
@@ -193,6 +219,7 @@ export default function useLyDoNghen({ maTrang, trangThai, khoa, thoiGian } = {}
             <Textarea rows={3} value={lyDo} autoFocus onChange={(e) => setLyDo(e.target.value)}
               placeholder="Vd: chờ vải, thiếu khuôn, máy hỏng, chờ khách xác nhận màu..." />
           </Field>
+          {tienDo && <p className="text-sm text-ink-soft">{tienDo}</p>}
           {loi && <p className="text-sm text-danger">{loi}</p>}
         </div>
       )}

@@ -19,7 +19,7 @@ import {
 } from '../utils/gomBaoCao';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BÁO CÁO KẾT QUẢ KIỂM HÀNG (Sản xuất › Báo cáo kiểm hàng, 02/10/2026)
+// BÁO CÁO CLSP — kết quả kiểm hàng (Sản xuất › Báo cáo CLSP, 02/10/2026; tên menu cũ "Báo cáo kiểm hàng" đổi 01/12/2026)
 // Khuôn tờ Excel xưởng "KẾT QUẢ KIỂM TRA CLSP THEO DÂY CHUYỀN". 1 lượt API trả đủ: tổng · theo dây chuyền
 // (kèm từng chuyền) · chi tiết lượt KCS. Luật (ngày SX 06:00→06:00, sửa/hủy theo Phân loại lỗi) ở backend
 // `utils/baoCaoKiemHang.js`.
@@ -445,7 +445,7 @@ export default function BaoCaoKiemHangPage() {
 
   return (
     <div>
-      <Toolbar title="Báo cáo kết quả kiểm hàng" search={search} onSearch={setSearch}
+      <Toolbar title="Báo cáo CLSP" search={search} onSearch={setSearch}
         searchPlaceholder="Tìm mã tem, chuyền, code phần, mã hàng...">
         <div className="flex h-10 items-center gap-1 rounded-control border border-line bg-surface-muted p-1">
           {NHANH.map((n) => (

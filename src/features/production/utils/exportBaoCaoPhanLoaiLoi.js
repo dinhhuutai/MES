@@ -105,7 +105,7 @@ export default async function exportBaoCaoPhanLoaiLoi(data, { maTran, chiTiet = 
   ghi(r, cT + 3, null, { nen: XAM });
   r += 2;
   ws.getCell(r, 1).value = '% S+H của mã lỗi = tỷ trọng trong tổng lỗi · % lỗi = lỗi ÷ SL kiểm của cột · SL kiểm = đạt + sửa + hủy của các lượt KCS trong kỳ '
-    + '(cùng số Báo cáo kiểm hàng) · Sửa/Hủy theo phiếu Phân loại lỗi của tem.';
+    + '(cùng số Báo cáo CLSP) · Sửa/Hủy theo phiếu Phân loại lỗi của tem.';
   ws.getCell(r, 1).font = { italic: true, size: 10, color: { argb: 'FF6B7280' } };
 
   // ── Sheet 2: Chi tiết ──────────────────────────────────────────────────────

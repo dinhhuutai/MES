@@ -31,34 +31,17 @@ import useHuyLichSu from '../../../hooks/useHuyLichSu';
 import useOTimKiem from '../../../hooks/useOTimKiem';
 import { listOqcCandidates, recordOqc, oqcHistory, oqcDone, returnOqcToKcs, huyOqcLichSu } from '../../../services/qualityService';
 import { listUserOptions } from '../../../services/userService';
-import Modal from '../../../components/common/Modal';
 import { fmtNum, timTheoMaTem, maTemNhan, trongKhoangNgay } from '../../../utils/format';
 // Badge công đoạn của tem (phần in 2 công đoạn) dưới mã tem — 14/11/2026.
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
 import { laHaiCongDoan } from '../../../utils/luongSanXuat';
 import useDsNguoi, { tenNguoi, timNguoi, nhoTen } from '../../../hooks/useDsNguoi';
-
-// NGƯỜI KIỂM (01/12/2026, người dùng chốt) — bắt buộc, điền sẵn tên vừa nhập trên máy này (quét liên tục khỏi gõ lại).
-const KHOA_NGUOI_KIEM_OQC = 'oqc.nguoiKiem';
-const FORM_MOI = () => ({
-  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', lyDoChoGiao: '', nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
-});
-// ⚠⚠ 1 NÚT "Xác nhận" (01/12/2026, người dùng: "đổi lại là hiện nút xác nhận thôi, nếu không đạt và chưa nhập owner và lý do cho
-//   giao thì không cho bấm"): không còn nhánh "nằm lại OQC" — không đạt BẮT BUỘC owner + lý do (BE 422 NO_OWNER / NO_LY_DO);
-//   không cho giao thì "Trả về KCS / Sửa". Trả lý do nút đang khóa (null = bấm được).
-const lyDoKhoa = (f) => {
-  if (!String(f.nguoiKiem || '').trim()) return 'Nhập người kiểm';
-  if (f.ketQua === 'KHONG_DAT' && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
-  if (f.ketQua === 'KHONG_DAT' && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
-  return null;
-};
-// Body gửi BE: đạt thì bỏ owner / lý do (2 ô luôn hiện, lỡ chọn rồi đổi sang Đạt).
-const bodyOqc = (f, idNguoi) => ({
-  ...f,
-  nguoiKiem: String(f.nguoiKiem || '').trim(),
-  nguoiKiemId: idNguoi(f.nguoiKiem),
-  ...(f.ketQua === 'DAT' ? { ownerChoGiaoId: '', lyDoChoGiao: '' } : {}),
-});
+import { laMaTemTim } from '../../../components/common/HistoryPanel';
+// Luật form OQC (người kiểm bắt buộc · 1 nút Xác nhận · không đạt bắt buộc owner + lý do · bốc mẫu) ở 1 chỗ, dùng chung form lẻ
+//   và modal xác nhận nhiều tem.
+import OqcNhieuModal, {
+  KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem,
+} from '../components/OqcNhieuModal';
 // "Ngày kiểm" theo NGUỒN của dòng (18/10/2026, BE `tgKiemByTems`): nguồn Sửa (dữ liệu cũ) = lượt sửa gần nhất; còn lại
 // = lượt KCS gần nhất / lượt sửa sinh ra tem 17 / lúc nhận hàng gia công.
 const tgKiem = (r, nguon) => (nguon === 'SUA' ? (r.tg_kiem_sua || r.tg_kiem_kcs) : r.tg_kiem_kcs) || null;
@@ -113,8 +96,7 @@ export default function OqcPage() {
   const [rangeKiem, setRangeKiem] = useState(() => ({ from: '', to: '' }));
   const [chon, setChon] = useState(() => new Set()); // `_key` các dòng đang tích
   const [nhanhOpen, setNhanhOpen] = useState(false);
-  const [nhanhForm, setNhanhForm] = useState(FORM_MOI);
-  const [nhanhSaving, setNhanhSaving] = useState(false);
+  const [nhanhRows, setNhanhRows] = useState([]); // ảnh chụp các dòng đã tích lúc mở modal nhiều tem
 
   // Danh sách người để chọn owner. Dùng /users/options (chỉ cần đăng nhập) — endpoint /users cũ đòi
   // quyền USER_VIEW mà role QA/OQC không có ⇒ 403 → combobox rỗng, gõ tên không ra ai.
@@ -183,21 +165,13 @@ export default function OqcPage() {
   // ⚠⚠ LUẬT OQC (người dùng chốt 30/09/2026): chỉ nhập SL BỐC MẪU; "Đạt" = ĐẠT HẾT mẫu (SL đạt = SL
   //   bốc mẫu). Nhập SL đạt NHỎ HƠN mẫu (vd bốc 50 đạt 20) ⇒ TỰ nhảy sang "Không đạt"; nhập lại bằng mẫu
   //   ⇒ về "Đạt". Backend chặn "Đạt" khi đạt < mẫu (422 `DAT_THIEU`).
-  // Cùng luật cho form lẻ (SidePanel) và form "Xác nhận nhanh" — truyền setter tương ứng.
-  const doiBocMauCua = (setF) => (v) => setF((f) => ({ ...f, soLuongKiem: v, soLuongDat: f.ketQua === 'DAT' ? v : f.soLuongDat }));
-  const doiSlDatCua = (setF) => (v) => setF((f) => {
-    const mau = f.soLuongKiem;
-    let ketQua = f.ketQua;
-    if (v !== '' && mau !== '') ketQua = Number(v) < Number(mau) ? 'KHONG_DAT' : 'DAT';
-    return { ...f, soLuongDat: v, ketQua };
-  });
-  const chonDatCua = (setF) => () => setF((f) => ({ ...f, ketQua: 'DAT', soLuongDat: f.soLuongKiem }));
-  const doiBocMau = doiBocMauCua(setForm);
-  const doiSlDat = doiSlDatCua(setForm);
-  const chonDat = chonDatCua(setForm);
+  const doiBocMau = (v) => setForm((f) => apBocMau(f, v));
+  const doiSlDat = (v) => setForm((f) => apSlDat(f, v));
+  const chonDat = () => setForm(apDat);
 
   // Tách mỗi tem thành tối đa 2 dòng theo NGUỒN: KCS-đạt (tem 15-) & Sửa-đạt (tem 17-).
-  const displayRows = rows.flatMap((r) => {
+  // ⚠ useMemo: trang vẽ lại mỗi giây (đồng hồ SLA) — mảng mới mỗi lần vẽ làm modal nhiều tem nạp lại form liên tục.
+  const displayRows = useMemo(() => rows.flatMap((r) => {
     const out = [];
     const kcs = Number(r.con_oqc_kcs) || 0;
     const sua = Number(r.con_oqc_sua) || 0;
@@ -208,53 +182,37 @@ export default function OqcPage() {
       out.push({ ...r, _key: `${r.tem_id}-KCS`, nguon: 'KCS', con_src: Number(r.con_oqc), ma_tem_display: maHien(r, 'KCS'), la_sua: !!r.la_tem_sua, tg_kiem: tgKiem(r, 'KCS') });
     }
     return out;
-  }).filter((r) => trongKhoangNgay(r.tg_kiem, rangeKiem.from, rangeKiem.to));
+  }).filter((r) => trongKhoangNgay(r.tg_kiem, rangeKiem.from, rangeKiem.to)), [rows, rangeKiem]);
 
-  // ── XÁC NHẬN NHANH (ô tích đầu dòng) ──────────────────────────────────────
+  // ── XÁC NHẬN NHIỀU TEM (ô tích đầu dòng) ──────────────────────────────────
   // Dòng đã tích nhưng rời danh sách (tải lại / lọc) thì không còn tính — chỉ xét dòng ĐANG HIỆN.
-  const dsChon = displayRows.filter((r) => chon.has(r._key));
+  // ⚠⚠ GIỮ Ô TÍCH + Ô TÌM + BỘ LỌC sau khi xác nhận (01/12/2026, người dùng: "xác nhận 1 phần thì vẫn giữ nguyên các checkbox đã
+  //   check và bộ lọc với tìm kiếm"): chỉ bỏ tích đúng dòng ĐÃ xác nhận, tải lại NGẦM — không xóa ô tìm như lượt quét lẻ.
+  const dsChon = useMemo(() => displayRows.filter((r) => chon.has(r._key)), [displayRows, chon]);
   const doiChon = (k) => setChon((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const boChon = (keys) => setChon((s) => { const n = new Set(s); keys.forEach((k) => n.delete(k)); return n; });
   const tatCaDaChon = displayRows.length > 0 && displayRows.every((r) => chon.has(r._key));
   const chonTatCa = () => setChon(tatCaDaChon ? new Set() : new Set(displayRows.map((r) => r._key)));
-  const moNhanh = () => { setNhanhForm(FORM_MOI()); setNhanhOpen(true); };
+  const moNhanh = () => { setNhanhRows(dsChon); setNhanhOpen(true); };
+  const dongNhanh = () => { setNhanhOpen(false); setNhanhRows([]); oTim.datConTro(); };
 
-  // Áp CÙNG 1 bộ thông tin (SL bốc mẫu · SL đạt · kết quả · owner/lý do cho giao) cho mọi dòng đã tích — gọi
-  // `recordOqc` TUẦN TỰ từng dòng (backend giữ nguyên mọi luật của lượt lẻ). Mẫu vượt lô của dòng nào ⇒ chặn, báo tên.
-  const saveNhanh = async () => {
-    const f = nhanhForm;
-    const mau = Number(f.soLuongKiem);
-    if (!f.soLuongKiem || !(mau > 0)) { show('Nhập SL bốc mẫu', 'error'); return; }
-    const vuot = dsChon.filter((r) => mau > (Number(r.con_src ?? r.con_oqc) || 0));
-    if (vuot.length) {
-      show(`SL bốc mẫu (${mau}) vượt SL chờ OQC của: ${vuot.map((r) => `${r.ma_tem_display} (${fmtNum(r.con_src)})`).join(', ')} — bỏ tích các tem này hoặc giảm SL mẫu`, 'error');
-      return;
-    }
-    if (f.ketQua === 'KHONG_DAT' && (f.soLuongDat === '' || Number(f.soLuongDat) > mau)) {
-      show('Nhập SL đạt trong mẫu (không vượt SL bốc mẫu)', 'error'); return;
-    }
-    const khoa = lyDoKhoa(f);
-    if (khoa) { show(khoa, 'error'); return; }
-    if (!(await hoiLyDoNghen(dsChon))) return; // tem quá SLA ⇒ nhập lý do nghẽn (mig 106)
-    setNhanhSaving(true);
-    nhoTen.dat(KHOA_NGUOI_KIEM_OQC, f.nguoiKiem);
-    const loi = [];
-    let ok = 0;
-    for (const r of dsChon) {
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        await recordOqc(r.tem_id, { ...bodyOqc(f, idNguoi), nguon: r.nguon });
-        ok += 1;
-      } catch (e) {
-        loi.push(`${r.ma_tem_display || r.ma_tem}: ${e.message || 'lỗi'}`);
-      }
-    }
-    setNhanhSaving(false);
-    const kq = f.ketQua === 'DAT' ? 'đạt' : 'không đạt — cho giao ngoại lệ';
-    show(`Đã xác nhận OQC ${kq} ${ok}/${dsChon.length} tem${loi.length ? ` · LỖI: ${loi.join(' · ')}` : ''}`, loi.length ? 'error' : 'success');
-    // Dòng lỗi giữ tích để xem lại; dòng thành công tự rời danh sách khi tải lại.
-    setChon(new Set(dsChon.filter((r) => loi.some((x) => x.startsWith(`${r.ma_tem_display || r.ma_tem}:`))).map((r) => r._key)));
-    if (!loi.length) setNhanhOpen(false);
-    lamMoiSauXacNhan();
+  // Modal nhiều tem lưu xong (mỗi dòng 1 lần `recordOqc`, tuần tự): bỏ tích dòng đã xác nhận, giữ tích dòng lỗi / chưa nhập mẫu;
+  //   còn dòng chưa xong ⇒ modal ở lại (kết quả từng dòng), hết ⇒ đóng.
+  const sauNhanh = (okKeys, loi, conLai) => {
+    boChon(okKeys);
+    load(true);
+    if (okKeys.length) {
+      show(`Đã xác nhận OQC ${okKeys.length} dòng${loi.length ? ` · LỖI ${loi.length}: ${loi.join(', ')}` : ''}${conLai > loi.length ? ` · ${conLai - loi.length} dòng chưa nhập mẫu vẫn giữ tích` : ''}`,
+        loi.length ? 'error' : 'success');
+    } else if (loi.length) show(`Chưa xác nhận được dòng nào — lỗi: ${loi.join(', ')}`, 'error');
+    if (!conLai) dongNhanh();
+  };
+  // ✕ ở modal = bỏ dòng khỏi lượt + bỏ tích ở trang.
+  const boDongNhanh = (k) => {
+    boChon([k]);
+    const con = nhanhRows.filter((r) => r._key !== k);
+    setNhanhRows(con);
+    if (!con.length) setNhanhOpen(false);
   };
 
   // Quét QR (ma_tem) → tra tem đang chờ OQC → mở modal nhập (ưu tiên nguồn KCS nếu còn).
@@ -290,9 +248,11 @@ export default function OqcPage() {
     return `tem ${/^1[3-7]/.test(r.ma_tem_display || '') ? String(r.ma_tem_display).slice(0, 2) : 15}`;
   };
 
-  // Sau khi xác nhận / trả về: xóa ô tìm + đặt con trỏ lại. Ô đang rỗng thì `load` không đổi ⇒ tự tải.
-  const lamMoiSauXacNhan = () => {
-    if (search) setSearch(''); else load();
+  // Sau khi xác nhận / trả về 1 dòng: bỏ tích dòng đó (nếu đang tích); ô tìm là MÃ TEM vừa quét ⇒ xóa để quét tem kế; ô tìm là
+  //   chữ lọc người dùng gõ (khách, đơn…) ⇒ GIỮ cùng bộ lọc + ô tích, chỉ tải lại ngầm.
+  const lamMoiSauXacNhan = (row) => {
+    if (row?._key) boChon([row._key]);
+    if (search && laMaTemTim(search)) setSearch(''); else load(true);
     oTim.datConTro();
   };
 
@@ -304,7 +264,7 @@ export default function OqcPage() {
       await returnOqcToKcs(editing.tem_id, { lyDo: returnReason.trim(), nguon: editing.nguon });
       show(`Đã trả tem ${editing.ma_tem_display || editing.ma_tem} về ${returnTram}`);
       setEditing(null);
-      lamMoiSauXacNhan();
+      lamMoiSauXacNhan(editing);
     } catch (e) {
       show(e.message || 'Trả về thất bại', 'error');
     } finally {
@@ -334,7 +294,7 @@ export default function OqcPage() {
       };
       show(`OQC ${editing.ma_tem_display || editing.ma_tem}: ${map[r.data.next] || r.data.next}`, r.data.next === 'GIU_OQC' ? 'warning' : 'success');
       setEditing(null);
-      lamMoiSauXacNhan();
+      lamMoiSauXacNhan(editing);
     } catch (e) {
       show(e.message || 'Lưu thất bại', 'error');
     } finally {
@@ -362,7 +322,7 @@ export default function OqcPage() {
             mang số lượng ở `sl_kcs_dat` nên `nguon` gửi lên backend vẫn là 'KCS' (đúng sổ cái) —
             chỉ NHÃN hiển thị mới theo `la_sua`. Đừng gộp 2 khái niệm này làm một. */}
         <Badge tone={r.la_gia_cong ? 'success' : r.la_sua ? 'warning' : 'info'}>{r.ma_tem_display || r.ma_tem}</Badge>
-        <span className="text-[11px] text-ink-soft">{r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : r.la_tem_giao_truoc ? 'giao trước' : 'từ KCS'}</span>
+        <span className="text-[11px] text-ink-soft">{loaiTem(r)}</span>
       </div>
       {laHaiCongDoan(r.luong_sx) && <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} /></div>}
     </>) },
@@ -404,9 +364,10 @@ export default function OqcPage() {
           <div className="w-60"><DateRangePicker value={rangeKiem} onChange={setRangeKiem} placeholder="Chọn khoảng ngày kiểm" /></div>
           {(rangeKiem.from || rangeKiem.to) && <button type="button" onClick={() => setRangeKiem({ from: '', to: '' })} className="text-ink-soft hover:text-danger" aria-label="Bỏ lọc ngày kiểm"><Icon name="x" size={14} /></button>}
         </div>
-        {canOqc && dsChon.length > 0 && (
+        {canOqc && dsChon.length > 0 && (<>
           <Button icon="check-circle" onClick={moNhanh}>Xác nhận nhanh ({dsChon.length})</Button>
-        )}
+          <Button chiXemOk variant="ghost" icon="x" onClick={() => setChon(new Set())}>Bỏ tích</Button>
+        </>)}
         <FilterToggle open={showFilters} count={activeCount} onClick={() => setShowFilters((v) => !v)} />
         <NghenButton rows={rows} trangThai={(r) => evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status} onClick={() => setNghenOpen(true)} />
         {/* Laptop/PC (từ `md`) giữ NGUYÊN dãy nút cũ (29/10/2026, người dùng chốt); điện thoại gom vào menu "Thêm". */}
@@ -545,63 +506,9 @@ export default function OqcPage() {
         maTrang="CL_OQC" />
       {lyDoNghenModal}
 
-      {/* XÁC NHẬN NHANH — 1 bộ thông tin cho mọi tem đã tích (18/10/2026). */}
-      <Modal open={nhanhOpen} onClose={() => (nhanhSaving ? null : setNhanhOpen(false))}
-        title={`Xác nhận nhanh OQC — ${dsChon.length} dòng`}
-        footer={(
-          <>
-            {lyDoKhoa(nhanhForm) && <span className="mr-auto text-xs text-warning">{lyDoKhoa(nhanhForm)}</span>}
-            <Button chiXemOk variant="ghost" onClick={() => setNhanhOpen(false)} disabled={nhanhSaving}>Hủy</Button>
-            <Button onClick={saveNhanh} loading={nhanhSaving} disabled={!dsChon.length || !!lyDoKhoa(nhanhForm)}
-              title={lyDoKhoa(nhanhForm) || undefined}>
-              Xác nhận ({dsChon.length})
-            </Button>
-          </>
-        )}>
-        <div className="space-y-3">
-          <div className="max-h-40 overflow-auto rounded-control border border-line">
-            <table className="w-full text-xs">
-              <thead className="bg-surface-muted text-ink-soft">
-                <tr><th className="px-2 py-1 text-left">Tem</th><th className="px-2 py-1 text-left">Code phần</th><th className="px-2 py-1 text-right">Chờ OQC</th></tr>
-              </thead>
-              <tbody>
-                {dsChon.map((r) => (
-                  <tr key={r._key} className="border-t border-line">
-                    <td className="px-2 py-1 font-medium text-ink">{r.ma_tem_display || r.ma_tem} <span className="text-ink-soft">({r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : r.la_tem_giao_truoc ? 'giao trước' : 'KCS'})</span></td>
-                    <td className="px-2 py-1">{r.phan_list || '—'}</td>
-                    <td className="px-2 py-1 text-right tabular-nums">{fmtNum(r.con_src ?? r.con_oqc)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="rounded-control border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
-            Cùng 1 thông tin cho <b>mọi tem đã tích</b> — mỗi tem ghi 1 lượt OQC riêng. <b>Đạt</b> → toàn bộ lô của từng tem qua giao.
-          </p>
-          <div className="grid grid-cols-2 gap-x-4">
-            <Field label="SL bốc mẫu (mỗi tem)" required>
-              <Input type="number" min="1" value={nhanhForm.soLuongKiem} autoFocus
-                onChange={(e) => doiBocMauCua(setNhanhForm)(e.target.value)} />
-            </Field>
-            <Field label="SL đạt trong mẫu">
-              <Input type="number" min="0" value={nhanhForm.soLuongDat} onChange={(e) => doiSlDatCua(setNhanhForm)(e.target.value)} />
-            </Field>
-          </div>
-          <Field label="Kết quả">
-            <div className="flex gap-2">
-              <button type="button" onClick={chonDatCua(setNhanhForm)}
-                className={`flex-1 rounded-control border px-4 py-2.5 text-sm font-semibold transition ${
-                  nhanhForm.ketQua === 'DAT' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-line text-ink-soft'
-                }`}>Đạt</button>
-              <button type="button" onClick={() => setNhanhForm((f) => ({ ...f, ketQua: 'KHONG_DAT' }))}
-                className={`flex-1 rounded-control border px-4 py-2.5 text-sm font-semibold transition ${
-                  nhanhForm.ketQua === 'KHONG_DAT' ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-line text-ink-soft'
-                }`}>Không đạt</button>
-            </div>
-          </Field>
-          <ONguoiKiemChoGiao f={nhanhForm} setF={setNhanhForm} users={users} dsTen={dsTen} nhieu />
-        </div>
-      </Modal>
+      {/* XÁC NHẬN NHIỀU TEM — modal gần toàn màn hình, nhập thông tin TỪNG tem (01/12/2026). */}
+      <OqcNhieuModal open={nhanhOpen} rows={nhanhRows} onClose={dongNhanh} onXong={sauNhanh} onBo={boDongNhanh}
+        truocXacNhan={(rs) => hoiLyDoNghen(rs)} show={show} users={users} dsTen={dsTen} idTheoTen={idTheoTen} />
       <Toast toast={toast} />
     </div>
   );
