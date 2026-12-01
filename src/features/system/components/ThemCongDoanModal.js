@@ -8,7 +8,7 @@
 //     `phaninadmin.service themCongDoan`.
 // ⚠ Component con khai ở MỨC MODULE (luật §9).
 // ─────────────────────────────────────────────────────────────────────────────
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
 import Modal from '../../../components/common/Modal';
@@ -19,8 +19,7 @@ import NhieuNguoiSelect from '../../../components/common/NhieuNguoiSelect';
 import { Field, Input, Textarea } from '../../../components/common/controls';
 import { PHUONG_AN_IN } from '../../../components/common/PhuongAnInBadge';
 import { fmtNum, ngayLocalISO } from '../../../utils/format';
-import { GD_IN, giaCongDuoc } from '../../../utils/luongSanXuat';
-import { laChuyenGiaCong } from '../../planning/utils/chuyenGiaCong';
+import { GD_IN } from '../../../utils/luongSanXuat';
 import { themCongDoanQt } from '../../../services/quanTriPhanInService';
 import { TEN_TT_LENH } from './QuanTriToanCanh';
 
@@ -107,11 +106,8 @@ export default function ThemCongDoanModal({ phanInId, mo, onClose, onDone, show,
     return () => { song = false; };
   }, [mo, phanInId, epTruoc, show]);
 
-  // Công đoạn không gia công được (Ép/Logo, kiếng) ⇒ bỏ chuyền gia công khỏi danh sách (BE cũng chặn 422 `KHONG_GIA_CONG`).
-  const dsChuyen = useMemo(() => {
-    if (!ke || giaCongDuoc(ke.luong_moi, ke.them)) return chuyen || [];
-    return (chuyen || []).filter((c) => !laChuyenGiaCong(chuyen, c.id));
-  }, [chuyen, ke]);
+  // Mọi công đoạn (cả Ép/Logo, in kiếng) đều chọn được chuyền gia công (01/12/2026).
+  const dsChuyen = chuyen || [];
 
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const lapLenh = LAP_LENH.has(dich);

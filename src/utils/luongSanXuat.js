@@ -20,8 +20,6 @@ export const LUONG_SX = [
 export const laHaiCongDoan = (luong) => luong === 'IN_KIENG' || luong === 'IN_EP';
 export const laLogo = (luong) => luong === 'LOGO';
 export const laKieng = (luong) => luong === 'IN_KIENG' || luong === 'KIENG_KHONG_EP';
-// Chỉ công đoạn In thường đưa lên chuyền gia công được (in kiếng / Ép-Logo không gia công — gương BE `giaCongDuoc`).
-export const giaCongDuoc = (luong, gd) => chuanGd(gd) === GD_IN && !laLogo(luong) && !laKieng(luong);
 export function luongSauKhiBo(luong, bo) {
   if (!laHaiCongDoan(luong)) return null;
   if (bo !== GD_EP) return 'LOGO';
