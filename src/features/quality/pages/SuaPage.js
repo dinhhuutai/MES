@@ -11,6 +11,7 @@ import OwnerHint from '../../../components/common/OwnerHint';
 import DataTable from '../../../components/common/DataTable';
 import Badge from '../../../components/common/Badge';
 import TraVeBadge from '../../../components/common/TraVeBadge';
+import KhoiTraVeTrenDau, { biTraVe, cotKhoiTraVe } from '../../../components/common/KhoiTraVeTrenDau';
 import Button from '../../../components/common/Button';
 import SidePanel from '../../../components/common/SidePanel';
 import Toast from '../../../components/common/Toast';
@@ -163,7 +164,10 @@ export default function SuaPage() {
   // Dòng đã tích lấy bản MỚI từ danh sách (còn cần sửa đổi theo socket), không còn thì giữ bản lúc tích.
   const rowById = useMemo(() => new Map(rows.map((r) => [r.tem_id, r])), [rows]);
   const chonRows = useMemo(() => chon.map((c) => rowById.get(c.tem_id) || c), [chon, rowById]);
-  const viewRows = [...chonRows, ...rows.filter((r) => !daChon.has(r.tem_id))];
+  // TEM BỊ OQC TRẢ VỀ lên KHỐI RIÊNG trên đầu (01/12/2026, giống "Test Run trả về" của Release 1); tem đã tích vẫn ghim đầu
+  //   bảng chính.
+  const traVeRows = rows.filter((r) => biTraVe(r) && !daChon.has(r.tem_id));
+  const viewRows = [...chonRows, ...rows.filter((r) => !daChon.has(r.tem_id) && !biTraVe(r))];
   const doiChon = (r) => {
     if (daChon.has(r.tem_id)) { setChon((c) => c.filter((x) => x.tem_id !== r.tem_id)); return; }
     if (chon.length >= TOI_DA_TICH) { show(`Tối đa ${TOI_DA_TICH} tem một lượt`, 'error'); return; }
@@ -615,9 +619,14 @@ export default function SuaPage() {
 
       <OwnerHint tram="SUA" className="mb-3" />
 
+      <KhoiTraVeTrenDau tieuDe="OQC trả về" so={traVeRows.length}>
+        <DataTable columns={cotKhoiTraVe(columns)} rows={traVeRows} rowKey="tem_id"
+          rowClassName={(r) => slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status)} />
+      </KhoiTraVeTrenDau>
+
       <DataTable columns={columns} rows={viewRows} loading={loading} rowKey="tem_id"
         rowClassName={(r) => slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status)}
-        emptyText="Không có tem nào chờ sửa" />
+        emptyText={traVeRows.length ? 'Không còn tem nào khác chờ sửa' : 'Không có tem nào chờ sửa'} />
 
       <SuaNhieuModal open={nhieuOpen} rows={chonRows} onClose={() => { setNhieuOpen(false); oTim.datConTro(); }}
         onXong={sauSuaNhieu} truocXacNhan={(rs) => hoiLyDoNghen(rs)} show={show} />

@@ -9,6 +9,7 @@ import DataTable from '../../../components/common/DataTable';
 import Badge from '../../../components/common/Badge';
 import TraVeBadge from '../../../components/common/TraVeBadge';
 import TraVeFilter from '../../../components/common/TraVeFilter';
+import KhoiTraVeTrenDau, { biTraVe, cotKhoiTraVe } from '../../../components/common/KhoiTraVeTrenDau';
 import { locTraVe } from '../../../utils/traVeNgay';
 import Button from '../../../components/common/Button';
 import SidePanel from '../../../components/common/SidePanel';
@@ -157,7 +158,11 @@ export default function KcsPage() {
   const rowById = useMemo(() => new Map(rows.map((r) => [r.tem_id, r])), [rows]);
   const selectedRows = useMemo(() => chon.map((c) => rowById.get(c.tem_id) || c), [chon, rowById]);
   const baseRows = onlyReturned ? locTraVe(rows, traVeRange) : rows;
-  const viewRows = [...selectedRows, ...baseRows.filter((r) => !selected.has(r.tem_id))];
+  // TEM BỊ OQC TRẢ VỀ lên KHỐI RIÊNG trên đầu (01/12/2026, giống "Test Run trả về" của Release 1) — rời bảng chính; tem đã
+  //   tích vẫn ghim đầu bảng chính. Đang bật "Chỉ hiện tem bị trả về" thì không tách (mọi dòng đều là trả về).
+  const tachTraVe = !onlyReturned;
+  const traVeRows = tachTraVe ? baseRows.filter((r) => biTraVe(r) && !selected.has(r.tem_id)) : [];
+  const viewRows = [...selectedRows, ...baseRows.filter((r) => !selected.has(r.tem_id) && !(tachTraVe && biTraVe(r)))];
   const toggleOne = (row) => setChon((c) => (c.some((x) => x.tem_id === row.tem_id)
     ? c.filter((x) => x.tem_id !== row.tem_id) : [...c, row]));
   // Ô tích tiêu đề: ĐANG có dòng tích ⇒ bấm là BỎ TÍCH HẾT; chưa tích ⇒ tích các dòng đang hiện (tối đa TOI_DA_TICH).
@@ -635,10 +640,16 @@ export default function KcsPage() {
 
       <OwnerHint tram="KIEM" className="mb-3" />
 
+      <KhoiTraVeTrenDau tieuDe="OQC trả về" so={traVeRows.length}>
+        <DataTable columns={cotKhoiTraVe(columns)} rows={traVeRows} rowKey="tem_id"
+          onRowClick={(r) => setJourney({ temId: r.tem_id, maTem: r.ma_tem, row: r })}
+          rowClassName={(r) => slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status)} />
+      </KhoiTraVeTrenDau>
+
       <DataTable columns={columns} rows={viewRows} loading={loading} rowKey="tem_id"
         onRowClick={(r) => setJourney({ temId: r.tem_id, maTem: r.ma_tem, row: r })}
         rowClassName={(r) => slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status)}
-        emptyText="Không có tem nào chờ KCS" />
+        emptyText={traVeRows.length ? 'Không còn tem nào khác chờ KCS' : 'Không có tem nào chờ KCS'} />
 
       <SidePanel
         open={!!editing}

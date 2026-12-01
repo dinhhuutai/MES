@@ -142,19 +142,47 @@ const chu = (v) => (v == null || v === '' ? '—' : v);
 // TRẠNG THÁI TÁCH THEO NHÃN (30/11/2026 — BE `utils/trangThaiNhanTem.js` trả `nhan_tt`): `trang_thai` chỉ là công đoạn kém
 //   tiến độ nhất (tem 1.155 chờ OQC + 45 chờ sửa vẫn "Chờ sửa") ⇒ mỗi nhãn 1 hàng: 15 (hàng KCS đạt) · 16 (hàng lỗi) · từng
 //   tem 17 (NGUYÊN barcode + giao trước / sửa đạt). Rê chuột ⇒ trạng thái tổng của tem (cột Excel vẫn là trạng thái tổng).
+// 01/12/2026 (người dùng: "cột trạng thái hiển thị xấu quá… MÃ TEM chỉ là tem 15, có tem 16, 17 thì dòng đó dài ra"): bảng chỉ
+//   còn dòng tem 15 (BE bỏ dòng tem 17 riêng) ⇒ ô này là 1 bảng con: mỗi nhãn 1 hàng, cột trái cố định = nhãn (15 chỉ ghi
+//   "Tem 15" vì mã đã ở cột Mã tem; 16/17 hiện NGUYÊN mã, 2 số đầu tô màu) + ghi chú loại tem 17, cột phải = các badge.
+const MAU_NHAN = {
+  15: 'bg-surface-muted text-ink',
+  16: 'bg-amber-100 text-amber-800',
+  17: 'bg-primary/10 text-primary',
+};
+function NhanTem({ l }) {
+  const ma = String(l.ma || '');
+  return (
+    <div className="w-[118px] shrink-0">
+      {l.nhan === '15' || !/^\d{12}$/.test(ma) ? (
+        <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${MAU_NHAN[l.nhan] || MAU_NHAN[15]}`}>
+          Tem {l.nhan}
+        </span>
+      ) : (
+        <span className="whitespace-nowrap font-mono text-xs text-ink">
+          <span className={`rounded px-1 font-semibold ${MAU_NHAN[l.nhan] || ''}`}>{ma.slice(0, 2)}</span>{ma.slice(2)}
+        </span>
+      )}
+      {l.loai && (
+        <div className="mt-0.5 whitespace-nowrap text-[11px] text-ink-soft">
+          {l.loai}{l.sl ? ` · ${fmtNum(l.sl)}` : ''}
+        </div>
+      )}
+    </div>
+  );
+}
 function TrangThaiNhan({ ds, tong }) {
   return (
-    <div className="flex flex-col gap-1" title={`Trạng thái tổng của tem: ${(TT[tong] || [tong])[0]}`}>
+    <div className="min-w-[300px] divide-y divide-line" title={`Trạng thái tổng của tem: ${(TT[tong] || [tong])[0]}`}>
       {ds.map((l, i) => (
         // eslint-disable-next-line react/no-array-index-key
-        <div key={`${l.nhan}-${l.ma}-${i}`} className="flex flex-wrap items-center gap-1 leading-tight">
-          <span className={`whitespace-nowrap font-mono text-[11px] font-semibold ${l.nhan === '17' ? 'text-primary' : 'text-ink-soft'}`}>
-            {l.nhan === '17' ? l.ma : `Tem ${l.nhan}`}
-          </span>
-          {l.loai && <span className="text-[11px] text-ink-soft">({l.loai}{l.sl ? ` ${fmtNum(l.sl)}` : ''})</span>}
-          {l.ds.length
-            ? l.ds.map((d) => <Badge key={d.ten} tone={d.tone}>{d.ten} {fmtNum(d.so)}</Badge>)
-            : <span className="text-[11px] text-ink-soft">—</span>}
+        <div key={`${l.nhan}-${l.ma}-${i}`} className="flex items-start gap-2 py-1 first:pt-0 last:pb-0">
+          <NhanTem l={l} />
+          <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+            {l.ds.length
+              ? l.ds.map((d) => <Badge key={d.ten} tone={d.tone}>{d.ten} {fmtNum(d.so)}</Badge>)
+              : <span className="text-[11px] text-ink-soft">—</span>}
+          </div>
         </div>
       ))}
     </div>
@@ -511,11 +539,11 @@ export default function DanhSachTemView({
         { key: 'ma_ngay_ca', header: 'Ngày ca / Giờ SX', render: (r) => <HaiDong tren={r.ma_ngay_ca} duoi={r.gio_sx_bd || r.gio_sx_kt ? `${chu(r.gio_sx_bd)} → ${chu(r.gio_sx_kt)}` : null} /> },
         { key: 'ma_chuyen', header: 'Chuyền', render: (r) => <HaiDong tren={r.ten_chuyen} duoi={r.ma_chuyen} /> },
       ]),
-    { key: 'ma_lenh_san_xuat', header: 'Mã đợt SX', render: (r) => chu(r.ma_lenh_san_xuat) },
+    // 01/12/2026 (người dùng): đổi chỗ "Mã đợt SX" ↔ "Code phần". Badge công đoạn (phần in 2 công đoạn) DƯỚI code phần.
+    { key: 'ma_phan', header: 'Code phần', render: (r) => <CodePhanCongDoan ma={chu(r.ma_phan)} luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} muiTen={false} /> },
     { key: 'ten_khach_hang', header: 'Khách · Đơn', render: (r) => <HaiDong tren={r.ten_khach_hang} duoi={r.ma_don_hang} /> },
     { key: 'ma_hang', header: 'Mã hàng', render: (r) => chu(r.ma_hang) },
-    // Badge công đoạn (phần in 2 công đoạn) DƯỚI code phần — 14/11/2026.
-    { key: 'ma_phan', header: 'Code phần', render: (r) => <CodePhanCongDoan ma={chu(r.ma_phan)} luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} muiTen={false} /> },
+    { key: 'ma_lenh_san_xuat', header: 'Mã đợt SX', render: (r) => chu(r.ma_lenh_san_xuat) },
     { key: 'mau_vai', header: 'Màu · Kích (vải/phim)', render: (r) => <HaiDong tren={r.mau_vai} duoi={`${chu(r.kich_vai)} / ${chu(r.kich_phim)}`} /> },
     // Cột thao tác (header rỗng ⇒ DataTable ghim phải). `stopPropagation` để bấm nút không mở SidePanel của dòng.
     ...(coNutHuy ? [{

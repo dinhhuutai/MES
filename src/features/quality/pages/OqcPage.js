@@ -36,8 +36,29 @@ import { fmtNum, timTheoMaTem, maTemNhan, trongKhoangNgay } from '../../../utils
 // Badge công đoạn của tem (phần in 2 công đoạn) dưới mã tem — 14/11/2026.
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
 import { laHaiCongDoan } from '../../../utils/luongSanXuat';
+import useDsNguoi, { tenNguoi, timNguoi, nhoTen } from '../../../hooks/useDsNguoi';
 
-const FORM_MOI = () => ({ soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', lyDoChoGiao: '' });
+// NGƯỜI KIỂM (01/12/2026, người dùng chốt) — bắt buộc, điền sẵn tên vừa nhập trên máy này (quét liên tục khỏi gõ lại).
+const KHOA_NGUOI_KIEM_OQC = 'oqc.nguoiKiem';
+const FORM_MOI = () => ({
+  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', lyDoChoGiao: '', nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
+});
+// ⚠⚠ 1 NÚT "Xác nhận" (01/12/2026, người dùng: "đổi lại là hiện nút xác nhận thôi, nếu không đạt và chưa nhập owner và lý do cho
+//   giao thì không cho bấm"): không còn nhánh "nằm lại OQC" — không đạt BẮT BUỘC owner + lý do (BE 422 NO_OWNER / NO_LY_DO);
+//   không cho giao thì "Trả về KCS / Sửa". Trả lý do nút đang khóa (null = bấm được).
+const lyDoKhoa = (f) => {
+  if (!String(f.nguoiKiem || '').trim()) return 'Nhập người kiểm';
+  if (f.ketQua === 'KHONG_DAT' && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
+  if (f.ketQua === 'KHONG_DAT' && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
+  return null;
+};
+// Body gửi BE: đạt thì bỏ owner / lý do (2 ô luôn hiện, lỡ chọn rồi đổi sang Đạt).
+const bodyOqc = (f, idNguoi) => ({
+  ...f,
+  nguoiKiem: String(f.nguoiKiem || '').trim(),
+  nguoiKiemId: idNguoi(f.nguoiKiem),
+  ...(f.ketQua === 'DAT' ? { ownerChoGiaoId: '', lyDoChoGiao: '' } : {}),
+});
 // "Ngày kiểm" theo NGUỒN của dòng (18/10/2026, BE `tgKiemByTems`): nguồn Sửa (dữ liệu cũ) = lượt sửa gần nhất; còn lại
 // = lượt KCS gần nhất / lượt sửa sinh ra tem 17 / lúc nhận hàng gia công.
 const tgKiem = (r, nguon) => (nguon === 'SUA' ? (r.tg_kiem_sua || r.tg_kiem_kcs) : r.tg_kiem_kcs) || null;
@@ -80,7 +101,7 @@ export default function OqcPage() {
   useSiSoLoc({ timKiem: search, ...filters });
   const [showFilters, setShowFilters] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', lyDoChoGiao: '' });
+  const [form, setForm] = useState(FORM_MOI);
   const [saving, setSaving] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
@@ -103,6 +124,10 @@ export default function OqcPage() {
       .then((r) => setUsers(r.data || []))
       .catch((e) => show(e.message || 'Không tải được danh sách người dùng', 'error'));
   }, [show]);
+
+  // Ô người kiểm: mỗi họ tên 1 dòng, gõ tên tay được (người chưa có tài khoản) — cùng khuôn KCS.
+  const { dsTen, idTheoTen } = useDsNguoi(canOqc);
+  const idNguoi = (ten) => idTheoTen.get(String(ten || '').trim()) || null;
 
   const rangeKey = useMemo(() => `${range.from || ''}|${range.to || ''}`, [range]);
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
@@ -207,22 +232,24 @@ export default function OqcPage() {
     if (f.ketQua === 'KHONG_DAT' && (f.soLuongDat === '' || Number(f.soLuongDat) > mau)) {
       show('Nhập SL đạt trong mẫu (không vượt SL bốc mẫu)', 'error'); return;
     }
-    if (f.ketQua === 'KHONG_DAT' && f.ownerChoGiaoId && !f.lyDoChoGiao.trim()) { show('Cho giao ngoại lệ cần nhập lý do', 'error'); return; }
+    const khoa = lyDoKhoa(f);
+    if (khoa) { show(khoa, 'error'); return; }
     if (!(await hoiLyDoNghen(dsChon))) return; // tem quá SLA ⇒ nhập lý do nghẽn (mig 106)
     setNhanhSaving(true);
+    nhoTen.dat(KHOA_NGUOI_KIEM_OQC, f.nguoiKiem);
     const loi = [];
     let ok = 0;
     for (const r of dsChon) {
       try {
         // eslint-disable-next-line no-await-in-loop
-        await recordOqc(r.tem_id, { ...f, nguon: r.nguon });
+        await recordOqc(r.tem_id, { ...bodyOqc(f, idNguoi), nguon: r.nguon });
         ok += 1;
       } catch (e) {
         loi.push(`${r.ma_tem_display || r.ma_tem}: ${e.message || 'lỗi'}`);
       }
     }
     setNhanhSaving(false);
-    const kq = f.ketQua === 'DAT' ? 'đạt' : (f.ownerChoGiaoId ? 'cho giao ngoại lệ' : 'không đạt (nằm lại OQC)');
+    const kq = f.ketQua === 'DAT' ? 'đạt' : 'không đạt — cho giao ngoại lệ';
     show(`Đã xác nhận OQC ${kq} ${ok}/${dsChon.length} tem${loi.length ? ` · LỖI: ${loi.join(' · ')}` : ''}`, loi.length ? 'error' : 'success');
     // Dòng lỗi giữ tích để xem lại; dòng thành công tự rời danh sách khi tải lại.
     setChon(new Set(dsChon.filter((r) => loi.some((x) => x.startsWith(`${r.ma_tem_display || r.ma_tem}:`))).map((r) => r._key)));
@@ -251,7 +278,17 @@ export default function OqcPage() {
   };
 
   // Trạm nhận tem trả về = trạm trước của nguồn đang mở.
-  const returnTram = editing?.nguon === 'SUA' ? 'Sửa' : 'KCS';
+  // ⚠⚠ NƠI TRẢ VỀ THEO ĐÚNG LOẠI TEM (01/12/2026, người dùng: "tem 15 trả về KCS, tem 17 trả về Sửa, tem 17 giao trước cũng trả
+  //   về KCS") — gương nhánh của BE `returnOqcToKcs`: tem 17 SỬA ĐẠT (`la_sua` = tem con không `kcs_tach_id`, hoặc dòng nguồn SỬA
+  //   dữ liệu cũ) ⇒ Sửa · tem 15 / tem 17 GIAO TRƯỚC (`la_tem_giao_truoc`) ⇒ KCS · tem gia công ⇒ Kế hoạch. Bản cũ chỉ xét
+  //   `nguon` ⇒ tem 17 sửa đạt (mang nguồn 'KCS' vì SL nằm ở `sl_kcs_dat`) hiện "Trả về KCS" nhưng BE lại trả về Sửa.
+  const returnTram = editing?.la_gia_cong ? 'Kế hoạch' : (editing?.la_sua ? 'Sửa' : 'KCS');
+  const nhanTem = (r) => {
+    if (!r) return '';
+    if (r.la_sua) return 'tem 17 sửa đạt';
+    if (r.la_tem_giao_truoc) return 'tem 17 giao trước';
+    return `tem ${/^1[3-7]/.test(r.ma_tem_display || '') ? String(r.ma_tem_display).slice(0, 2) : 15}`;
+  };
 
   // Sau khi xác nhận / trả về: xóa ô tìm + đặt con trỏ lại. Ô đang rỗng thì `load` không đổi ⇒ tự tải.
   const lamMoiSauXacNhan = () => {
@@ -283,10 +320,13 @@ export default function OqcPage() {
     if (form.ketQua === 'KHONG_DAT' && (form.soLuongDat === '' || Number(form.soLuongDat) > mau)) {
       show('Nhập SL đạt trong mẫu (không vượt SL bốc mẫu)', 'error'); return;
     }
+    const khoa = lyDoKhoa(form);
+    if (khoa) { show(khoa, 'error'); return; }
     if (!(await hoiLyDoNghen([editing]))) return; // tem quá SLA ⇒ nhập lý do nghẽn (mig 106)
     setSaving(true);
     try {
-      const r = await recordOqc(editing.tem_id, { ...form, nguon: editing.nguon });
+      nhoTen.dat(KHOA_NGUOI_KIEM_OQC, form.nguoiKiem);
+      const r = await recordOqc(editing.tem_id, { ...bodyOqc(form, idNguoi), nguon: editing.nguon });
       const map = {
         OQC_DAT: 'OQC đạt ✓ → TOÀN BỘ lô qua giao',
         CHO_GIAO_NGOAI_LE: 'không đạt → CHO GIAO NGOẠI LỆ toàn bộ (có owner)',
@@ -322,7 +362,7 @@ export default function OqcPage() {
             mang số lượng ở `sl_kcs_dat` nên `nguon` gửi lên backend vẫn là 'KCS' (đúng sổ cái) —
             chỉ NHÃN hiển thị mới theo `la_sua`. Đừng gộp 2 khái niệm này làm một. */}
         <Badge tone={r.la_gia_cong ? 'success' : r.la_sua ? 'warning' : 'info'}>{r.ma_tem_display || r.ma_tem}</Badge>
-        <span className="text-[11px] text-ink-soft">{r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : 'từ KCS'}</span>
+        <span className="text-[11px] text-ink-soft">{r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : r.la_tem_giao_truoc ? 'giao trước' : 'từ KCS'}</span>
       </div>
       {laHaiCongDoan(r.luong_sx) && <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} /></div>}
     </>) },
@@ -395,12 +435,9 @@ export default function OqcPage() {
         title={`OQC — ${editing?.ma_tem_display || editing?.ma_tem || ''}`}
         footer={
           <>
+            {lyDoKhoa(form) && <span className="mr-auto text-xs text-warning">{lyDoKhoa(form)}</span>}
             <Button chiXemOk variant="ghost" onClick={() => setEditing(null)}>Hủy</Button>
-            <Button onClick={save} loading={saving} variant={form.ketQua === 'DAT' ? 'primary' : 'danger'}>
-              {form.ketQua === 'DAT'
-                ? 'Xác nhận đạt'
-                : form.ownerChoGiaoId ? 'Xác nhận cho giao' : 'Xác nhận (nằm lại OQC)'}
-            </Button>
+            <Button onClick={save} loading={saving} disabled={!!lyDoKhoa(form)} title={lyDoKhoa(form) || undefined}>Xác nhận</Button>
           </>
         }
       >
@@ -408,11 +445,11 @@ export default function OqcPage() {
           {editing?.ma_lenh_san_xuat} · {editing?.phan_list} · SL in {fmtNum(editing?.so_luong)}
           <span className="ml-1 font-semibold text-primary">· cả lô chờ OQC {fmtNum(editing?.con_src ?? editing?.con_oqc)}</span>
           <span className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${editing?.la_sua ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-700'}`}>
-            {editing?.la_sua ? 'Nguồn đã sửa (tem 17)' : `Nguồn từ KCS (tem ${/^17/.test(editing?.ma_tem_display || '') ? 17 : 15})`}
+            {editing?.la_gia_cong ? 'Tem gia công' : editing?.la_sua ? 'Nguồn đã sửa (tem 17)' : `Nguồn từ KCS (${nhanTem(editing)})`}
           </span>
         </div>
         <div className="mb-1 rounded-control border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
-          Kiểm <b>bốc mẫu</b>: chọn <b>Đạt</b> → <b>toàn bộ {fmtNum(editing?.con_src ?? editing?.con_oqc)} pcs</b> của lô qua giao. Chọn <b>Không đạt</b> → cả lô không đạt.
+          Kiểm <b>bốc mẫu</b>: chọn <b>Đạt</b> → <b>toàn bộ {fmtNum(editing?.con_src ?? editing?.con_oqc)} pcs</b> của lô qua giao. Chọn <b>Không đạt</b> → phải có <b>owner + lý do cho giao</b> (cả lô cho giao ngoại lệ); không cho giao thì <b>Trả về {returnTram}</b>.
         </div>
         <div className="grid grid-cols-2 gap-x-4">
           <Field label="SL bốc mẫu" required hint="Số lấy mẫu ra kiểm">
@@ -436,31 +473,7 @@ export default function OqcPage() {
           </div>
         </Field>
 
-        {form.ketQua === 'KHONG_DAT' && (
-          <div className="rounded-control border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-950/40">
-            <p className="mb-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-              Không đạt: muốn <b>vẫn cho giao</b> (giao đặc biệt) thì chọn <b>owner chịu trách nhiệm</b> + nhập <b>lý do</b>.
-              Bỏ trống owner → tem <b>nằm lại OQC</b>.
-            </p>
-            <Field label="Owner cho giao (chịu trách nhiệm)" required>
-              <SearchableSelect
-                value={form.ownerChoGiaoId}
-                onChange={(v) => setForm({ ...form, ownerChoGiaoId: v })}
-                options={users}
-                getValue={(u) => u.id}
-                getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
-                getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`}
-                placeholder="Gõ tên hoặc tên đăng nhập để tìm..."
-              />
-            </Field>
-            <Field label="Lý do cho giao" required>
-              <Textarea rows={2} value={form.lyDoChoGiao} onChange={(e) => setForm({ ...form, lyDoChoGiao: e.target.value })}
-                placeholder="Vì sao cho giao dù không đạt..." />
-            </Field>
-          </div>
-        )}
-
-        <p className="text-xs text-ink-soft">Đạt → toàn bộ lô qua giao. Không đạt: có <b>owner + lý do</b> → cho giao ngoại lệ toàn bộ; không có → cả lô nằm lại OQC.</p>
+        <ONguoiKiemChoGiao f={form} setF={setForm} users={users} dsTen={dsTen} />
 
         {/* Trả về trạm trước theo nguồn — tem 15- về KCS, tem 17- về Sửa (kèm lý do) */}
         <div className="mt-3 border-t border-line pt-3">
@@ -471,7 +484,11 @@ export default function OqcPage() {
             <div className="rounded-control border border-rose-200 bg-rose-50 p-3 dark:border-rose-900/60 dark:bg-rose-950/40">
               <p className="mb-2 text-xs font-medium text-rose-700 dark:text-rose-300">
                 Trả <b>toàn bộ {fmtNum(editing?.con_src ?? editing?.con_oqc)} pcs</b> của lô{' '}
-                {editing?.nguon === 'SUA' ? <>đã sửa (tem 17-) về <b>Sửa</b> để sửa lại</> : <>từ KCS (tem {/^17/.test(editing?.ma_tem_display || '') ? 17 : 15}-) về <b>KCS</b> để kiểm lại</>} (kèm lý do bắt buộc).
+                {editing?.la_gia_cong
+                  ? <>(tem gia công) về <b>Kế hoạch</b> — tem bị hủy, chờ trả lại nhà gia công</>
+                  : editing?.la_sua
+                    ? <>đã sửa ({nhanTem(editing)}) về <b>Sửa</b> để sửa lại</>
+                    : <>({nhanTem(editing)}) về <b>KCS</b> để kiểm lại</>} (kèm lý do bắt buộc).
               </p>
               <Field label={`Lý do trả về ${returnTram}`} required>
                 <Textarea rows={2} value={returnReason} onChange={(e) => setReturnReason(e.target.value)}
@@ -506,7 +523,16 @@ export default function OqcPage() {
           { key: 'sl_qua_giao', header: 'SL qua giao', className: 'text-right tabular-nums font-medium text-primary', render: (r) => fmtNum(r.sl_qua_giao) },
           { key: 'han_giao_hang', header: 'Hạn giao', render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
           { key: 'tg', header: 'Giờ HT', className: 'whitespace-nowrap tabular-nums', render: (r) => (r.tg ? new Date(r.tg).toLocaleTimeString('vi-VN') : '') },
-          { key: 'nguoi', header: 'Người', render: (r) => r.nguoi || '—' },
+          // Người kiểm · owner + lý do cho giao (01/12/2026) — lượt cũ chưa nhập người kiểm ⇒ "—".
+          { key: 'nguoi_kiem', header: 'Người kiểm', render: (r) => r.nguoi_kiem || '—' },
+          { key: 'owner_cho_giao', header: 'Owner cho giao', render: (r) => (r.owner_cho_giao
+            ? (
+              <div className="min-w-[140px] leading-tight">
+                <div className="font-medium text-warning">{r.owner_cho_giao}</div>
+                {r.ly_do_cho_giao && <div className="text-xs text-ink-soft">{r.ly_do_cho_giao}</div>}
+              </div>
+            ) : '—') },
+          { key: 'nguoi', header: 'Người xác nhận', render: (r) => r.nguoi || '—' },
         ]}
         // Excel theo ĐÚNG khuôn tờ "DANH SÁCH KIỂM TRA CHẤT LƯỢNG ĐẦU RA QCO" (14/10/2026) — `utils/exportDanhSachOqc.js`.
         xuatExcel={({ rows: ds, date }) => exportDanhSachOqc(ds, { tuNgay: date, maTem: maHienDone })} />
@@ -524,11 +550,11 @@ export default function OqcPage() {
         title={`Xác nhận nhanh OQC — ${dsChon.length} dòng`}
         footer={(
           <>
+            {lyDoKhoa(nhanhForm) && <span className="mr-auto text-xs text-warning">{lyDoKhoa(nhanhForm)}</span>}
             <Button chiXemOk variant="ghost" onClick={() => setNhanhOpen(false)} disabled={nhanhSaving}>Hủy</Button>
-            <Button onClick={saveNhanh} loading={nhanhSaving} disabled={!dsChon.length}
-              variant={nhanhForm.ketQua === 'DAT' ? 'primary' : 'danger'}>
-              {nhanhForm.ketQua === 'DAT' ? `Xác nhận đạt (${dsChon.length})`
-                : nhanhForm.ownerChoGiaoId ? `Xác nhận cho giao (${dsChon.length})` : `Xác nhận nằm lại OQC (${dsChon.length})`}
+            <Button onClick={saveNhanh} loading={nhanhSaving} disabled={!dsChon.length || !!lyDoKhoa(nhanhForm)}
+              title={lyDoKhoa(nhanhForm) || undefined}>
+              Xác nhận ({dsChon.length})
             </Button>
           </>
         )}>
@@ -541,7 +567,7 @@ export default function OqcPage() {
               <tbody>
                 {dsChon.map((r) => (
                   <tr key={r._key} className="border-t border-line">
-                    <td className="px-2 py-1 font-medium text-ink">{r.ma_tem_display || r.ma_tem} <span className="text-ink-soft">({r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : 'KCS'})</span></td>
+                    <td className="px-2 py-1 font-medium text-ink">{r.ma_tem_display || r.ma_tem} <span className="text-ink-soft">({r.la_gia_cong ? 'gia công' : r.la_sua ? 'đã sửa' : r.la_tem_giao_truoc ? 'giao trước' : 'KCS'})</span></td>
                     <td className="px-2 py-1">{r.phan_list || '—'}</td>
                     <td className="px-2 py-1 text-right tabular-nums">{fmtNum(r.con_src ?? r.con_oqc)}</td>
                   </tr>
@@ -573,26 +599,45 @@ export default function OqcPage() {
                 }`}>Không đạt</button>
             </div>
           </Field>
-          {nhanhForm.ketQua === 'KHONG_DAT' && (
-            <div className="rounded-control border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-950/40">
-              <p className="mb-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-                Muốn <b>vẫn cho giao</b> thì chọn owner + lý do. Bỏ trống owner → các tem <b>nằm lại OQC</b>.
-              </p>
-              <Field label="Owner cho giao (chịu trách nhiệm)">
-                <SearchableSelect value={nhanhForm.ownerChoGiaoId}
-                  onChange={(v) => setNhanhForm((f) => ({ ...f, ownerChoGiaoId: v }))}
-                  options={users} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
-                  getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Gõ tên hoặc tên đăng nhập để tìm..." />
-              </Field>
-              <Field label="Lý do cho giao">
-                <Textarea rows={2} value={nhanhForm.lyDoChoGiao} onChange={(e) => setNhanhForm((f) => ({ ...f, lyDoChoGiao: e.target.value }))}
-                  placeholder="Vì sao cho giao dù không đạt..." />
-              </Field>
-            </div>
-          )}
+          <ONguoiKiemChoGiao f={nhanhForm} setF={setNhanhForm} users={users} dsTen={dsTen} nhieu />
         </div>
       </Modal>
       <Toast toast={toast} />
+    </div>
+  );
+}
+
+// Người kiểm + owner / lý do cho giao — LUÔN HIỆN (01/12/2026, người dùng chốt), dùng chung form lẻ (SidePanel) và Xác nhận
+//   nhanh. Đạt thì 2 ô owner / lý do không cần (gửi lên bị bỏ — `bodyOqc`); Không đạt thì bắt buộc cả hai.
+function ONguoiKiemChoGiao({ f, setF, users, dsTen, nhieu = false }) {
+  const khongDat = f.ketQua === 'KHONG_DAT';
+  return (
+    <div className="space-y-3">
+      <Field label="Người kiểm" required>
+        <SearchableSelect chapNhanTuDo options={dsTen} value={f.nguoiKiem}
+          getValue={tenNguoi} getLabel={tenNguoi} getSearch={timNguoi}
+          onChange={(v) => setF((x) => ({ ...x, nguoiKiem: v }))}
+          placeholder="Chọn hoặc gõ tên người kiểm…" />
+      </Field>
+      <div className={`rounded-control border p-3 ${khongDat
+        ? 'border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/40'
+        : 'border-line bg-surface-muted'}`}>
+        <p className={`mb-2 text-xs ${khongDat ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
+          {khongDat
+            ? <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + nhập lý do mới xác nhận được — {nhieu ? 'toàn bộ lô của các tem' : 'toàn bộ lô'} <b>cho giao ngoại lệ</b>.</>
+            : 'Chỉ cần khi kết quả Không đạt.'}
+        </p>
+        <Field label="Owner cho giao (chịu trách nhiệm)" required={khongDat}>
+          <SearchableSelect value={f.ownerChoGiaoId}
+            onChange={(v) => setF((x) => ({ ...x, ownerChoGiaoId: v }))}
+            options={users} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+            getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Gõ tên hoặc tên đăng nhập để tìm..." />
+        </Field>
+        <Field label="Lý do cho giao" required={khongDat}>
+          <Textarea rows={2} value={f.lyDoChoGiao} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoChoGiao: v })); }}
+            placeholder="Vì sao cho giao dù không đạt..." />
+        </Field>
+      </div>
     </div>
   );
 }

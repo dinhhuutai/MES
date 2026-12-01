@@ -78,7 +78,7 @@ const COT = [
   { h: 'Mã lỗi', w: 8, v: () => '', nhom: 'Chi tiết lỗi' },
   { h: 'Tên lỗi', w: 12, v: () => '', nhom: 'Chi tiết lỗi' },
   { h: 'Số lượng', w: 8, v: () => null, so: true, nhom: 'Chi tiết lỗi' },
-  { h: 'Nhân viên kiểm', w: 20, v: (r) => r.nguoi },
+  { h: 'Nhân viên kiểm', w: 20, v: (r) => r.nguoi_kiem || r.nguoi }, // người kiểm nhập lúc xác nhận (01/12/2026), lượt cũ = người bấm
   { h: 'Tổ', w: 6, v: (r) => r.ma_to, nhom: 'Thông tin hàng in' },
   { h: 'Chuyền in', w: 8, v: (r) => (r.ma_chuyen ? chuanMaChuyen(r.ma_chuyen) : ''), nhom: 'Thông tin hàng in' },
   { h: 'Dây chuyền', w: 8, v: (r) => r.day_chuyen, nhom: 'Thông tin hàng in' },
