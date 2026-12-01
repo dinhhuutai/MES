@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
@@ -76,6 +76,94 @@ const diChuyen = (e, i, j) => {
   if (el) { el.focus(); el.select?.(); }
 };
 
+// 1 DÒNG của modal — bọc `memo` (01/12/2026, người dùng: "modal xác nhận nhiều tem bị lag"): gõ ở 1 dòng chỉ vẽ lại dòng đó
+//   (bản đầu vẽ lại MỌI dòng + 1–3 ô chọn Combobox mỗi dòng ở từng phím, và cả mỗi giây theo đồng hồ của trang). Hàm sửa form đi
+//   qua REF ổn định `h` (`h.current.doiForm` / `onBo`); `f` / `kq` là object của riêng dòng — đổi dòng khác không đổi tham chiếu.
+const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen, users, dsLoi, h }) {
+  const k = r._key;
+  const dg = danhGiaOqc(r, f);
+  const khongDat = f.ketQua === 'KHONG_DAT';
+  return (
+    <tr className={`border-t border-line/70 align-middle ${kq && !kq.ok ? 'bg-danger/5' : ''} ${kq?.ok ? 'bg-success/5' : ''}`}>
+      <td className="px-2 py-1.5 text-right tabular-nums text-ink-soft">{i + 1}</td>
+      <td className="px-2 py-1.5">
+        <Badge tone={r.la_gia_cong ? 'success' : r.la_sua ? 'warning' : 'info'}>{r.ma_tem_display || r.ma_tem}</Badge>
+        <div className="mt-0.5 text-[11px] text-ink-soft">{loaiTem(r)}</div>
+      </td>
+      <td className="px-2 py-1.5 leading-tight">
+        <div className="text-ink">{[r.ma_don_hang, r.ma_hang].filter(Boolean).join(' · ') || '—'}</div>
+        <div className="text-xs text-ink-soft">{r.ma_phan || r.phan_list || ''}</div>
+      </td>
+      <td className="px-2 py-1.5 leading-tight">
+        <div className="text-ink">{r.mau_vai || '—'}</div>
+        <div className="text-xs text-ink-soft">{[r.kich_vai, r.kich_phim].filter(Boolean).join(' · ')}</div>
+      </td>
+      <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-primary">{fmtNum(r.con_src ?? r.con_oqc)}</td>
+      <td className="px-1 py-1">
+        <input type="number" min="1" inputMode="numeric" value={f.soLuongKiem} disabled={khoa} data-oqc-o={`${i}-0`}
+          autoFocus={i === 0} onKeyDown={(e) => diChuyen(e, i, 0)}
+          onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => apBocMau(x, v)); }} className={O_INPUT} />
+      </td>
+      <td className="px-1 py-1">
+        <input type="number" min="0" inputMode="numeric" value={f.soLuongDat} disabled={khoa} data-oqc-o={`${i}-1`}
+          onKeyDown={(e) => diChuyen(e, i, 1)}
+          onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => apSlDat(x, v)); }} className={O_INPUT} />
+      </td>
+      <td className="px-1 py-1">
+        <div className="flex gap-1">
+          <button type="button" disabled={khoa} onClick={() => h.current.doiForm(k, apDat)}
+            className={`rounded-control border px-2 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+              !khongDat ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-line text-ink-soft'}`}>Đạt</button>
+          <button type="button" disabled={khoa} onClick={() => h.current.doiForm(k, (x) => ({ ...x, ketQua: 'KHONG_DAT' }))}
+            className={`whitespace-nowrap rounded-control border px-2 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+              khongDat ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-line text-ink-soft'}`}>Không đạt</button>
+        </div>
+      </td>
+      <td className="px-1 py-1">
+        {khoa ? <span className="px-1 text-xs text-ink">{f.nguoiKiem || '—'}</span> : (
+          <SearchableSelect chapNhanTuDo options={dsTen || []} value={f.nguoiKiem || ''}
+            getValue={tenNguoi} getLabel={tenNguoi} getSearch={timNguoi}
+            onChange={(v) => h.current.doiForm(k, (x) => ({ ...x, nguoiKiem: v }))} placeholder="Chọn / gõ tên…" />
+        )}
+      </td>
+      <td className="px-1 py-1">
+        {!khongDat ? <span className="px-1 text-xs text-ink-soft">Chỉ khi Không đạt</span>
+          : khoa ? (
+            <div className="px-1 text-xs leading-snug text-ink">
+              <div>{(users || []).find((u) => u.id === f.ownerChoGiaoId)?.ho_ten || '—'}</div>
+              <div className="text-danger">{nhanLoi((dsLoi || []).find((l) => l.id === f.loaiLoiChoGiaoId)) || '—'}</div>
+              <div className="text-ink-soft">{f.lyDoChoGiao || '—'}</div>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <SearchableSelect value={f.ownerChoGiaoId}
+                onChange={(v) => h.current.doiForm(k, (x) => ({ ...x, ownerChoGiaoId: v }))}
+                options={users || []} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+                getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Chọn owner…" />
+              <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
+                onChange={(v) => h.current.doiForm(k, (x) => ({ ...x, loaiLoiChoGiaoId: v }))}
+                options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
+                placeholder="Chọn lỗi…" />
+              <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…"
+                onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => ({ ...x, lyDoChoGiao: v })); }}
+                className="h-9 w-full rounded-input border border-line bg-surface px-2 text-sm focus:border-primary focus:outline-none" />
+            </div>
+          )}
+      </td>
+      <td className="px-2 py-1.5 text-xs">
+        {kq ? <span className={kq.ok ? 'text-success' : 'text-danger'}>{kq.ok ? '✓ ' : '✗ '}{kq.chu}</span>
+          : <span className={dg.trong ? 'text-ink-soft' : dg.ok ? (dg.khongDat ? 'text-amber-700 dark:text-amber-400' : 'text-success') : 'text-danger'}>{dg.chu}</span>}
+      </td>
+      <td className="px-1 py-1 text-right">
+        {coBo && (
+          <button type="button" disabled={dangLuu} onClick={() => h.current.onBo(k)} title="Bỏ tích dòng này"
+            className="rounded p-1 text-ink-soft hover:bg-danger/10 hover:text-danger disabled:opacity-40">✕</button>
+        )}
+      </td>
+    </tr>
+  );
+});
+
 // ─── XÁC NHẬN OQC NHIỀU TEM (01/12/2026, người dùng: "cho xác nhận nhanh nhiều tem thì hiện 1 modal rộng gần toàn màn hình
 //   rồi cho nhập thông tin từng tem giống kiểu của tích KCS hay in nhiều tem") ───────────────────────────────────────────
 // Mỗi dòng = 1 dòng OQC (tem × nguồn): SL bốc mẫu · SL đạt · Kết quả · Người kiểm · Owner + Lỗi + Lý do cho giao (Không đạt).
@@ -102,6 +190,10 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
     setForms((f) => ({ ...f, [k]: fn(f[k] || FORM_MOI()) }));
     setKetQua((kq) => (kq[k] && !kq[k].ok ? Object.fromEntries(Object.entries(kq).filter(([x]) => x !== k)) : kq));
   };
+
+  // Hàm cho dòng `memo` đọc qua REF — tham chiếu ổn định, dòng không vẽ lại vì hàm mới mỗi lần vẽ.
+  const h = useRef({});
+  h.current = { doiForm, onBo };
 
   const danhGia = useMemo(() => Object.fromEntries((rows || []).map((r) => [r._key, danhGiaOqc(r, forms[r._key] || FORM_MOI())])), [rows, forms]);
   const conLai = (rows || []).filter((r) => !daXong(r._key));
@@ -195,93 +287,11 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => {
-                const k = r._key;
-                const f = forms[k] || FORM_MOI();
-                const dg = danhGia[k] || {};
-                const kq = ketQua[k];
-                const khoa = dangLuu || daXong(k);
-                const khongDat = f.ketQua === 'KHONG_DAT';
-                return (
-                  <tr key={k} className={`border-t border-line/70 align-middle ${kq && !kq.ok ? 'bg-danger/5' : ''} ${kq?.ok ? 'bg-success/5' : ''}`}>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-ink-soft">{i + 1}</td>
-                    <td className="px-2 py-1.5">
-                      <Badge tone={r.la_gia_cong ? 'success' : r.la_sua ? 'warning' : 'info'}>{r.ma_tem_display || r.ma_tem}</Badge>
-                      <div className="mt-0.5 text-[11px] text-ink-soft">{loaiTem(r)}</div>
-                    </td>
-                    <td className="px-2 py-1.5 leading-tight">
-                      <div className="text-ink">{[r.ma_don_hang, r.ma_hang].filter(Boolean).join(' · ') || '—'}</div>
-                      <div className="text-xs text-ink-soft">{r.ma_phan || r.phan_list || ''}</div>
-                    </td>
-                    <td className="px-2 py-1.5 leading-tight">
-                      <div className="text-ink">{r.mau_vai || '—'}</div>
-                      <div className="text-xs text-ink-soft">{[r.kich_vai, r.kich_phim].filter(Boolean).join(' · ')}</div>
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-primary">{fmtNum(r.con_src ?? r.con_oqc)}</td>
-                    <td className="px-1 py-1">
-                      <input type="number" min="1" inputMode="numeric" value={f.soLuongKiem} disabled={khoa} data-oqc-o={`${i}-0`}
-                        autoFocus={i === 0} onKeyDown={(e) => diChuyen(e, i, 0)}
-                        onChange={(e) => { const v = e.target.value; doiForm(k, (x) => apBocMau(x, v)); }} className={O_INPUT} />
-                    </td>
-                    <td className="px-1 py-1">
-                      <input type="number" min="0" inputMode="numeric" value={f.soLuongDat} disabled={khoa} data-oqc-o={`${i}-1`}
-                        onKeyDown={(e) => diChuyen(e, i, 1)}
-                        onChange={(e) => { const v = e.target.value; doiForm(k, (x) => apSlDat(x, v)); }} className={O_INPUT} />
-                    </td>
-                    <td className="px-1 py-1">
-                      <div className="flex gap-1">
-                        <button type="button" disabled={khoa} onClick={() => doiForm(k, apDat)}
-                          className={`rounded-control border px-2 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                            !khongDat ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-line text-ink-soft'}`}>Đạt</button>
-                        <button type="button" disabled={khoa} onClick={() => doiForm(k, (x) => ({ ...x, ketQua: 'KHONG_DAT' }))}
-                          className={`whitespace-nowrap rounded-control border px-2 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                            khongDat ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-line text-ink-soft'}`}>Không đạt</button>
-                      </div>
-                    </td>
-                    <td className="px-1 py-1">
-                      {khoa ? <span className="px-1 text-xs text-ink">{f.nguoiKiem || '—'}</span> : (
-                        <SearchableSelect chapNhanTuDo options={dsTen || []} value={f.nguoiKiem || ''}
-                          getValue={tenNguoi} getLabel={tenNguoi} getSearch={timNguoi}
-                          onChange={(v) => doiForm(k, (x) => ({ ...x, nguoiKiem: v }))} placeholder="Chọn / gõ tên…" />
-                      )}
-                    </td>
-                    <td className="px-1 py-1">
-                      {!khongDat ? <span className="px-1 text-xs text-ink-soft">Chỉ khi Không đạt</span>
-                        : khoa ? (
-                          <div className="px-1 text-xs leading-snug text-ink">
-                            <div>{(users || []).find((u) => u.id === f.ownerChoGiaoId)?.ho_ten || '—'}</div>
-                            <div className="text-danger">{nhanLoi((dsLoi || []).find((l) => l.id === f.loaiLoiChoGiaoId)) || '—'}</div>
-                            <div className="text-ink-soft">{f.lyDoChoGiao || '—'}</div>
-                          </div>
-                        ) : (
-                          <div className="space-y-1">
-                            <SearchableSelect value={f.ownerChoGiaoId}
-                              onChange={(v) => doiForm(k, (x) => ({ ...x, ownerChoGiaoId: v }))}
-                              options={users || []} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
-                              getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Chọn owner…" />
-                            <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
-                              onChange={(v) => doiForm(k, (x) => ({ ...x, loaiLoiChoGiaoId: v }))}
-                              options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
-                              placeholder="Chọn lỗi…" />
-                            <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…"
-                              onChange={(e) => { const v = e.target.value; doiForm(k, (x) => ({ ...x, lyDoChoGiao: v })); }}
-                              className="h-9 w-full rounded-input border border-line bg-surface px-2 text-sm focus:border-primary focus:outline-none" />
-                          </div>
-                        )}
-                    </td>
-                    <td className="px-2 py-1.5 text-xs">
-                      {kq ? <span className={kq.ok ? 'text-success' : 'text-danger'}>{kq.ok ? '✓ ' : '✗ '}{kq.chu}</span>
-                        : <span className={dg.trong ? 'text-ink-soft' : dg.ok ? (dg.khongDat ? 'text-amber-700 dark:text-amber-400' : 'text-success') : 'text-danger'}>{dg.chu}</span>}
-                    </td>
-                    <td className="px-1 py-1 text-right">
-                      {!daXong(k) && onBo && (
-                        <button type="button" disabled={dangLuu} onClick={() => onBo(k)} title="Bỏ tích dòng này"
-                          className="rounded p-1 text-ink-soft hover:bg-danger/10 hover:text-danger disabled:opacity-40">✕</button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {rows.map((r, i) => (
+                <DongOqc key={r._key} r={r} i={i} f={forms[r._key] || FORM_MOI()} kq={ketQua[r._key]}
+                  khoa={dangLuu || daXong(r._key)} coBo={!daXong(r._key) && !!onBo} dangLuu={dangLuu}
+                  dsTen={dsTen} users={users} dsLoi={dsLoi} h={h} />
+              ))}
             </tbody>
           </table>
         </div>

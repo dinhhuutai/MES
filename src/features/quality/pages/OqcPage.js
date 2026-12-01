@@ -67,7 +67,8 @@ const FILTER_FIELDS = [
 export default function OqcPage() {
   const { can } = usePermissions();
   const { toast, show } = useToast();
-  const now = useNow(1000);
+  // Đồng hồ CHỈ để tô màu SLA + đếm nghẽn ⇒ 15 s (CLAUDE.md §9). Bản cũ 1 s vẽ lại cả trang + modal nhiều tem mỗi giây (lag).
+  const now = useNow(15000);
   const canOqc = can('OQC');
 
   const [rows, setRows] = useState([]);
@@ -398,9 +399,11 @@ export default function OqcPage() {
         rowClassName={(r) => slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status)}
         emptyText="Không có tem nào chờ OQC" />
 
+      {/* Panel xác nhận 1 tem rộng NỬA MÀN HÌNH (01/12/2026, người dùng) — điện thoại vẫn tràn màn. */}
       <SidePanel
         open={!!editing}
         onClose={() => setEditing(null)}
+        width="md:max-w-[50vw]"
         title={`OQC — ${editing?.ma_tem_display || editing?.ma_tem || ''}`}
         footer={
           <>
@@ -418,7 +421,7 @@ export default function OqcPage() {
           </span>
         </div>
         <div className="mb-1 rounded-control border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300">
-          Kiểm <b>bốc mẫu</b>: chọn <b>Đạt</b> → <b>toàn bộ {fmtNum(editing?.con_src ?? editing?.con_oqc)} pcs</b> của lô qua giao. Chọn <b>Không đạt</b> → phải có <b>owner + lý do cho giao</b> (cả lô cho giao ngoại lệ); không cho giao thì <b>Trả về {returnTram}</b>.
+          Kiểm <b>bốc mẫu</b>: chọn <b>Đạt</b> → <b>toàn bộ {fmtNum(editing?.con_src ?? editing?.con_oqc)} pcs</b> của lô qua giao. Chọn <b>Không đạt</b> → phải có <b>owner + lỗi + lý do cho giao</b> (cả lô cho giao ngoại lệ); không cho giao thì <b>Trả về {returnTram}</b>.
         </div>
         <div className="grid grid-cols-2 gap-x-4">
           <Field label="SL bốc mẫu" required hint="Số lấy mẫu ra kiểm">
