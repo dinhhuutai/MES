@@ -29,7 +29,7 @@ import { trangThaiSla } from '../../../utils/nghen';
 import usePermissions from '../../../hooks/usePermissions';
 import useHuyLichSu from '../../../hooks/useHuyLichSu';
 import useOTimKiem from '../../../hooks/useOTimKiem';
-import { listOqcCandidates, recordOqc, oqcHistory, oqcDone, returnOqcToKcs, huyOqcLichSu } from '../../../services/qualityService';
+import { listOqcCandidates, recordOqc, oqcHistory, oqcDone, returnOqcToKcs, huyOqcLichSu, listOqcLoaiLoi } from '../../../services/qualityService';
 import { listUserOptions } from '../../../services/userService';
 import { fmtNum, timTheoMaTem, maTemNhan, trongKhoangNgay } from '../../../utils/format';
 // Badge công đoạn của tem (phần in 2 công đoạn) dưới mã tem — 14/11/2026.
@@ -40,7 +40,7 @@ import { laMaTemTim } from '../../../components/common/HistoryPanel';
 // Luật form OQC (người kiểm bắt buộc · 1 nút Xác nhận · không đạt bắt buộc owner + lý do · bốc mẫu) ở 1 chỗ, dùng chung form lẻ
 //   và modal xác nhận nhiều tem.
 import OqcNhieuModal, {
-  KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem,
+  KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem, nhanLoi, timLoi,
 } from '../components/OqcNhieuModal';
 // "Ngày kiểm" theo NGUỒN của dòng (18/10/2026, BE `tgKiemByTems`): nguồn Sửa (dữ liệu cũ) = lượt sửa gần nhất; còn lại
 // = lượt KCS gần nhất / lượt sửa sinh ra tem 17 / lúc nhận hàng gia công.
@@ -106,6 +106,14 @@ export default function OqcPage() {
       .then((r) => setUsers(r.data || []))
       .catch((e) => show(e.message || 'Không tải được danh sách người dùng', 'error'));
   }, [show]);
+  // Danh mục lỗi đang dùng cho ô "Lỗi cho giao" (01/12/2026) — chỉ người có quyền OQC mới cần (route mở theo quyền OQC).
+  const [dsLoi, setDsLoi] = useState([]);
+  useEffect(() => {
+    if (!canOqc) return;
+    listOqcLoaiLoi()
+      .then((r) => setDsLoi(r.data || []))
+      .catch((e) => show(e.message || 'Không tải được Danh mục lỗi', 'error'));
+  }, [canOqc, show]);
 
   // Ô người kiểm: mỗi họ tên 1 dòng, gõ tên tay được (người chưa có tài khoản) — cùng khuôn KCS.
   const { dsTen, idTheoTen } = useDsNguoi(canOqc);
@@ -434,7 +442,7 @@ export default function OqcPage() {
           </div>
         </Field>
 
-        <ONguoiKiemChoGiao f={form} setF={setForm} users={users} dsTen={dsTen} />
+        <ONguoiKiemChoGiao f={form} setF={setForm} users={users} dsTen={dsTen} dsLoi={dsLoi} />
 
         {/* Trả về trạm trước theo nguồn — tem 15- về KCS, tem 17- về Sửa (kèm lý do) */}
         <div className="mt-3 border-t border-line pt-3">
@@ -493,6 +501,14 @@ export default function OqcPage() {
                 {r.ly_do_cho_giao && <div className="text-xs text-ink-soft">{r.ly_do_cho_giao}</div>}
               </div>
             ) : '—') },
+          // Lỗi cho giao (01/12/2026) — chọn từ Danh mục lỗi khi Không đạt; lượt cũ / lượt đạt ⇒ "—".
+          { key: 'loi_cho_giao', header: 'Lỗi cho giao', render: (r) => (r.ma_loi_cho_giao
+            ? (
+              <div className="min-w-[140px] leading-tight">
+                <div className="font-medium text-danger">{r.ma_loi_cho_giao}</div>
+                {r.ten_loi_cho_giao && <div className="text-xs text-ink-soft">{r.ten_loi_cho_giao}</div>}
+              </div>
+            ) : '—') },
           { key: 'nguoi', header: 'Người xác nhận', render: (r) => r.nguoi || '—' },
         ]}
         // Excel theo ĐÚNG khuôn tờ "DANH SÁCH KIỂM TRA CHẤT LƯỢNG ĐẦU RA QCO" (14/10/2026) — `utils/exportDanhSachOqc.js`.
@@ -508,15 +524,15 @@ export default function OqcPage() {
 
       {/* XÁC NHẬN NHIỀU TEM — modal gần toàn màn hình, nhập thông tin TỪNG tem (01/12/2026). */}
       <OqcNhieuModal open={nhanhOpen} rows={nhanhRows} onClose={dongNhanh} onXong={sauNhanh} onBo={boDongNhanh}
-        truocXacNhan={(rs) => hoiLyDoNghen(rs)} show={show} users={users} dsTen={dsTen} idTheoTen={idTheoTen} />
+        truocXacNhan={(rs) => hoiLyDoNghen(rs)} show={show} users={users} dsTen={dsTen} idTheoTen={idTheoTen} dsLoi={dsLoi} />
       <Toast toast={toast} />
     </div>
   );
 }
 
-// Người kiểm + owner / lý do cho giao — LUÔN HIỆN (01/12/2026, người dùng chốt), dùng chung form lẻ (SidePanel) và Xác nhận
-//   nhanh. Đạt thì 2 ô owner / lý do không cần (gửi lên bị bỏ — `bodyOqc`); Không đạt thì bắt buộc cả hai.
-function ONguoiKiemChoGiao({ f, setF, users, dsTen, nhieu = false }) {
+// Người kiểm + owner / lỗi / lý do cho giao — LUÔN HIỆN (01/12/2026, người dùng chốt) ở form lẻ (SidePanel; modal nhiều tem có
+//   cột riêng). Đạt thì owner / lỗi / lý do không cần (gửi lên bị bỏ — `bodyOqc`); Không đạt thì bắt buộc cả ba.
+function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
   const khongDat = f.ketQua === 'KHONG_DAT';
   return (
     <div className="space-y-3">
@@ -531,7 +547,7 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, nhieu = false }) {
         : 'border-line bg-surface-muted'}`}>
         <p className={`mb-2 text-xs ${khongDat ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
           {khongDat
-            ? <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + nhập lý do mới xác nhận được — {nhieu ? 'toàn bộ lô của các tem' : 'toàn bộ lô'} <b>cho giao ngoại lệ</b>.</>
+            ? <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + lỗi cho giao + nhập lý do mới xác nhận được — toàn bộ lô <b>cho giao ngoại lệ</b>.</>
             : 'Chỉ cần khi kết quả Không đạt.'}
         </p>
         <Field label="Owner cho giao (chịu trách nhiệm)" required={khongDat}>
@@ -539,6 +555,12 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, nhieu = false }) {
             onChange={(v) => setF((x) => ({ ...x, ownerChoGiaoId: v }))}
             options={users} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
             getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Gõ tên hoặc tên đăng nhập để tìm..." />
+        </Field>
+        <Field label="Lỗi cho giao (Danh mục lỗi)" required={khongDat}>
+          <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
+            onChange={(v) => setF((x) => ({ ...x, loaiLoiChoGiaoId: v }))}
+            options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
+            placeholder="Gõ mã hoặc tên lỗi để tìm..." />
         </Field>
         <Field label="Lý do cho giao" required={khongDat}>
           <Textarea rows={2} value={f.lyDoChoGiao} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoChoGiao: v })); }}

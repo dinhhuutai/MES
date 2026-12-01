@@ -11,24 +11,29 @@ import { tenNguoi, timNguoi, nhoTen } from '../../../hooks/useDsNguoi';
 // NGƯỜI KIỂM bắt buộc, điền sẵn tên vừa nhập trên máy này (quét liên tục khỏi gõ lại).
 export const KHOA_NGUOI_KIEM_OQC = 'oqc.nguoiKiem';
 export const FORM_MOI = () => ({
-  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', lyDoChoGiao: '', nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
+  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoId: '', lyDoChoGiao: '',
+  nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
 });
-// 1 NÚT "Xác nhận": không đạt BẮT BUỘC owner + lý do (BE 422 NO_OWNER / NO_LY_DO); không cho giao thì "Trả về KCS / Sửa".
-//   Trả lý do nút đang khóa (null = bấm được).
+// 1 NÚT "Xác nhận": không đạt BẮT BUỘC owner + LỖI CHO GIAO (Danh mục lỗi, 01/12/2026) + lý do (BE 422 NO_OWNER /
+//   NO_LOI_CHO_GIAO / NO_LY_DO); không cho giao thì "Trả về KCS / Sửa". Trả lý do nút đang khóa (null = bấm được).
 export const lyDoKhoa = (f) => {
   if (!String(f.nguoiKiem || '').trim()) return 'Nhập người kiểm';
   if (f.ketQua === 'KHONG_DAT' && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
+  if (f.ketQua === 'KHONG_DAT' && !f.loaiLoiChoGiaoId) return 'Không đạt: chọn lỗi cho giao';
   if (f.ketQua === 'KHONG_DAT' && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
   return null;
 };
-// Body gửi BE: đạt thì bỏ owner / lý do (2 ô luôn hiện, lỡ chọn rồi đổi sang Đạt) và SL đạt = SL bốc mẫu ("Đạt" = đạt HẾT mẫu,
-//   BE 422 `DAT_THIEU` nếu đạt < mẫu).
+// Body gửi BE: đạt thì bỏ owner / lỗi / lý do (các ô luôn hiện, lỡ chọn rồi đổi sang Đạt) và SL đạt = SL bốc mẫu ("Đạt" = đạt
+//   HẾT mẫu, BE 422 `DAT_THIEU` nếu đạt < mẫu).
 export const bodyOqc = (f, idNguoi) => ({
   ...f,
   nguoiKiem: String(f.nguoiKiem || '').trim(),
   nguoiKiemId: idNguoi(f.nguoiKiem),
-  ...(f.ketQua === 'DAT' ? { ownerChoGiaoId: '', lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
+  ...(f.ketQua === 'DAT' ? { ownerChoGiaoId: '', loaiLoiChoGiaoId: '', lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
 });
+// Ô chọn lỗi (Danh mục lỗi đang dùng — `GET /quality/oqc/loai-loi`): nhãn "MÃ — Tên lỗi", tìm theo mã · tên · nhóm.
+export const nhanLoi = (l) => (l ? `${l.ma_loi} — ${l.ten_loi}` : '');
+export const timLoi = (l) => `${l.ma_loi || ''} ${l.ten_loi || ''} ${l.nhom_loi || ''}`;
 // LUẬT BỐC MẪU: "Đạt" = ĐẠT HẾT mẫu. Nhập SL đạt NHỎ HƠN mẫu ⇒ TỰ nhảy "Không đạt"; nhập lại bằng mẫu ⇒ về "Đạt".
 export const apBocMau = (f, v) => ({ ...f, soLuongKiem: v, soLuongDat: f.ketQua === 'DAT' ? v : f.soLuongDat });
 export const apSlDat = (f, v) => {
@@ -73,11 +78,11 @@ const diChuyen = (e, i, j) => {
 
 // ─── XÁC NHẬN OQC NHIỀU TEM (01/12/2026, người dùng: "cho xác nhận nhanh nhiều tem thì hiện 1 modal rộng gần toàn màn hình
 //   rồi cho nhập thông tin từng tem giống kiểu của tích KCS hay in nhiều tem") ───────────────────────────────────────────
-// Mỗi dòng = 1 dòng OQC (tem × nguồn): SL bốc mẫu · SL đạt · Kết quả · Người kiểm · Owner + lý do cho giao (Không đạt).
+// Mỗi dòng = 1 dòng OQC (tem × nguồn): SL bốc mẫu · SL đạt · Kết quả · Người kiểm · Owner + Lỗi + Lý do cho giao (Không đạt).
 //   Mỗi dòng đi ĐÚNG `recordOqc` (POST /quality/oqc/:temId — đủ guard khóa tem + ERP QO6), TUẦN TỰ, dòng lỗi không chặn dòng sau.
 //   Dòng để trống SL bốc mẫu = chưa xác nhận lượt này (vẫn giữ tích ở trang) ⇒ xác nhận được TỪNG PHẦN.
 //   `rows` = ẢNH CHỤP lúc mở (trang tải lại ngầm không làm mất số đã gõ / kết quả từng dòng).
-export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truocXacNhan, show, users, dsTen, idTheoTen }) {
+export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truocXacNhan, show, users, dsTen, idTheoTen, dsLoi }) {
   const [forms, setForms] = useState({});
   const [ketQua, setKetQua] = useState({}); // _key → { ok, chu }
   const [dangLuu, setDangLuu] = useState(false);
@@ -166,7 +171,7 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
           <Button variant="secondary" icon="check" onClick={datHet} disabled={dangLuu || !conLai.length}>Đạt hết (dòng đã nhập mẫu)</Button>
           <span className="text-ink-soft">Chờ OQC <b className="text-ink">{fmtNum(tongCho)}</b> pcs · sẽ xác nhận <b className="text-ink">{dsGui.length}</b> dòng</span>
           <span className="text-xs text-ink-soft">
-            Kiểm <b>bốc mẫu</b>: <b>Đạt</b> (đạt hết mẫu) → cả lô của tem qua giao · SL đạt nhỏ hơn mẫu tự chuyển <b>Không đạt</b> → bắt buộc owner + lý do cho giao.
+            Kiểm <b>bốc mẫu</b>: <b>Đạt</b> (đạt hết mẫu) → cả lô của tem qua giao · SL đạt nhỏ hơn mẫu tự chuyển <b>Không đạt</b> → bắt buộc owner + lỗi + lý do cho giao.
             Dòng <b>để trống SL bốc mẫu</b> chưa xác nhận lượt này. Enter: Mẫu → Đạt → dòng dưới.
           </span>
         </div>
@@ -179,13 +184,13 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
                 <th className="px-2 py-2">Đơn hàng · Mã hàng · Code phần</th>
                 <th className="px-2 py-2">Màu · Kích vải · Kích phim</th>
                 <th className="px-2 py-2 text-right">Chờ OQC</th>
-                <th className="w-24 px-2 py-2">Bốc mẫu <span className="text-danger">*</span></th>
-                <th className="w-24 px-2 py-2">Đạt</th>
+                <th className="px-2 py-2" style={{ minWidth: 76 }}>Bốc mẫu <span className="text-danger">*</span></th>
+                <th className="px-2 py-2" style={{ minWidth: 76 }}>Đạt</th>
                 <th className="px-2 py-2">Kết quả</th>
-                <th className="px-2 py-2" style={{ minWidth: 190 }}>Người kiểm <span className="text-danger">*</span></th>
-                <th className="px-2 py-2" style={{ minWidth: 190 }}>Owner cho giao</th>
-                <th className="px-2 py-2" style={{ minWidth: 170 }}>Lý do cho giao</th>
-                <th className="px-2 py-2" style={{ minWidth: 150 }}>Kiểm tra</th>
+                <th className="px-2 py-2" style={{ minWidth: 180 }}>Người kiểm <span className="text-danger">*</span></th>
+                {/* Owner · Lỗi · Lý do XẾP DỌC trong 1 cột (chỉ khi Không đạt) — 3 cột riêng làm bảng tràn ngang, bóp ô số. */}
+                <th className="px-2 py-2" style={{ minWidth: 240 }}>Cho giao ngoại lệ (owner · lỗi · lý do)</th>
+                <th className="px-2 py-2" style={{ minWidth: 140 }}>Kiểm tra</th>
                 <th className="px-1 py-2" aria-label="Bỏ dòng" />
               </tr>
             </thead>
@@ -242,19 +247,27 @@ export default function OqcNhieuModal({ open, rows, onClose, onXong, onBo, truoc
                     </td>
                     <td className="px-1 py-1">
                       {!khongDat ? <span className="px-1 text-xs text-ink-soft">Chỉ khi Không đạt</span>
-                        : khoa ? <span className="px-1 text-xs text-ink">{(users || []).find((u) => u.id === f.ownerChoGiaoId)?.ho_ten || '—'}</span> : (
-                          <SearchableSelect value={f.ownerChoGiaoId}
-                            onChange={(v) => doiForm(k, (x) => ({ ...x, ownerChoGiaoId: v }))}
-                            options={users || []} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
-                            getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Chọn owner…" />
+                        : khoa ? (
+                          <div className="px-1 text-xs leading-snug text-ink">
+                            <div>{(users || []).find((u) => u.id === f.ownerChoGiaoId)?.ho_ten || '—'}</div>
+                            <div className="text-danger">{nhanLoi((dsLoi || []).find((l) => l.id === f.loaiLoiChoGiaoId)) || '—'}</div>
+                            <div className="text-ink-soft">{f.lyDoChoGiao || '—'}</div>
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <SearchableSelect value={f.ownerChoGiaoId}
+                              onChange={(v) => doiForm(k, (x) => ({ ...x, ownerChoGiaoId: v }))}
+                              options={users || []} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+                              getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Chọn owner…" />
+                            <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
+                              onChange={(v) => doiForm(k, (x) => ({ ...x, loaiLoiChoGiaoId: v }))}
+                              options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
+                              placeholder="Chọn lỗi…" />
+                            <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…"
+                              onChange={(e) => { const v = e.target.value; doiForm(k, (x) => ({ ...x, lyDoChoGiao: v })); }}
+                              className="h-9 w-full rounded-input border border-line bg-surface px-2 text-sm focus:border-primary focus:outline-none" />
+                          </div>
                         )}
-                    </td>
-                    <td className="px-1 py-1">
-                      {!khongDat ? <span className="px-1 text-xs text-ink-soft">—</span> : (
-                        <input type="text" value={f.lyDoChoGiao} disabled={khoa} placeholder="Vì sao cho giao…"
-                          onChange={(e) => { const v = e.target.value; doiForm(k, (x) => ({ ...x, lyDoChoGiao: v })); }}
-                          className="h-9 w-full rounded-input border border-line bg-surface px-2 text-sm focus:border-primary focus:outline-none disabled:opacity-50" />
-                      )}
                     </td>
                     <td className="px-2 py-1.5 text-xs">
                       {kq ? <span className={kq.ok ? 'text-success' : 'text-danger'}>{kq.ok ? '✓ ' : '✗ '}{kq.chu}</span>

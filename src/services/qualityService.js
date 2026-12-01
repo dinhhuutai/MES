@@ -77,6 +77,8 @@ export const inlineDone = (date) => client.get('/quality/inline/done', { params:
 
 // Danh mục lỗi
 export const listLoaiLoi = (params) => client.get('/quality/loai-loi', { params });
+// Danh mục lỗi ĐANG DÙNG cho ô "Lỗi cho giao" của OQC (quyền OQC).
+export const listOqcLoaiLoi = () => client.get('/quality/oqc/loai-loi');
 export const createLoaiLoi = (body) => client.post('/quality/loai-loi', body);
 export const updateLoaiLoi = (id, body) => client.patch(`/quality/loai-loi/${id}`, body);
 export const toggleLoaiLoi = (id, active) => client.patch(`/quality/loai-loi/${id}/active`, { active });

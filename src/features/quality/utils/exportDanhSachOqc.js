@@ -10,7 +10,7 @@
 //   · In = SL in của tem (tem 17 = SL lô sửa) · Kiểm = lô qua OQC của lượt (`sl_qua_giao`; lượt không đạt nằm lại ⇒ trống)
 //     · Còn lại = In − Kiểm (khi > 0).
 //   · Kết quả kiểm bốc mẫu: Số lượng = SL bốc mẫu · SL Đạt = mẫu đạt · SL lỗi = mẫu lỗi. "Kiểu" + "Phân loại (lỗi nặng ·
-//     lỗi nhẹ · hủy)" + "Chi tiết lỗi" MES CHƯA GHI NHẬN ở màn OQC ⇒ để trống (ghi tay được).
+//     lỗi nhẹ · hủy)" MES CHƯA GHI NHẬN ở màn OQC ⇒ để trống (ghi tay được). "Chi tiết lỗi" = lỗi cho giao (lượt Không đạt).
 //   · Đánh giá = Đạt / Không đạt / Không đạt — giao ngoại lệ.
 //   · Thông tin hàng in: Tổ (tổ in phiếu) · Chuyền in (mã ERP) · Dây chuyền (MTD/Banin/RB/MT/LG/MEP) · Ngày in (ngày ca
 //     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = "giờ OQC LẦN n"
@@ -75,9 +75,10 @@ const COT = [
   { h: 'SL lỗi nhẹ', w: 7, v: () => null, so: true, nhom: 'Phân loại' },
   { h: 'SL hủy', w: 7, v: () => null, so: true, nhom: 'Phân loại' },
   { h: 'Đánh giá', w: 10, v: (r) => danhGia(r), nhom: 'Phân loại' },
-  { h: 'Mã lỗi', w: 8, v: () => '', nhom: 'Chi tiết lỗi' },
-  { h: 'Tên lỗi', w: 12, v: () => '', nhom: 'Chi tiết lỗi' },
-  { h: 'Số lượng', w: 8, v: () => null, so: true, nhom: 'Chi tiết lỗi' },
+  // Chi tiết lỗi = LỖI CHO GIAO chọn ở Danh mục lỗi khi Không đạt (01/12/2026); Số lượng = số mẫu lỗi của lượt.
+  { h: 'Mã lỗi', w: 8, v: (r) => r.ma_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
+  { h: 'Tên lỗi', w: 12, v: (r) => r.ten_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
+  { h: 'Số lượng', w: 8, v: (r) => (r.ma_loi_cho_giao ? soKhac0(r.sl_mau_loi) : null), so: true, nhom: 'Chi tiết lỗi' },
   { h: 'Nhân viên kiểm', w: 20, v: (r) => r.nguoi_kiem || r.nguoi }, // người kiểm nhập lúc xác nhận (01/12/2026), lượt cũ = người bấm
   { h: 'Tổ', w: 6, v: (r) => r.ma_to, nhom: 'Thông tin hàng in' },
   { h: 'Chuyền in', w: 8, v: (r) => (r.ma_chuyen ? chuanMaChuyen(r.ma_chuyen) : ''), nhom: 'Thông tin hàng in' },
