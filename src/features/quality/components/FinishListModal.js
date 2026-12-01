@@ -17,6 +17,7 @@ import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService
 import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY } from '../utils/danhSachFinish';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
+import NutCoChe from './CoCheFinishDone';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DANH SÁCH FINISH — khuôn tờ Excel xưởng "DANH SÁCH FINISH NGÀY …", 1 dòng / PHẦN IN (code phần); khối MỤC TIÊU (phần
@@ -179,7 +180,10 @@ export default function FinishListModal({ open, onClose, nguon }) {
   );
   const tieuDe = laSx ? (
     <span className="flex flex-wrap items-center gap-3">
-      <span>{chua ? 'Phần in chưa finish' : `Danh sách finish ngày ${fmtDMY(ngayTieuDe)}`}</span>
+      <span className="inline-flex items-center gap-1">
+        {chua ? 'Phần in chưa finish' : `Danh sách finish ngày ${fmtDMY(ngayTieuDe)}`}
+        <NutCoChe loai="FINISH" />
+      </span>
       <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
         {nutCheDo('FINISH', 'Đã finish')}{nutCheDo('CHUA', 'Chưa finish')}
       </span>

@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import useSiSoLoc from '../../../hooks/useSiSoLoc';
 import NghenListModal, { NghenButton } from '../../../components/common/NghenListModal';
 import DoneDeliveryModal from '../components/DoneDeliveryModal';
-import Toolbar from '../../../components/common/Toolbar';
+import HangDau from '../../../components/layout/HangDau';
 import MenuNut from '../../../components/common/MenuNut';
 import DataTable from '../../../components/common/DataTable';
 import Badge from '../../../components/common/Badge';
@@ -25,7 +25,7 @@ import {
   listTemSanSang, createGiaoHang, listGiaoHang, getGiaoHang,
   listTemChoTich, tichTemGiao, traCuuTemTich, historyGiao, doneGiao, datGiaoHangTai, datKlgPhieu, huyPhieuGiao,
 } from '../../../services/deliveryService';
-import { Input, Select, Field, Textarea } from '../../../components/common/controls';
+import { Field, Textarea } from '../../../components/common/controls';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import { fmtNum, fmtDate, fmtDateTime, temCode, maTemNhan, laMaTemRieng } from '../../../utils/format';
 import exportCheckpointExcel, { moTaBoLoc } from '../../../utils/exportCheckpointExcel';
@@ -59,6 +59,12 @@ import CodePhanCongDoan, { CongDoanDuoiTem } from '../../../components/common/Co
 // ⚠⚠ TEM 13 GIA CÔNG cũng mang mã riêng `13…` (06/09/2026) và đi ở nguồn KCS ⇒ ghép `15` sẽ
 //   biến nó thành mã KHÔNG có thật, in lên phiếu giao là quét không ra. `maTemNhan` chặn ca đó.
 const maHien = (r, nguon) => maTemNhan(r.ma_tem, nguon === 'SUA' ? 17 : 15, null, r.la_tem_sua);
+
+// Đầu trang GỌN (01/12/2026, cùng kiểu Xác nhận chạy): nút / ô thấp + chữ nhỏ ở laptop, lớn dần ở PC (2xl).
+//   Ô nhập điện thoại giữ chữ 16px (`text-base`) — nhỏ hơn thì iOS tự phóng to khi chạm.
+const NUT_GON = '!h-8 !gap-1.5 !px-2.5 !py-0 !text-xs whitespace-nowrap 2xl:!h-9 2xl:!px-3 2xl:!text-sm';
+const O_GON = 'h-8 rounded-control border border-line bg-surface px-2.5 text-base text-ink outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 md:text-xs 2xl:h-9 2xl:text-sm';
+const NHAN_NHO = 'whitespace-nowrap text-[11px] text-ink-soft 2xl:text-xs';
 
 // Mã quét được của 1 tem — khai ĐỦ biến thể tiền tố để `ScanCollectModal` khớp exact ngay lượt đầu.
 // ⚠⚠ CHỈ sinh biến thể cho TEM GỐC (dãy `15`). Tem 17 (sửa đạt) và tem 13 (gia công về) mang mã
@@ -449,9 +455,10 @@ export default function GiaoHangPage() {
       <input type="checkbox" checked={!!selected[r._key]} onChange={() => toggle(r)}
         className="h-4 w-4 rounded border-line text-primary focus:ring-primary" />
     ) },
-    { key: 'ma_tem', header: 'Tem', render: (r) => (
+    // ⚠ 01/12/2026 (người dùng: "bảng chỉ thấy 2 tem"): bỏ cột Nguồn (2 số đầu mã tem đã nói 15/17) · Code phần · Người
+    //   tích · nút Hành trình ⇒ bấm dòng mở "Chi tiết tem" (`TemChiTiet`: các trường đó + hành trình).
+    { key: 'ma_tem', header: 'Tem', className: 'whitespace-nowrap', render: (r) => (
       <div><Badge tone={r.nguon === 'SUA' ? 'warning' : 'info'}>{r.ma_tem_display || r.ma_tem}</Badge><CongDoanDuoiTem r={r} /></div>) },
-    { key: 'nguon', header: 'Nguồn', render: (r) => (r.la_sua ? 'Sửa (tem 17)' : 'KCS (tem 15)') },
     { key: 'khach_don', header: 'Khách hàng · Đơn hàng', render: (r) => (
       <div className="leading-tight">
         <div className="font-medium text-ink">{r.khach_list || '—'}</div>
@@ -459,8 +466,6 @@ export default function GiaoHangPage() {
       </div>
     ) },
     { key: 'ma_hang', header: 'Mã hàng', render: (r) => r.ma_hang || '—' },
-    // Badge công đoạn (phần in 2 công đoạn) DƯỚI code phần — 14/11/2026.
-    { key: 'phan_list', header: 'Code phần', render: (r) => <CodePhanCongDoan ma={r.phan_list} luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} muiTen={false} /> },
     { key: 'mau_kich', header: 'Màu · Kích (vải/phim)', render: (r) => (
       <div className="leading-tight">
         <div className="text-ink">{r.mau_vai || '—'}</div>
@@ -469,22 +474,50 @@ export default function GiaoHangPage() {
     ) },
     // Nhà gia công (ERP NGC, mig 072) — theo đợt nhận vải, BE gộp DISTINCT theo lệnh của tem.
     { key: 'nha_gia_cong', header: 'Nhà gia công', render: (r) => r.nha_gia_cong || '—' },
-    { key: 'nguoi_tich_giao', header: 'Người tích', render: (r) => r.nguoi_tich_giao || '—' },
-    { key: 'han_giao_hang', header: 'Ngày giao', render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
+    { key: 'han_giao_hang', header: 'Ngày giao', className: 'whitespace-nowrap', render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
     { key: 'so_luong', header: 'SL in', className: 'text-right tabular-nums', render: (r) => fmtNum(r.so_luong) },
     { key: 'con_src', header: 'Còn giao', className: 'text-right tabular-nums font-medium text-primary', render: (r) => fmtNum(r.con_src) },
-    { key: 'giao_qty', header: 'SL giao lần này', className: 'w-32', render: (r) => (
+    { key: 'giao_qty', header: 'SL giao lần này', className: 'w-28', render: (r) => (
       selected[r._key] ? (
-        <Input type="number" min="1" max={r.con_src} value={selected[r._key].qty}
+        <input type="number" min="1" max={r.con_src} value={selected[r._key].qty}
           onClick={(e) => e.stopPropagation()}
-          onChange={(e) => setQty(r._key, e.target.value)} className="py-1 text-right" />
+          onChange={(e) => setQty(r._key, e.target.value)}
+          className="h-7 w-full rounded-input border border-line bg-surface px-2 text-right text-base tabular-nums outline-none focus:border-primary md:text-xs 2xl:text-sm" />
       ) : <span className="text-ink-soft">—</span>
     ) },
-    { key: 'ht', header: '', className: 'text-right', render: (r) => (
-      <Button chiXemOk variant="ghost" className="px-3 py-1.5"
-        onClick={(e) => { e.stopPropagation(); setJourney({ temId: r.tem_id, maTem: r.ma_tem }); }}>Hành trình</Button>
-    ) },
   ];
+
+  // "Chi tiết tem" (bấm dòng) — các trường đã bỏ khỏi bảng, đặt trên hành trình của tem. Gọi bằng hàm (trang re-render mỗi
+  //   giây vì `useNow`, component lồng sẽ mount lại liên tục — bẫy §9 CLAUDE.md).
+  const temChiTiet = (r) => {
+    const o = (nhan, giaTri) => (
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium uppercase tracking-wide text-ink-soft">{nhan}</dt>
+        <dd className="mt-0.5 break-words text-sm text-ink">{giaTri || '—'}</dd>
+      </div>
+    );
+    return (
+      <div className="mb-4">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-control border border-line bg-surface-muted/40 p-3">
+          {o('Nguồn', r.la_sua || r.nguon === 'SUA' ? 'Sửa (tem 17)' : 'KCS (tem 15)')}
+          {o('Ngày giao', <HanGiaoCell value={r.han_giao_hang} />)}
+          {o('Khách hàng', r.khach_list)}
+          {o('Đơn hàng', r.don_list)}
+          {o('Mã hàng', r.ma_hang)}
+          {o('Code phần', r.phan_list
+            ? <CodePhanCongDoan ma={r.phan_list} luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} muiTen={false} /> : null)}
+          {o('Màu vải', r.mau_vai)}
+          {o('Kích vải · Kích phim', [r.kich_vai, r.kich_phim].filter(Boolean).join(' · '))}
+          {o('Nhà gia công', r.nha_gia_cong)}
+          {o('Người tích', r.nguoi_tich_giao
+            ? <>{r.nguoi_tich_giao}{r.tg_tich_giao && <span className="text-ink-soft"> · {fmtDateTime(r.tg_tich_giao)}</span>}</> : null)}
+          {o('SL in', fmtNum(r.so_luong))}
+          {o('Còn giao (nguồn này)', <span className="font-semibold text-primary">{fmtNum(r.con_src)}</span>)}
+        </dl>
+        <h4 className="mt-4 text-sm font-semibold text-ink">Hành trình</h4>
+      </div>
+    );
+  };
 
   const phieuCols = [
     { key: 'ma_phieu_giao', header: 'Mã phiếu', render: (r) => <Badge tone="info">{r.ma_phieu_giao}</Badge> },
@@ -528,106 +561,139 @@ export default function GiaoHangPage() {
     { key: 'in', header: '', merge: true, className: 'text-right', render: (r) => nutInLai(r.id) },
   ];
 
+  // Dòng đang mở "Chi tiết tem" — đọc lại từ bảng mới nhất (socket tải ngầm) để số không cũ; tem rời bảng ⇒ giữ bản đã mở.
+  const temDangMo = journey ? (displayRows.find((r) => r._key === journey._key) || journey) : null;
+  const xoaNho = (onClick, nhan) => (
+    <button type="button" onClick={onClick} className="shrink-0 text-ink-soft hover:text-danger" aria-label={nhan}>
+      <Icon name="x" size={13} />
+    </button>
+  );
+  const nutTab = ([k, ten, n]) => (
+    <button key={k} type="button" onClick={() => setTab(k)}
+      className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition 2xl:text-sm ${tab === k
+        ? 'bg-primary text-white shadow-sm' : 'text-ink-soft hover:bg-surface-muted'}`}>
+      {ten} ({fmtNum(n)})
+    </button>
+  );
+
   return (
     <div>
-      <Toolbar title="Danh sách tem giao"
-        subtitle="Tem đã được bán hàng tích ở Hệ thống › Chờ GN tích — chọn tem rồi IN PHIẾU (in = xác nhận giao)">
-        {/* ⚠ Màn này dùng `displayRows` (1 tem TÁCH 2 dòng theo nguồn KCS/Sửa), không phải `tems` —
-            phải đúng tập đang hiện trên bảng thì số trên nút mới khớp số hàng đỏ. */}
-        <NghenButton rows={displayRows} trangThai={(r) => evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status}
-          onClick={() => setNghenOpen(true)} />
-        {/* DONE DELIVERY theo phần in (19/11/2026) — modal Đã done / Chưa done + Xác nhận DONE. */}
-        <Button chiXemOk variant="secondary" icon="check" onClick={() => setDoneDeliveryOpen(true)}>DONE</Button>
+      {/* ⚠⚠ BỐ CỤC GỌN (01/12/2026, người dùng: "nút và lọc chiếm không gian quá, bảng chỉ thấy 2 tem") — cùng kiểu
+            Xác nhận chạy: hàng 1 = ô tìm của tab đang mở + Tích tem + Tồn từ KCS · Đã hoàn thành · Lịch sử, THẲNG HÀNG dải
+            sĩ số (`HangDau`; dưới xl 3 nút cuối gom vào menu) · hàng 2 = tiêu đề + 2 tab + Nghẽn + DONE | lọc ngày · Bộ lọc
+            · Excel (bám TAB đang mở — 2 tab là 2 tập dữ liệu khác hẳn nhau). Nút / chữ nhỏ ở laptop, lớn dần ở PC (2xl).
+            · Tồn từ KCS = tem đã kiểm phẩm mà chưa giao — Chờ sửa · Chờ OQC · Chờ GN tích · Chờ giao. */}
+      <HangDau>
+        {/* Ô MÃ TEM ở ngoài trang (tra theo mã tem là thao tác thường xuyên nhất) — vẫn ghi vào CHÍNH `filters.tem` nên
+            backend + chip + "Xóa lọc" không đổi; panel Bộ lọc ẩn ô này. Tab Phiếu giao: ô tìm phiếu. */}
+        <div className="relative min-w-0 flex-1 md:max-w-xs 2xl:max-w-sm">
+          <Icon name={tab === 'tem' ? 'scan-line' : 'search'} size={15}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
+          {tab === 'tem' ? (
+            <input value={filters.tem || ''} onChange={(e) => setField('tem', e.target.value)}
+              placeholder="Mã tem (quét hoặc gõ)..." aria-label="Lọc theo mã tem" className={`${O_GON} w-full pl-8 pr-7`} />
+          ) : (
+            <input value={pSearch} onChange={(e) => setPSearch(e.target.value)} aria-label="Tìm phiếu giao"
+              placeholder="Tìm mã phiếu / khách / đơn / mã tem / code phần..." className={`${O_GON} w-full pl-8 pr-7`} />
+          )}
+          {(tab === 'tem' ? filters.tem : pSearch) && (
+            <span className="absolute right-2 top-1/2 -translate-y-1/2">
+              {xoaNho(() => (tab === 'tem' ? setField('tem', '') : setPSearch('')), 'Xóa ô tìm')}
+            </span>
+          )}
+        </div>
         {canManage && (
-          <Button variant="secondary" icon="scan" onClick={() => { setSelTich(new Set()); setScanOpen(true); }}>
-            Tích tem ({choTich.length})
+          <Button variant="secondary" icon="scan-line" className={NUT_GON}
+            onClick={() => { setSelTich(new Set()); setScanOpen(true); }}>
+            Tích tem ({fmtNum(choTich.length)})
           </Button>
         )}
-        {/* Laptop/PC (từ `md`) giữ NGUYÊN dãy nút cũ (29/10/2026, người dùng chốt); điện thoại gom vào menu "Thêm".
-            · Excel bám TAB đang mở — 2 tab là 2 tập dữ liệu khác hẳn nhau (tem ↔ phiếu).
-            · Tồn từ KCS = tem đã kiểm phẩm mà chưa giao — Chờ sửa · Chờ OQC · Chờ GN tích · Chờ giao (14/10/2026). */}
-        <span className="hidden md:contents">
-          <Button chiXemOk variant="secondary" icon="download"
-            onClick={tab === 'tem' ? doExcelTem : doExcelPhieu}
-            disabled={tab === 'tem' ? !displayRows.length : !phieus.length}>
-            Excel ({tab === 'tem' ? displayRows.length : phieus.length})
-          </Button>
-          <Button chiXemOk variant="secondary" icon="package" onClick={() => setTonKcsOpen(true)}>Tồn từ KCS</Button>
-          <Button chiXemOk variant="ghost" icon="history" onClick={() => setHisOpen(true)}>Lịch sử</Button>
-          <Button chiXemOk variant="ghost" icon="check" onClick={() => setDoneOpen(true)}>Đã hoàn thành</Button>
+        <span className="hidden xl:contents">
+          <Button chiXemOk variant="secondary" icon="package" className={NUT_GON} onClick={() => setTonKcsOpen(true)}>Tồn từ KCS</Button>
+          <Button chiXemOk variant="ghost" icon="check" className={NUT_GON} onClick={() => setDoneOpen(true)}>Đã hoàn thành</Button>
+          <Button chiXemOk variant="ghost" icon="history" className={NUT_GON} onClick={() => setHisOpen(true)}>Lịch sử</Button>
         </span>
-        <MenuNut className="md:hidden" nhom={[
+        <MenuNut gon className="xl:hidden" nhom={[
           { muc: [
             { ten: 'Tồn từ KCS', icon: 'package', chiXemOk: true, onClick: () => setTonKcsOpen(true) },
             { ten: 'Đã hoàn thành', icon: 'check', chiXemOk: true, onClick: () => setDoneOpen(true) },
             { ten: 'Lịch sử', icon: 'history', chiXemOk: true, onClick: () => setHisOpen(true) },
           ] },
-          { muc: [{ ten: tab === 'tem' ? 'Xuất Excel tem chờ giao' : 'Xuất Excel phiếu giao', icon: 'download', chiXemOk: true,
-            ghi: tab === 'tem' ? displayRows.length : phieus.length,
-            disabled: tab === 'tem' ? !displayRows.length : !phieus.length,
-            onClick: tab === 'tem' ? doExcelTem : doExcelPhieu }] },
         ]} />
-      </Toolbar>
+      </HangDau>
 
-      <div className="mb-4 flex gap-1 rounded-control bg-surface-muted p-1">
-        {[['tem', `Tem chờ giao (${displayRows.length})`], ['phieu', `Phiếu giao (${phieus.length})`]].map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)}
-            className={`flex-1 rounded-[10px] px-4 py-2 text-sm font-semibold transition ${
-              tab === k ? 'bg-surface text-primary shadow-card' : 'text-ink-soft'
-            }`}>{label}</button>
-        ))}
+      {/* Hàng 2: tiêu đề + 2 tab + Nghẽn + DONE (trái) · lọc của tab đang mở + Excel (phải). */}
+      <div className="mb-2 flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 className="whitespace-nowrap text-base font-bold text-ink lg:text-[17px] 2xl:text-xl"
+            title="Tem đã được bán hàng tích ở Hệ thống › Chờ GN tích — chọn tem rồi IN PHIẾU (in = xác nhận giao)">
+            Danh sách tem giao
+          </h1>
+          <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
+            {[['tem', 'Tem chờ giao', displayRows.length], ['phieu', 'Phiếu giao', phieus.length]].map(nutTab)}
+          </span>
+          {/* ⚠ Màn này dùng `displayRows` (1 tem TÁCH 2 dòng theo nguồn KCS/Sửa), không phải `tems` —
+              phải đúng tập đang hiện trên bảng thì số trên nút mới khớp số hàng đỏ. */}
+          <NghenButton rows={displayRows} trangThai={(r) => evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status}
+            onClick={() => setNghenOpen(true)} className={NUT_GON} />
+          {/* DONE DELIVERY theo phần in — modal Đã done / Chưa done + Xác nhận DONE. */}
+          <Button chiXemOk variant="secondary" icon="check" className={NUT_GON} onClick={() => setDoneDeliveryOpen(true)}>DONE</Button>
+        </div>
+        {/* Điện thoại: 1 dải cuộn ngang (lịch ngày nổi `fixed` nên không bị dải cắt). */}
+        <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 max-md:[&>*]:shrink-0 md:mx-0 md:ml-auto md:overflow-visible md:px-0 md:pb-0">
+          {tab === 'tem' ? (
+            <>
+              <span className={NHAN_NHO}>Ngày in</span>
+              <DateRangePicker gon value={range} onChange={setRange} placeholder="Ngày in tem" />
+              {(range.from || range.to) && xoaNho(() => setRange({ from: '', to: '' }), 'Bỏ lọc ngày in tem')}
+              {/* NGÀY GIAO = hạn giao sớm nhất của lệnh — cũng là khoảng ngày trên Excel "BÁO CÁO GIAO HÀNG". */}
+              <span className={`${NHAN_NHO} ml-1`}>Ngày giao</span>
+              <DateRangePicker gon value={hanRange} onChange={setHanRange} placeholder="Hạn giao" />
+              {(hanRange.from || hanRange.to) && xoaNho(() => setHanRange({ from: '', to: '' }), 'Bỏ lọc ngày giao')}
+              <Button chiXemOk variant={showFilters || activeFilters.length ? 'secondary' : 'ghost'} icon="filter"
+                className={NUT_GON} onClick={() => setShowFilters((v) => !v)}>
+                Bộ lọc{activeFilters.length ? ` (${activeFilters.length})` : ''}
+              </Button>
+            </>
+          ) : (
+            <>
+              <select value={pTrangThai} onChange={(e) => setPTrangThai(e.target.value)} aria-label="Trạng thái phiếu"
+                className={`${O_GON} pr-7`}>
+                <option value="">Mọi trạng thái</option>
+                <option value="TAO">Chờ giao</option>
+                <option value="DA_GIAO">Đã giao</option>
+                <option value="HUY">Đã hủy</option>
+              </select>
+              <span className={`${NHAN_NHO} ml-1`}>Ngày lập</span>
+              <DateRangePicker gon value={pRange} onChange={setPRange} placeholder="Ngày lập phiếu" />
+              {(pRange.from || pRange.to) && xoaNho(() => setPRange({ from: '', to: '' }), 'Bỏ lọc ngày lập')}
+            </>
+          )}
+          <Button chiXemOk variant="secondary" icon="download" className={NUT_GON}
+            onClick={tab === 'tem' ? doExcelTem : doExcelPhieu}
+            disabled={tab === 'tem' ? !displayRows.length : !phieus.length}>
+            Excel ({fmtNum(tab === 'tem' ? displayRows.length : phieus.length)})
+          </Button>
+        </div>
       </div>
 
       {tab === 'tem' ? (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            {/* ⚠⚠ Ô MÃ TEM ĐƯA HẲN RA NGOÀI TRANG (09/09/2026) — tra theo mã tem là thao tác thường
-                xuyên nhất ở màn này; trước đây nó nằm trong panel "Bộ lọc" gập lại nên mỗi lần tìm
-                phải mở panel. Vẫn ghi vào CHÍNH `filters.tem` nên backend + chip + "Xóa lọc" không
-                phải sửa gì; panel bên dưới ẩn ô này đi để không có 2 ô cùng sửa một giá trị. */}
-            <div className="flex items-center gap-1.5">
-              <Icon name="scan" size={15} className="text-ink-soft" />
-              <input value={filters.tem || ''} onChange={(e) => setField('tem', e.target.value)}
-                placeholder="Mã tem (quét hoặc gõ)..." aria-label="Lọc theo mã tem"
-                className="h-9 w-56 rounded-input border border-line bg-surface px-3 text-sm focus:border-primary focus:outline-none" />
-              {filters.tem && (
-                <button type="button" onClick={() => setField('tem', '')}
-                  className="text-ink-soft hover:text-danger" aria-label="Xóa mã tem">
-                  <Icon name="x" size={14} />
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-              <span>Ngày in tem</span>
-              <div className="w-64"><DateRangePicker value={range} onChange={setRange} placeholder="Chọn khoảng ngày in tem" /></div>
-              {(range.from || range.to) && <button type="button" onClick={() => setRange({ from: '', to: '' })} className="text-ink-soft hover:text-danger" aria-label="Bỏ lọc ngày"><Icon name="x" size={14} /></button>}
-            </div>
-            {/* NGÀY GIAO = hạn giao sớm nhất của lệnh (14/10/2026) — cũng là khoảng ngày trên Excel "BÁO CÁO GIAO HÀNG". */}
-            <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-              <span>Ngày giao</span>
-              <div className="w-64"><DateRangePicker value={hanRange} onChange={setHanRange} placeholder="Chọn khoảng ngày giao (hạn giao)" /></div>
-              {(hanRange.from || hanRange.to) && <button type="button" onClick={() => setHanRange({ from: '', to: '' })} className="text-ink-soft hover:text-danger" aria-label="Bỏ lọc ngày giao"><Icon name="x" size={14} /></button>}
-            </div>
-            <Button chiXemOk variant={showFilters || activeFilters.length ? 'secondary' : 'ghost'} icon="filter"
-              onClick={() => setShowFilters((v) => !v)}>Bộ lọc{activeFilters.length ? ` (${activeFilters.length})` : ''}</Button>
-          </div>
-
           {showFilters && (
-            <div className="mb-3 card p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-ink">Lọc nhiều trường (kết hợp AND)</h3>
-                <Button chiXemOk variant="ghost" className="px-2.5 py-1 text-xs" onClick={clearFilters} disabled={!activeFilters.length}>Xóa lọc</Button>
+            <div className="mb-2 card p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-ink 2xl:text-sm">Lọc nhiều trường (kết hợp AND)</h3>
+                <Button chiXemOk variant="ghost" className={NUT_GON} onClick={clearFilters} disabled={!activeFilters.length}>Xóa lọc</Button>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
                 {/* ⚠ Bỏ 'tem' khỏi panel — ô đó đã nằm NGOÀI trang. Vẫn GIỮ nó trong `FILTER_FIELDS`
                     vì `FIELD_LABEL` lấy nhãn từ đó cho chip "Mã tem: …"; xóa khỏi mảng là chip hiện
                     `undefined`. */}
                 {FILTER_FIELDS.filter((f) => f.key !== 'tem').map((f) => (
                   <div key={f.key}>
-                    <label className="mb-1 block text-xs font-medium text-ink-soft">{f.label}</label>
+                    <label className="mb-0.5 block text-[11px] font-medium text-ink-soft 2xl:text-xs">{f.label}</label>
                     <input value={filters[f.key] || ''} onChange={(e) => setField(f.key, e.target.value)}
-                      placeholder={`Lọc ${f.label.toLowerCase()}...`}
-                      className="h-10 w-full rounded-input border border-line bg-surface px-3 text-sm focus:border-primary focus:outline-none" />
+                      placeholder={`Lọc ${f.label.toLowerCase()}...`} className={`${O_GON} w-full`} />
                   </div>
                 ))}
               </div>
@@ -635,9 +701,9 @@ export default function GiaoHangPage() {
           )}
 
           {activeFilters.length > 0 && (
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
               {activeFilters.map(([k, v]) => (
-                <span key={k} className="inline-flex items-center gap-1 rounded-full bg-primary-wash px-3 py-1 text-xs font-medium text-primary">
+                <span key={k} className="inline-flex items-center gap-1 rounded-full bg-primary-wash px-2.5 py-0.5 text-[11px] font-medium text-primary 2xl:text-xs">
                   {FIELD_LABEL[k]}: {v}
                   <button onClick={() => setField(k, '')} className="ml-0.5 hover:text-danger" aria-label="Xóa"><Icon name="x" size={12} /></button>
                 </span>
@@ -645,11 +711,13 @@ export default function GiaoHangPage() {
               <button onClick={clearFilters} className="text-xs font-medium text-ink-soft underline hover:text-danger">Xóa tất cả</button>
             </div>
           )}
-          <DataTable columns={temCols} rows={displayRows} loading={loading} rowKey="_key" sttStart={0}
+          {/* Bấm dòng ⇒ "Chi tiết tem" (Nguồn · Code phần · Người tích … + hành trình). Ô chọn / ô SL giao chặn nổi bọt. */}
+          <DataTable gon columns={temCols} rows={displayRows} loading={loading} rowKey="_key" sttStart={0}
+            onRowClick={(r) => setJourney(r)}
             rowClassName={(r) => slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status)}
             emptyText="Chưa có tem nào — bấm “Tích tem” để quét tem đang chờ ở Hệ thống › Chờ GN tích" />
           {selectedList.length > 0 && (
-            <div className="sticky bottom-4 mt-4 flex items-center justify-between rounded-card border border-line bg-surface px-5 py-3 shadow-card-hover">
+            <div className="sticky bottom-4 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-2 shadow-card-hover">
               <span className="text-sm text-ink">Đã chọn <b>{selectedList.length}</b> tem · Tổng giao <b>{fmtNum(selectedList.reduce((s, x) => s + (Number(x.qty) || 0), 0))}</b></span>
               <div className="flex items-center gap-2">
                 <span className="hidden text-xs text-ink-soft sm:inline">In phiếu = xác nhận giao</span>
@@ -665,33 +733,15 @@ export default function GiaoHangPage() {
           )}
         </>
       ) : (
-        <>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Input value={pSearch} onChange={(e) => setPSearch(e.target.value)}
-              placeholder="Tìm mã phiếu / khách / đơn / mã tem / code phần..." className="max-w-xs" />
-            <div className="w-40">
-              <Select value={pTrangThai} onChange={(e) => setPTrangThai(e.target.value)}>
-                <option value="">Mọi trạng thái</option>
-                <option value="TAO">Chờ giao</option>
-                <option value="DA_GIAO">Đã giao</option>
-                <option value="HUY">Đã hủy</option>
-              </Select>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-              <span>Ngày lập phiếu</span>
-              <div className="w-64"><DateRangePicker value={pRange} onChange={setPRange} placeholder="Chọn khoảng ngày lập" /></div>
-              {(pRange.from || pRange.to) && <button type="button" onClick={() => setPRange({ from: '', to: '' })} className="text-ink-soft hover:text-danger" aria-label="Bỏ lọc ngày"><Icon name="x" size={14} /></button>}
-            </div>
-          </div>
-          <DataTable columns={phieuCols} rows={phieus} loading={loading} onRowClick={(r) => setSel(r.id)}
-            emptyText="Chưa có phiếu giao nào" />
-        </>
+        <DataTable gon columns={phieuCols} rows={phieus} loading={loading} onRowClick={(r) => setSel(r.id)}
+          emptyText="Chưa có phiếu giao nào" />
       )}
 
       {sel && <GiaoHangPanel giaoHangId={sel} onClose={() => setSel(null)} onChanged={load} />}
       <TonKcsModal open={tonKcsOpen} onClose={() => setTonKcsOpen(false)} show={show} />
-      {journey && (
-        <TemJourneyPanel temId={journey.temId} maTem={journey.maTem}
+      {temDangMo && (
+        <TemJourneyPanel temId={temDangMo.tem_id} maTem={temDangMo.ma_tem_display || temDangMo.ma_tem}
+          title={`Chi tiết tem — ${temDangMo.ma_tem_display || temDangMo.ma_tem}`} headerExtra={temChiTiet(temDangMo)}
           fetcher={getTemHanhTrinh} onClose={() => setJourney(null)} />
       )}
 

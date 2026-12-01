@@ -16,7 +16,8 @@ const fmtTs = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '');
 
 // Panel "Hành trình theo tem": gộp mọi lần KCS / Sửa / OQC / Giao của 1 tem theo thời gian.
 // fetcher(temId) -> { data: { tem, events:[{loai,tg,nguoi,chi_tiet}] } }.
-export default function TemJourneyPanel({ temId, maTem, fetcher, onClose, side = 'right', footer, headerExtra }) {
+// `title` (tùy chọn) thay tiêu đề mặc định — Giao hàng dùng làm "Chi tiết tem" (thông tin tem ở `headerExtra` + hành trình).
+export default function TemJourneyPanel({ temId, maTem, fetcher, onClose, side = 'right', footer, headerExtra, title }) {
   const { toast, show } = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -37,7 +38,7 @@ export default function TemJourneyPanel({ temId, maTem, fetcher, onClose, side =
 
   return (
     <SidePanel open={!!temId} onClose={onClose} width="max-w-2xl" side={side} footer={footer}
-      title={`Hành trình tem — ${maTem || tem?.ma_tem || ''}`}
+      title={title || `Hành trình tem — ${maTem || tem?.ma_tem || ''}`}
       subtitle={tem ? `SL in ${fmtNum(tem.so_luong)}` : ''}>
       {headerExtra}
       {tem && (

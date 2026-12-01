@@ -91,6 +91,7 @@ import {
   List,
   Lock,
   LockOpen,
+  CircleHelp,
 } from 'lucide-react';
 
 // Map tên kebab → component Lucide.
@@ -196,6 +197,8 @@ const MAP = {
   lock: Lock,
   // Tem admin đã MỞ KHÓA tay (18/11/2026) — Danh sách tem in.
   'lock-open': LockOpen,
+  // Dấu "?" khoanh tròn — nút xem cơ chế ở tiêu đề modal Danh sách finish / DONE DELIVERY.
+  'help-circle': CircleHelp,
 };
 
 export default function Icon({ name, size = 20, className = '' }) {

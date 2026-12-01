@@ -17,6 +17,7 @@ import exportCheckpointExcel, { moTaBoLoc } from '../../../utils/exportCheckpoin
 import { getDoneDelivery, xacNhanDoneDelivery, huyXacNhanDoneDelivery } from '../../../services/deliveryService';
 import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, fmtDMY } from '../../quality/utils/danhSachFinish';
 import { LoaiFinishBadge } from '../../quality/components/DieuKienFinish';
+import NutCoChe from '../../quality/components/CoCheFinishDone';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DONE DELIVERY — 1 dòng / PHẦN IN (19/11/2026, người dùng chốt; luật BE `modules/delivery/doneDelivery.js`):
@@ -192,7 +193,10 @@ export default function DoneDeliveryModal({ open, onClose }) {
   );
   const tieuDe = (
     <span className="flex flex-wrap items-center gap-3">
-      <span>{chua ? 'Chưa DONE DELIVERY' : 'DONE DELIVERY'}</span>
+      <span className="inline-flex items-center gap-1">
+        {chua ? 'Chưa DONE DELIVERY' : 'DONE DELIVERY'}
+        <NutCoChe loai="DONE" />
+      </span>
       <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
         {nutCheDo('DONE', 'Đã done')}{nutCheDo('CHUA', 'Chưa done')}
       </span>
