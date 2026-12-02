@@ -14,7 +14,7 @@ import ChuyenPicker from '../../../components/common/ChuyenPicker';
 import { listChuyen, getVaiTem, suaTem, reprintTem, getTemLabel, listToIn, datKhoaTem, huyLaiErpTem } from '../../../services/productionService';
 import { listUserOptions } from '../../../services/userService';
 import SearchableSelect from '../../../components/common/SearchableSelect';
-import NhieuNguoiSelect from '../../../components/common/NhieuNguoiSelect';
+import NhieuNguoiSelect, { tenMsnv } from '../../../components/common/NhieuNguoiSelect';
 import FieldFilters, { FilterToggle } from '../../../components/common/FieldFilters';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import { CA_LOC } from '../../../utils/caLoc';
@@ -1092,17 +1092,18 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
             <>
               <Field label="Ca trưởng">
                 <SearchableSelect value={pc.caTruongId} onChange={(v) => setP('caTruongId', v || '')} options={users}
-                  getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+                  getValue={(u) => u.id} getLabel={tenMsnv}
                   getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Gõ tên hoặc MSNV để tìm..." />
               </Field>
+              {/* 02/12/2026: người chọn từ tài khoản lưu "Tên - MSNV" (`tenMsnv`, như phân công ở Xác nhận chạy). */}
               <Field label="Chuyền trưởng">
                 <SearchableSelect chapNhanTuDo value={pc.chuyenTruong} onChange={(v) => setP('chuyenTruong', v || '')} options={users}
-                  getValue={(u) => u.ho_ten || u.ten_dang_nhap || ''} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+                  getValue={tenMsnv} getLabel={tenMsnv}
                   getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Gõ tên hoặc MSNV để tìm..." />
               </Field>
               <Field label="Thợ in">
-                <NhieuNguoiSelect value={pc.thoIn} onChange={(v) => setP('thoIn', v)} options={users}
-                  placeholder="Gõ tên thợ in để tìm rồi chọn / Enter..." />
+                <NhieuNguoiSelect value={pc.thoIn} onChange={(v) => setP('thoIn', v)} options={users} getLabel={tenMsnv}
+                  placeholder="Gõ tên hoặc MSNV thợ in để tìm rồi chọn / Enter..." />
               </Field>
               {pcThieuTho && <p className="-mt-1 text-xs text-danger">Thợ in không được để trống.</p>}
               {coToIn && (

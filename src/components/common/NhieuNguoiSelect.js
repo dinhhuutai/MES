@@ -14,6 +14,27 @@ import { chuanTim as norm, khopTungTu, chuoiTimNguoi } from '../../utils/timKiem
 // khoản) — đó là lý do không dùng `SearchableSelect` (component đó chỉ chọn được trong options).
 // Tìm KHÔNG DẤU qua `utils/timKiem`; mặc định (07/10/2026) khớp cả TÊN lẫn USERNAME/MSNV và khớp TỪNG TỪ
 // (`chuoiTimNguoi` + `khopTungTu`) — bên gọi không cần truyền `getSearch` nữa.
+
+// "TÊN - MSNV" (02/12/2026, người dùng: "chỗ nhập tên thợ phân công ở sản xuất in tem cho thêm dấu - rồi mã số nhân viên:
+//   <tên> - <msnv>"): nhãn + GIÁ TRỊ LƯU của người chọn từ tài khoản (MSNV = `ten_dang_nhap`). Backend tra MSNV đọc thẳng phần
+//   sau dấu gạch (`utils/maNhanVien.js tachMsnv`) ⇒ ERP ra đúng người kể cả khi trùng họ tên. Tên gõ tay (chưa có tài khoản)
+//   giữ nguyên.
+export const tenMsnv = (u) => {
+  if (!u) return '';
+  const ten = String(u.ho_ten || '').trim();
+  const ma = String(u.ten_dang_nhap || '').trim();
+  return ten && ma ? `${ten} - ${ma}` : (ten || ma);
+};
+// Chuỗi tên cũ (ngăn dấu phẩy — dữ liệu trước 02/12 / thợ in KẾ HOẠCH) ⇒ đổi từng tên khớp ĐÚNG 1 tài khoản sang "Tên - MSNV";
+//   tên đã có MSNV, tên trùng nhiều tài khoản hoặc không có tài khoản ⇒ giữ nguyên.
+export const ganMsnv = (chuoi, users = []) => String(chuoi || '').split(',').map((s) => s.trim()).filter(Boolean)
+  .map((t) => {
+    if (/\s-\s\d{3,}$/.test(t)) return t;
+    const ds = users.filter((u) => norm(u.ho_ten || '') === norm(t));
+    return ds.length === 1 ? tenMsnv(ds[0]) : t;
+  })
+  .join(', ');
+
 export default function NhieuNguoiSelect({
   value = '',
   onChange,

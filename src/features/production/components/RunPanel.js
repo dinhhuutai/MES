@@ -6,7 +6,7 @@ import Badge from '../../../components/common/Badge';
 import Icon from '../../../components/common/Icon';
 import Toast from '../../../components/common/Toast';
 import SearchableSelect from '../../../components/common/SearchableSelect';
-import NhieuNguoiSelect from '../../../components/common/NhieuNguoiSelect';
+import NhieuNguoiSelect, { tenMsnv, ganMsnv } from '../../../components/common/NhieuNguoiSelect';
 import TimeSelect from '../../../components/common/TimeSelect';
 import { Field, Input, Textarea, Select } from '../../../components/common/controls';
 import useToast from '../../../hooks/useToast';
@@ -509,12 +509,13 @@ export function PhanCongInline({ pc, users, toIns = [], onSave, busy, canRun, th
   const coToIn = toIns.length > 0;
 
   // Nạp lại mỗi khi dữ liệu server đổi (sau khi lưu) hoặc khi bấm Sửa.
+  // 02/12/2026: tên cũ / thợ in kế hoạch khớp đúng 1 tài khoản ⇒ đổi sẵn sang "Tên - MSNV" (`ganMsnv`) — bấm Lưu là thành dạng mới.
   useEffect(() => {
     setForm({
-      caTruongId: pc?.ca_truong_id || '', chuyenTruong: pc?.chuyen_truong || '',
-      thoIn: pc?.tho_in || thoInKh || '', toInId: pc?.to_in_id || '',
+      caTruongId: pc?.ca_truong_id || '', chuyenTruong: ganMsnv(pc?.chuyen_truong || '', users),
+      thoIn: ganMsnv(pc?.tho_in || thoInKh || '', users), toInId: pc?.to_in_id || '',
     });
-  }, [pc?.ca_truong_id, pc?.chuyen_truong, pc?.tho_in, pc?.to_in_id, sua, thoInKh]);
+  }, [pc?.ca_truong_id, pc?.chuyen_truong, pc?.tho_in, pc?.to_in_id, sua, thoInKh, users]);
 
   const dangSua = canRun && (!daLuu || sua); // không có quyền PROD_RUN → chỉ xem
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -557,31 +558,33 @@ export function PhanCongInline({ pc, users, toIns = [], onSave, busy, canRun, th
           onChange={(v) => set('caTruongId', v)}
           options={users}
           getValue={(u) => u.id}
-          getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+          getLabel={tenMsnv}
           getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`}
-          placeholder="Gõ tên hoặc tên đăng nhập để tìm..."
+          placeholder="Gõ tên hoặc MSNV để tìm..."
         />
       </Field>
       {/* ⚠ `chapNhanTuDo`: ô này TRƯỚC ĐÂY là ô chữ gõ tay, đổi sang ô chọn mà chặt quá thì MẤT khả
-          năng ghi tên người chưa có tài khoản. Cột `chuyen_truong` lưu TÊN nên nhận chữ thô là hợp lệ. */}
-      <Field label="Chuyền trưởng" hint="Chọn trong danh sách, hoặc gõ tên rồi Enter nếu người đó chưa có tài khoản">
+          năng ghi tên người chưa có tài khoản. Cột `chuyen_truong` lưu TÊN nên nhận chữ thô là hợp lệ.
+          02/12/2026: người chọn từ tài khoản lưu "Tên - MSNV" (`tenMsnv`). */}
+      <Field label="Chuyền trưởng" hint="Chọn trong danh sách (lưu Tên - MSNV), hoặc gõ tên rồi Enter nếu người đó chưa có tài khoản">
         <SearchableSelect
           chapNhanTuDo
           value={form.chuyenTruong}
           onChange={(v) => set('chuyenTruong', v)}
           options={users}
-          getValue={(u) => u.ho_ten || u.ten_dang_nhap || ''}
-          getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
+          getValue={tenMsnv}
+          getLabel={tenMsnv}
           getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`}
-          placeholder="Gõ tên hoặc tên đăng nhập để tìm..."
+          placeholder="Gõ tên hoặc MSNV để tìm..."
         />
       </Field>
-      <Field label="Thợ in trên chuyền" hint="Chọn xong 1 người là tự thêm vào danh sách, chọn tiếp được; tên chưa có trong danh sách thì gõ rồi Enter">
+      <Field label="Thợ in trên chuyền" hint="Chọn xong 1 người là tự thêm (Tên - MSNV), chọn tiếp được; tên chưa có trong danh sách thì gõ rồi Enter">
         <NhieuNguoiSelect
           value={form.thoIn}
           onChange={(v) => set('thoIn', v)}
           options={users}
-          placeholder="Gõ tên thợ in để tìm rồi chọn / Enter..."
+          getLabel={tenMsnv}
+          placeholder="Gõ tên hoặc MSNV thợ in để tìm rồi chọn / Enter..."
         />
       </Field>
       {/* TỔ IN (mig 084) — `ma_to` được GỬI THẲNG lên ERP qua `@pToin`. Ô chọn thuần danh mục, KHÔNG
