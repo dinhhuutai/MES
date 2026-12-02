@@ -20,7 +20,7 @@ import {
 } from '../../../services/productionService';
 import {
   COT_DS_RELEASE_SX, COT_NHAT_KY_IN, LOC_DS_RELEASE, tieuDeNhom, locDsRelease, tongDsRelease, tongNhatKy, dongTongNhatKy, tongDong, clDong,
-  ganTruongLoc, chuoiTim, COT_TONG_CHUYEN, tongTheoChuyen, maChuyenKhDong,
+  ganTruongLoc, chuoiTim, COT_TONG_CHUYEN, tongTheoChuyen, maChuyenKhDong, kiemTraInBs,
 } from '../utils/dsReleaseSx';
 import { LOAI_TABS, demChip, hopChipChuyen, nhanChip } from '../../../utils/khuChuyen';
 import exportDsReleaseSx from '../utils/exportDsReleaseSx';
@@ -155,7 +155,8 @@ export default function DsReleaseSxModal({ open, onClose }) {
     return filterRows(quaTim, loc, LOC_DS_RELEASE);
   }, [nguon, tim, loc]);
   const rows = useMemo(() => locDsRelease(daLoc, chip, them), [daLoc, chip, them]);
-  const tong = useMemo(() => tongDsRelease(rows), [rows]);
+  // `items` = mọi dòng đã tải ⇒ đếm "có in" theo lệnh kể cả khi dòng đầu của lệnh (mang SL IN) bị chip / lọc giấu.
+  const tong = useMemo(() => tongDsRelease(rows, items), [rows, items]);
   const tongNk = useMemo(() => tongNhatKy(rows), [rows]);
   // Dòng TỔNG cuối bảng Nhật ký in (19/11/2026) — cùng hàm với Excel.
   const dongTong = useMemo(() => (nhatKy ? dongTongNhatKy(rows) : null), [nhatKy, rows]);
@@ -186,7 +187,7 @@ export default function DsReleaseSxModal({ open, onClose }) {
 
   const xuat = async () => {
     setDangXuat(true);
-    try { await exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, cheDo }); } catch (e) { show(e.message || 'Xuất Excel thất bại', 'error'); }
+    try { await exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, cheDo, nguon: items }); } catch (e) { show(e.message || 'Xuất Excel thất bại', 'error'); }
     finally { setDangXuat(false); }
   };
 
@@ -309,6 +310,10 @@ export default function DsReleaseSxModal({ open, onClose }) {
             ) : (
               <>
                 <span>Đơn <b className="text-ink">{fmtNum(tong.tong_don)}</b> · Mã <b className="text-ink">{fmtNum(tong.tong_ma)}</b> · Phần <b className="text-ink">{fmtNum(tong.tong_phan)}</b></span>
+                {/* Theo SL in thực tế: chỉ đếm dòng có lệnh in > 0 trong kỳ (02/12/2026). */}
+                <span title="Chỉ đếm đơn / mã / phần có SL IN thực tế > 0 trong kỳ đang xem (theo lệnh)">
+                  Có in: Đơn <b className="text-ink">{fmtNum(tong.don_co_in)}</b> · Mã <b className="text-ink">{fmtNum(tong.ma_co_in)}</b> · Phần <b className="text-ink">{fmtNum(tong.phan_co_in)}</b>
+                </span>
                 <span title="Release SL = đợt thường · Release BS = đợt loại Bổ sung">
                   SL release <b className="text-ink">{fmtNum(tong.sl_release)}</b>
                   <span className="ml-1">(SL {fmtNum(tong.release_sl)} · BS {fmtNum(tong.release_bs)})</span>
@@ -387,6 +392,24 @@ export default function DsReleaseSxModal({ open, onClose }) {
                     {c.num ? fmtNum(bangChuyen.tong[c.key]) : bangChuyen.tong[c.key]}
                   </td>
                 ))}
+              </tr>
+              {/* KIỂM TRA (02/12/2026): dưới cột Tổng in BS = Tổng in BS − BS do KH − BS do cty — bằng 0 là số liệu khớp. */}
+              <tr>
+                {COT_TONG_CHUYEN.map((c) => {
+                  if (c.key === 'chuyen') {
+                    return <td key={c.key} className="whitespace-nowrap border-r border-line bg-surface px-3 py-1.5 text-center text-xs font-semibold text-ink-soft">Kiểm tra</td>;
+                  }
+                  if (c.key !== 'in_bs') return <td key={c.key} className="border-r border-line/60 bg-surface" />;
+                  const k = kiemTraInBs(bangChuyen.tong);
+                  return (
+                    <td key={c.key} title="Tổng in BS − BS do KH − BS do cty (dòng Tổng cộng) — bằng 0 là số liệu khớp"
+                      className={`whitespace-nowrap border-r border-line/60 px-3 py-1.5 text-right font-bold tabular-nums ${k === 0
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'}`}>
+                      {k === 0 ? '0 ✓' : fmtNum(k)}
+                    </td>
+                  );
+                })}
               </tr>
             </tfoot>
           </table>

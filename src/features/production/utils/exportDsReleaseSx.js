@@ -7,7 +7,7 @@
 //     Vải hư · Vải thiếu · DM+TEST · TỔNG) + sheet thứ 2 "Tổng theo chuyền" (`tongTheoChuyen` — Tổng SL Release · Release SL ·
 //     Release BS · Tổng in · In SL · Tổng in BS · BS do cty · BS do KH, dòng Tổng cộng).
 import {
-  COT_DS_RELEASE_SX, COT_NHAT_KY_IN, COT_TONG_CHUYEN, tieuDeNhom, tongDsRelease, dongTongNhatKy, tongTheoChuyen,
+  COT_DS_RELEASE_SX, COT_NHAT_KY_IN, COT_TONG_CHUYEN, tieuDeNhom, tongDsRelease, dongTongNhatKy, tongTheoChuyen, kiemTraInBs,
 } from './dsReleaseSx';
 
 const XANH = 'FFE2EFDA';
@@ -16,7 +16,8 @@ const TIM = 'FFD9E1F2';
 const GIUA = ['chuyen', 'cong_doan', 'gio_bd', 'gio_kt', 'trang_thai', 'tho_in', 'to', 'ca', 'ngay', 'gio', 'gio_sx', 'btp', 'btp2', 'ngay_giao', 'ngay_xn_kiem', 'day_chuyen'];
 const ngayHien = (iso) => String(iso || '').split('-').reverse().join('/');
 
-export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, cheDo = 'RELEASE' }) {
+// `nguon` (02/12/2026) = mọi dòng đã tải của modal ⇒ đếm Đơn / Mã / Phần "có in" theo lệnh (xem `tongDsRelease`).
+export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, cheDo = 'RELEASE', nguon = rows }) {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
   const nhatKy = cheDo === 'NHAT_KY';
   const wb = new ExcelJS.Workbook();
@@ -46,11 +47,15 @@ export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, c
     d.alignment = { horizontal: 'center', vertical: 'middle' };
   } else {
     // Dòng 2–3 — số tổng như tờ mẫu: Tổng đơn · Tổng mã · Tổng phần release · SL RELEASE · TỔNG SL IN + 4 ô vàng bổ sung.
-    const tong = tongDsRelease(rows);
+    const tong = tongDsRelease(rows, nguon);
     const o = [
       ['TỔNG ĐƠN RELEASE', tong.tong_don, iCot('po'), null],
       ['TỔNG MÃ RELEASE', tong.tong_ma, iCot('ma'), null],
       ['TỔNG PHẦN RELEASE', tong.tong_phan, iCot('kich_vai'), null],
+      // Theo SL in thực tế (02/12/2026): chỉ đơn / mã / phần có lệnh in > 0 trong kỳ.
+      ['ĐƠN CÓ IN', tong.don_co_in, iCot('kich_phim'), null],
+      ['MÃ CÓ IN', tong.ma_co_in, iCot('sldh'), null],
+      ['PHẦN CÓ IN', tong.phan_co_in, iCot('slnv'), null],
       ['SL RELEASE', tong.sl_release, iCot('sl_release'), 'FFD9D9D9'],
       ['TỔNG SL IN', tong.sl_in, iCot('sl_in'), VANG],
       ['IN SL', tong.in_sl, iCot('vai_hu'), VANG],
@@ -130,6 +135,13 @@ export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, c
     t2.font = font({ bold: true, size: 14 });
     t2.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     ws2.getRow(1).height = 24;
+    // Dòng 2 (02/12/2026) — số đếm như tiêu đề modal: release + có in thực tế.
+    const tDem = tongDsRelease(rows, nguon);
+    ws2.mergeCells(2, 1, 2, C2.length);
+    const d2 = ws2.getCell(2, 1);
+    d2.value = `Đơn ${tDem.tong_don} · Mã ${tDem.tong_ma} · Phần ${tDem.tong_phan}   —   Có in: Đơn ${tDem.don_co_in} · Mã ${tDem.ma_co_in} · Phần ${tDem.phan_co_in}`;
+    d2.font = font({ size: 11 });
+    d2.alignment = { horizontal: 'center', vertical: 'middle' };
     const hd = ws2.getRow(3);
     C2.forEach((c, i) => {
       const cell = hd.getCell(i + 1);
@@ -154,6 +166,23 @@ export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, c
     };
     dong.forEach((d) => ghiDong(d, false));
     ghiDong(tongC, true);
+    // Dòng KIỂM TRA (02/12/2026) dưới cột Tổng in BS = Tổng in BS − BS do KH − BS do cty của dòng Tổng cộng — CÔNG THỨC (sửa tay
+    //   ô nào là thấy lệch); bằng 0 là số liệu khớp.
+    const rTong = ws2.lastRow.number;
+    const chu = (k) => ws2.getColumn(C2.findIndex((c) => c.key === k) + 1).letter;
+    const rk = ws2.addRow([]);
+    const nhanK = rk.getCell(1);
+    nhanK.value = 'Kiểm tra';
+    nhanK.font = font({ bold: true, color: { argb: 'FF595959' } });
+    nhanK.alignment = { horizontal: 'center', vertical: 'middle' };
+    const oK = rk.getCell(C2.findIndex((c) => c.key === 'in_bs') + 1);
+    oK.value = { formula: `${chu('in_bs')}${rTong}-${chu('bs_khach')}${rTong}-${chu('bs_cty')}${rTong}`, result: kiemTraInBs(tongC) };
+    oK.numFmt = '#,##0';
+    oK.font = font({ bold: true });
+    oK.alignment = { horizontal: 'right', vertical: 'middle' };
+    oK.border = border;
+    oK.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EFDA' } };
+    oK.note = 'Tổng in BS − BS do KH − BS do cty (dòng Tổng cộng) — bằng 0 là số liệu khớp';
     ws2.views = [{ state: 'frozen', ySplit: 3 }];
     // Xuất từ chế độ "Tổng theo chuyền" (26/11/2026) ⇒ mở file là thấy ngay sheet này.
     if (cheDo === 'CHUYEN') wb.views = [{ x: 0, y: 0, width: 10000, height: 20000, firstSheet: 0, activeTab: 1, visibility: 'visible' }];

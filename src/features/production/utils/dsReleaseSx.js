@@ -199,10 +199,23 @@ const congSo = (rows) => {
 };
 
 // Số tổng đầu trang (đếm như Danh sách release: đơn / mã / phần in khác nhau · Σ SL release · Σ SL IN) + phần bổ sung.
-export function tongDsRelease(rows) {
-  const dem = (k) => new Set((rows || []).map((r) => r[k]).filter(Boolean)).size;
-  return { tong_don: dem('ma_don_hang'), tong_ma: dem('ma_hang'), tong_phan: dem('ma_phan'), ...congSo(rows) };
+// "CÓ IN" (02/12/2026, người dùng: "thêm đơn, mã, phần theo số lượng in thực tế") = chỉ đếm dòng mà LỆNH của nó có SL IN > 0
+//   trong kỳ. ⚠ `sl_in` chỉ nằm ở DÒNG ĐẦU của lệnh (BE) ⇒ xét theo `lenh_id`, đọc từ `nguon` = toàn bộ dòng đã tải (dòng đầu của
+//   lệnh có thể bị chip / bộ lọc giấu) — mặc định = chính `rows`.
+export function tongDsRelease(rows, nguon = rows) {
+  const coIn = new Set((nguon || []).filter((r) => so(r.sl_in) > 0).map((r) => r.lenh_id));
+  const dongIn = (rows || []).filter((r) => coIn.has(r.lenh_id));
+  const dem = (ds, k) => new Set(ds.map((r) => r[k]).filter(Boolean)).size;
+  return {
+    tong_don: dem(rows || [], 'ma_don_hang'), tong_ma: dem(rows || [], 'ma_hang'), tong_phan: dem(rows || [], 'ma_phan'),
+    don_co_in: dem(dongIn, 'ma_don_hang'), ma_co_in: dem(dongIn, 'ma_hang'), phan_co_in: dem(dongIn, 'ma_phan'),
+    ...congSo(rows),
+  };
 }
+
+// Ô KIỂM TRA dưới cột "Tổng in BS" của bảng Tổng theo chuyền (02/12/2026, người dùng): Tổng in BS − BS do KH − BS do cty của
+//   dòng Tổng cộng — phải = 0 thì số liệu khớp. Excel ghi bằng CÔNG THỨC trỏ vào dòng Tổng cộng (sửa tay ô nào là thấy lệch).
+export const kiemTraInBs = (tong) => so(tong && tong.in_bs) - so(tong && tong.bs_khach) - so(tong && tong.bs_cty);
 
 // Bảng TỔNG THEO CHUYỀN (sheet thứ 2 của Excel — mẫu người dùng 25/11/2026): 1 dòng / chuyền (mã chuyền in như cột
 //   "Chuyền" — chuyền KẾ HOẠCH của lệnh), xếp mã tự nhiên; cột theo `COT_TONG_CHUYEN`; dòng cuối "Tổng cộng".
