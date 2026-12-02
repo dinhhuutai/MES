@@ -5,10 +5,12 @@ import usePermissions from '../../hooks/usePermissions';
 import { khopTungTu } from '../../utils/timKiem';
 
 // Ô TÌM TRANG trong 1 module (02/12/2026, người dùng: "vào module Hệ thống ở header thêm input nhập tên trang để tìm theo trang —
-//   nhiều trang quá rồi, lướt lên xuống tìm lâu"). Gắn ở hàng đầu `ModuleLayout` (module có khai `nhom` — hiện chỉ Hệ thống).
+//   nhiều trang quá rồi, lướt lên xuống tìm lâu" — rồi: "thanh tìm kiếm trang nằm ở header luôn, giống sơ đồ phần in"). Module có
+//   khai `nhom` (hiện chỉ Hệ thống): máy tính ⇒ GIỮA `Topbar` (cạnh chỗ nút Sơ đồ dòng chảy, `kieu="header"`); điện thoại (header
+//   chật) ⇒ hàng đầu `ModuleLayout` (`phimTat={false}` — 1 bản giữ phím tắt).
 //   Chỉ liệt kê trang người dùng VÀO ĐƯỢC (cùng luật lọc quyền của `Sidebar`); gõ không dấu, khớp TỪNG TỪ (`khopTungTu`) trên tên
 //   trang + tên danh mục; ↑ ↓ chọn, Enter mở, Esc đóng. Phím tắt "/" đặt con trỏ vào ô (khi không đang gõ ở ô khác).
-export default function TimTrangModule({ module }) {
+export default function TimTrangModule({ module, kieu = '', phimTat = true }) {
   const { can } = usePermissions();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
@@ -39,6 +41,7 @@ export default function TimTrangModule({ module }) {
   }, [mo]);
   // Phím "/" ⇒ con trỏ vào ô tìm (bỏ qua khi đang gõ ở ô nhập khác).
   useEffect(() => {
+    if (!phimTat) return undefined;
     const phim = (e) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
@@ -48,7 +51,7 @@ export default function TimTrangModule({ module }) {
     };
     document.addEventListener('keydown', phim);
     return () => document.removeEventListener('keydown', phim);
-  }, []);
+  }, [phimTat]);
 
   const moTrang = (c) => {
     if (!c) return;
@@ -64,12 +67,15 @@ export default function TimTrangModule({ module }) {
   };
 
   if (trang.length < 2) return null;
+  const header = kieu === 'header';
   return (
-    <div ref={khungRef} className="relative w-full md:w-72">
-      <Icon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+    <div ref={khungRef} className={`relative ${header ? 'w-56 lg:w-80 xl:w-96' : 'w-full md:w-72'}`}>
+      <Icon name="search" size={15} className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${header ? 'text-primary' : 'text-ink-soft'}`} />
       <input ref={oRef} value={q} onChange={(e) => { setQ(e.target.value); setMo(true); }} onFocus={() => setMo(true)} onKeyDown={onKeyDown}
         placeholder={`Tìm trang trong ${module?.ten || 'module'}… (phím /)`} aria-label="Tìm trang"
-        className="h-9 w-full rounded-input border border-line bg-surface pl-9 pr-3 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 md:text-sm" />
+        className={header
+          ? 'h-9 w-full rounded-full bg-primary-wash pl-9 pr-3 text-sm text-ink outline-none ring-1 ring-primary/20 placeholder:text-primary/70 focus:bg-surface focus:ring-2 focus:ring-primary/40'
+          : 'h-9 w-full rounded-input border border-line bg-surface pl-9 pr-3 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 md:text-sm'} />
       {mo && (
         <div className="absolute left-0 right-0 top-full z-40 mt-1 max-h-80 overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-lg">
           {kq.length === 0 ? (

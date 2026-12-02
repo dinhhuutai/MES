@@ -67,8 +67,9 @@ export default function ModuleLayout() {
                 )}
               </nav>
             </div>
-            {/* Ô TÌM TRANG (02/12/2026) — module nhiều trang có khai `nhom` (Hệ thống): gõ tên trang để mở nhanh. */}
-            {module?.nhom && <div className="w-full md:w-auto md:shrink-0"><TimTrangModule module={module} /></div>}
+            {/* Ô TÌM TRANG (02/12/2026) — module nhiều trang có khai `nhom` (Hệ thống): máy tính nằm GIỮA header (`Topbar`), ở đây
+                chỉ còn bản cho điện thoại (header chật). */}
+            {module?.nhom && <div className="w-full md:hidden"><TimTrangModule module={module} phimTat={false} /></div>}
             {/* Khe hàng đầu — trang nào dùng `<HangDau>` thì nội dung portal vào đây (giữa breadcrumb và dải sĩ số). */}
             <div ref={setKhe} className={dung ? 'flex w-full min-w-0 items-center gap-2 md:w-auto md:flex-1' : 'hidden'} />
             {current?.siSo && (

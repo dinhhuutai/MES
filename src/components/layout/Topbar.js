@@ -1,9 +1,11 @@
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Menu } from '@headlessui/react';
 import Icon from '../common/Icon';
 import NotificationBell from './NotificationBell';
 import SoDoDongChayNut from './SoDoDongChay';
+import TimTrangModule from './TimTrangModule';
+import { findModuleByPath } from '../../constants/modules';
 import { logout, selectAuth } from '../../store/authSlice';
 import { LOGO_SRC, avatarFor } from '../../utils/brand';
 import useChiXem from '../../hooks/useChiXem';
@@ -13,6 +15,9 @@ export default function Topbar() {
   const navigate = useNavigate();
   const { user } = useSelector(selectAuth);
   const chiXem = useChiXem();
+  // Module nhiều trang có khai `nhom` (Hệ thống) ⇒ ô TÌM TRANG ở giữa header (02/12/2026); điện thoại ở hàng đầu `ModuleLayout`.
+  const { pathname } = useLocation();
+  const moduleTimTrang = findModuleByPath(pathname);
 
   const handleLogout = () => {
     dispatch(logout());
@@ -37,9 +42,12 @@ export default function Topbar() {
         </div>
       </Link>
 
-      {/* Giữa thanh: nút "Sơ đồ dòng chảy" — tự ẩn ở trang không thuộc dòng chảy (21/10/2026). */}
-      <div className="flex min-w-0 flex-1 justify-center px-2">
+      {/* Giữa thanh: nút "Sơ đồ dòng chảy" — tự ẩn ở trang không thuộc dòng chảy (21/10/2026) — + ô tìm trang của module. */}
+      <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2">
         <SoDoDongChayNut />
+        {moduleTimTrang?.nhom && (
+          <div className="hidden md:block"><TimTrangModule module={moduleTimTrang} kieu="header" /></div>
+        )}
       </div>
 
       <div className="flex items-center gap-1">
