@@ -84,11 +84,13 @@ export function viTriTheoTram(p) {
   if (p.dang_o_gn) {
     them('DOT_VAI', { chu: 'Đang trả về Giao nhận sửa thông tin', phu: 'Tạm rời các màn READY → Chờ chạy tới khi GN xác nhận lại trên ERP' });
   }
+  // Phần in 2 công đoạn (02/12/2026): BE trả 1 dòng / CÔNG ĐOẠN của đợt (`cong_doan` = In · In kiếng · Ép · Logo) ⇒ mỗi công
+  //   đoạn tô đúng trạm của nó (vd In ở Test Run, Logo ở Chờ chạy).
   (p.dots || []).forEach((d) => {
     const ma = TRAM_THEO_STAGE[d.stage];
     if (!ma) return;
     them(ma, {
-      chu: `Đợt ${d.thu_tu}/${d.so_dot} · ${so(d.sl)} pcs — ${NHAN_STAGE[d.stage] || d.stage}`,
+      chu: `Đợt ${d.thu_tu}/${d.so_dot}${d.cong_doan ? ` · ${d.cong_doan}` : ''} · ${so(d.sl)} pcs — ${NHAN_STAGE[d.stage] || d.stage}`,
       phu: [d.ma_lenh, d.ma_chuyen && `chuyền ${d.ma_chuyen}`].filter(Boolean).join(' · '),
     });
   });
