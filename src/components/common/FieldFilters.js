@@ -3,11 +3,17 @@ import Icon from './Icon';
 import { khop, chuanTuKhoa } from '../../utils/timKiem';
 
 // Panel LỌC NHIỀU TRƯỜNG (kết hợp AND) + chip hiển thị lọc đang bật — dùng chung nhiều trang.
-// props: fields [{key,label, placeholder?, kiem?}], values {key:val}, onField(key,val), onClear, open, labelMap? (nhãn chip).
+// props: fields [{key,label, placeholder?, kiem?, options?}], values {key:val}, onField(key,val), onClear, open, labelMap? (nhãn chip).
 //   `kiem(v)` (06/11/2026, tùy chọn) trả câu báo khi ô gõ sai dạng (vd ô số lượng) — hiện chữ đỏ dưới ô + viền đỏ.
+//   `options` (02/12/2026, tùy chọn — OQC lọc Chuyền) = [{ value, label }] ⇒ ô CHỌN thay ô gõ; chip hiện `label` của lựa chọn.
 export default function FieldFilters({ fields, values, onField, onClear, open, labelMap }) {
   const active = Object.entries(values || {}).filter(([, v]) => v);
   const nameOf = (k) => (labelMap && labelMap[k]) || (fields.find((f) => f.key === k) || {}).label || k;
+  const giaTriHien = (k, v) => {
+    const f = fields.find((x) => x.key === k);
+    const o = f && Array.isArray(f.options) ? f.options.find((x) => String(x.value) === String(v)) : null;
+    return o ? o.label : v;
+  };
   return (
     <>
       {open && (
@@ -22,9 +28,17 @@ export default function FieldFilters({ fields, values, onField, onClear, open, l
               return (
                 <div key={f.key}>
                   <label className="mb-1 block text-xs font-medium text-ink-soft">{f.label}</label>
-                  <input value={values[f.key] || ''} onChange={(e) => onField(f.key, e.target.value)}
-                    placeholder={f.placeholder || `Lọc ${f.label.toLowerCase()}...`}
-                    className={`h-10 w-full rounded-input border bg-surface px-3 text-sm focus:outline-none ${loi ? 'border-danger' : 'border-line focus:border-primary'}`} />
+                  {Array.isArray(f.options) ? (
+                    <select value={values[f.key] || ''} onChange={(e) => onField(f.key, e.target.value)}
+                      className="h-10 w-full rounded-input border border-line bg-surface px-2 text-sm focus:border-primary focus:outline-none">
+                      <option value="">{f.placeholder || 'Tất cả'}</option>
+                      {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  ) : (
+                    <input value={values[f.key] || ''} onChange={(e) => onField(f.key, e.target.value)}
+                      placeholder={f.placeholder || `Lọc ${f.label.toLowerCase()}...`}
+                      className={`h-10 w-full rounded-input border bg-surface px-3 text-sm focus:outline-none ${loi ? 'border-danger' : 'border-line focus:border-primary'}`} />
+                  )}
                   {loi && <p className="mt-0.5 text-[11px] text-danger">{loi}</p>}
                 </div>
               );
@@ -36,7 +50,7 @@ export default function FieldFilters({ fields, values, onField, onClear, open, l
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {active.map(([k, v]) => (
             <span key={k} className="inline-flex items-center gap-1 rounded-full bg-primary-wash px-3 py-1 text-xs font-medium text-primary">
-              {nameOf(k)}: {v}
+              {nameOf(k)}: {giaTriHien(k, v)}
               <button onClick={() => onField(k, '')} className="ml-0.5 hover:text-danger" aria-label="Xóa"><Icon name="x" size={12} /></button>
             </span>
           ))}

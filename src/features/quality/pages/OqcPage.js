@@ -31,6 +31,7 @@ import useHuyLichSu from '../../../hooks/useHuyLichSu';
 import useOTimKiem from '../../../hooks/useOTimKiem';
 import { listOqcCandidates, recordOqc, oqcHistory, oqcDone, returnOqcToKcs, huyOqcLichSu, listOqcLoaiLoi } from '../../../services/qualityService';
 import { listUserOptions } from '../../../services/userService';
+import { listChuyen } from '../../../services/productionService';
 import { fmtNum, timTheoMaTem, maTemNhan, trongKhoangNgay } from '../../../utils/format';
 // Badge công đoạn của tem (phần in 2 công đoạn) dưới mã tem — 14/11/2026.
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
@@ -88,6 +89,12 @@ const FILTER_FIELDS = [
   { key: 'khach', label: 'Khách hàng' }, { key: 'don', label: 'Đơn hàng' }, { key: 'maHang', label: 'Mã hàng' },
   { key: 'mauVai', label: 'Màu vải' }, { key: 'kichVai', label: 'Kích vải' }, { key: 'kichPhim', label: 'Kích phim' },
 ];
+// Ô chọn CHUYỀN (02/12/2026) = chuyền THỰC TẾ của tem (cột Chuyền — BE `chuyenTemSql`: chuyền lúc in / sửa tem → phiếu → lệnh).
+//   Khóa `maChuyen` = mã chuyền, BE so mã chuẩn (`utils/maChuyen`); cùng khóa dải "Theo dõi" đọc (`useSiSoLoc`).
+const oChuyen = (dsChuyen) => ({
+  key: 'maChuyen', label: 'Chuyền', placeholder: 'Mọi chuyền',
+  options: dsChuyen.map((c) => ({ value: c.ma_chuyen, label: c.ten_chuyen && c.ten_chuyen !== c.ma_chuyen ? `${c.ten_chuyen} (${c.ma_chuyen})` : c.ma_chuyen })),
+});
 
 export default function OqcPage() {
   const { can } = usePermissions();
@@ -141,6 +148,11 @@ export default function OqcPage() {
       .then((r) => setDsLoi(r.data || []))
       .catch((e) => show(e.message || 'Không tải được Danh mục lỗi', 'error'));
   }, [canOqc, show]);
+
+  // Danh mục chuyền cho ô lọc "Chuyền" (`/catalog/chuyen` — chỉ cần đăng nhập). Lỗi tải ⇒ ô chỉ còn "Mọi chuyền".
+  const [dsChuyen, setDsChuyen] = useState([]);
+  useEffect(() => { listChuyen().then((r) => setDsChuyen(r.data || [])).catch(() => setDsChuyen([])); }, []);
+  const truongLoc = useMemo(() => [...FILTER_FIELDS, oChuyen(dsChuyen)], [dsChuyen]);
 
   // Ô người kiểm: mỗi họ tên 1 dòng, gõ tên tay được (người chưa có tài khoản) — cùng khuôn KCS.
   const { dsTen, idTheoTen } = useDsNguoi(canOqc);
@@ -448,7 +460,7 @@ export default function OqcPage() {
         <Badge tone="warning">{displayRows.length} dòng chờ OQC</Badge>
       </Toolbar>
 
-      <FieldFilters fields={FILTER_FIELDS} values={filters} onField={setField} onClear={clearFilters} open={showFilters} />
+      <FieldFilters fields={truongLoc} values={filters} onField={setField} onClear={clearFilters} open={showFilters} />
 
       <OwnerHint tram="OQC" className="mb-3" />
 
