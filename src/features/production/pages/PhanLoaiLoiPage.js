@@ -335,7 +335,7 @@ export default function PhanLoaiLoiPage() {
           return (
             <div className="space-y-1">
               <TraVeBadge data={r.tra_ve || 'OQC trả về'} nguon="OQC"
-                label={`OQC trả về${n > 0 ? ` ${n.toLocaleString('vi-VN')} pcs` : ''} — phân loại lại`} />
+                label={`OQC trả về KCS${n > 0 ? ` ${n.toLocaleString('vi-VN')} pcs` : ''} — phân loại lại`} />
               {r.created_date && <div className="text-xs text-ink-soft">Phiếu cũ {fmtDateTime(r.created_date)}</div>}
             </div>
           );
@@ -403,7 +403,7 @@ export default function PhanLoaiLoiPage() {
 
       <ChipTabs tabs={TT_TABS} value={tinhTrang} counts={dem}
         onChange={(v) => { setTinhTrang(v); setPage(1); }} />
-      <KhoiTraVeTrenDau tieuDe="OQC trả về — phân loại lại" so={traVeRows.length}>
+      <KhoiTraVeTrenDau tieuDe="OQC trả về KCS — phân loại lại" so={traVeRows.length}>
         <DataTable columns={cotKhoiTraVe(columns)} rows={traVeRows} pageSize={0}
           onRowClick={(r) => traTem(r.ma_tem)} rowClassName={() => 'bg-amber-50/60 dark:bg-amber-950/20'} />
       </KhoiTraVeTrenDau>

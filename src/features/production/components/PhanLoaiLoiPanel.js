@@ -162,7 +162,7 @@ export default function PhanLoaiLoiPanel({ open, onClose, data, loaiLoi, bienPha
             <div className="flex items-start gap-2 rounded-control border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
               <Icon name="undo" size={15} className="mt-0.5 shrink-0" />
               <span>
-                <b>OQC trả về</b>{Number(tem.sl_cho_phan_loai) > 0 ? <> <b>{Number(tem.sl_cho_phan_loai).toLocaleString('vi-VN')} pcs</b></> : null}
+                <b>OQC trả về KCS</b>{Number(tem.sl_cho_phan_loai) > 0 ? <> <b>{Number(tem.sl_cho_phan_loai).toLocaleString('vi-VN')} pcs</b></> : null}
                 {tem.tra_ve?.tg ? ` lúc ${fmtDateTime(tem.tra_ve.tg)}` : ''}{tem.tra_ve?.nguoi ? ` (${tem.tra_ve.nguoi})` : ''}
                 {tem.tra_ve?.ly_do ? <> — lý do: <b>{tem.tra_ve.ly_do}</b></> : null}.
                 {' '}Phân loại lại toàn bộ SL hư rồi Lưu — phần sửa mới vào Chờ nhận sửa sau khi lưu.

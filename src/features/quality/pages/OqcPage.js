@@ -68,7 +68,7 @@ const maHienDone = (r) => maTemNhan(r.ma || '', r.nguon === 'SUA' ? 17 : 15, nul
 //   `quality.repository xacNhanLaiSauTraVe` gắn theo NGUỒN của dòng (`xac_nhan_lai_kcs` / `xac_nhan_lai_sua`).
 const xacNhanLai = (r) => (r ? (r.nguon === 'SUA' ? r.xac_nhan_lai_sua : r.xac_nhan_lai_kcs) || null : null);
 const moTaXacNhanLai = (x) => [
-  `Bị OQC trả về ${x.loai === 'OQC_SUA' ? 'Sửa / Phân loại lỗi' : 'KCS'}${x.so_lan > 1 ? ` ${x.so_lan} lần` : ''}`
+  `Bị OQC trả về ${x.loai === 'OQC_SUA' ? 'Sửa / KCS (phân loại lỗi)' : 'KCS'}${x.so_lan > 1 ? ` ${x.so_lan} lần` : ''}`
     + `${x.tg_tra_ve ? ` · lần cuối ${fmtNgayGio(x.tg_tra_ve)}` : ''}${x.nguoi_tra_ve ? ` (${x.nguoi_tra_ve})` : ''}`,
   x.ly_do ? `Lý do: ${x.ly_do}` : '',
   `${x.loai === 'OQC_SUA' ? 'Sửa' : 'KCS'} xác nhận lại${x.tg_xac_nhan_lai ? ` ${fmtNgayGio(x.tg_xac_nhan_lai)}` : ''}`
@@ -317,9 +317,11 @@ export default function OqcPage() {
   //   về KCS") — gương nhánh của BE `returnOqcToKcs`: tem 17 SỬA ĐẠT (`la_sua` = tem con không `kcs_tach_id`, hoặc dòng nguồn SỬA
   //   dữ liệu cũ) ⇒ Sửa · tem 15 / tem 17 GIAO TRƯỚC (`la_tem_giao_truoc`) ⇒ KCS · tem gia công ⇒ Kế hoạch. Bản cũ chỉ xét
   //   `nguon` ⇒ tem 17 sửa đạt (mang nguồn 'KCS' vì SL nằm ở `sl_kcs_dat`) hiện "Trả về KCS" nhưng BE lại trả về Sửa.
-  // ⚠ 02/12/2026 (người dùng: "OQC trả về KCS thì đưa tới phân loại lỗi để phân loại lỗi lại, không phải tới KCS"): tem 15 / tem 17
-  //   giao trước ⇒ PHÂN LOẠI LỖI (hàng thành hư chờ phân loại lại), không còn về KCS.
-  const returnTram = editing?.la_gia_cong ? 'Kế hoạch' : (editing?.la_sua ? 'Sửa' : 'Phân loại lỗi');
+  // ⚠ 02/12/2026 (người dùng: "OQC trả về KCS thì đưa tới phân loại lỗi để phân loại lỗi lại, không phải tới KCS" — rồi cùng ngày:
+  //   "vẫn để tên label là trả về KCS nhưng nó sẽ vào phân loại lỗi"): tem 15 / tem 17 giao trước NHÃN vẫn "Trả về KCS", BE đưa hàng
+  //   vào PHÂN LOẠI LỖI (`returnOqcToKcs`) ⇒ câu báo sau khi trả nói rõ nơi hàng tới (`noiToi`).
+  const returnTram = editing?.la_gia_cong ? 'Kế hoạch' : (editing?.la_sua ? 'Sửa' : 'KCS');
+  const noiToi = !editing?.la_gia_cong && !editing?.la_sua ? ' — tem vào Phân loại lỗi để phân loại lại' : '';
   const nhanTem = (r) => {
     if (!r) return '';
     if (r.la_sua) return 'tem 17 sửa đạt';
@@ -335,13 +337,13 @@ export default function OqcPage() {
     oTim.datConTro();
   };
 
-  // Trả về ĐÚNG trạm trước theo nguồn: tem 15- / 17 giao trước → Phân loại lỗi · tem 17- (đã sửa) → Sửa.
+  // Trả về ĐÚNG trạm trước theo nguồn: tem 15- / 17 giao trước → "KCS" (hàng vào Phân loại lỗi) · tem 17- (đã sửa) → Sửa.
   const doReturn = async () => {
     if (!returnReason.trim()) { show(`Nhập lý do trả về ${returnTram}`, 'error'); return; }
     setSaving(true);
     try {
       await returnOqcToKcs(editing.tem_id, { lyDo: returnReason.trim(), nguon: editing.nguon });
-      show(`Đã trả tem ${editing.ma_tem_display || editing.ma_tem} về ${returnTram}`);
+      show(`Đã trả tem ${editing.ma_tem_display || editing.ma_tem} về ${returnTram}${noiToi}`);
       setEditing(null);
       lamMoiSauXacNhan(editing);
     } catch (e) {
@@ -524,7 +526,7 @@ export default function OqcPage() {
 
         <ONguoiKiemChoGiao f={form} setF={setForm} users={users} dsTen={dsTen} dsLoi={dsLoi} />
 
-        {/* Trả về trạm trước theo nguồn — tem 15- / 17 giao trước về Phân loại lỗi, tem 17 sửa đạt về Sửa (kèm lý do) */}
+        {/* Trả về trạm trước theo nguồn — tem 15- / 17 giao trước "về KCS" (vào Phân loại lỗi), tem 17 sửa đạt về Sửa (kèm lý do) */}
         <div className="mt-3 border-t border-line pt-3">
           {!returnMode ? (
             <button type="button" onClick={() => setReturnMode(true)}

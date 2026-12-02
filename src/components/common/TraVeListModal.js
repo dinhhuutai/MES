@@ -33,7 +33,7 @@ export const LOAI_TRA_VE = {
   TEST_RUN_KH: 'Test Run trả về Kế hoạch (giữ lệnh)',
   OQC: 'OQC trả về KCS',
   OQC_SUA: 'OQC trả về Sửa',
-  OQC_PLL: 'OQC trả về Phân loại lỗi',
+  OQC_PLL: 'OQC trả về KCS (phân loại lỗi lại)',
   OQC_GIA_CONG: 'OQC trả về Kế hoạch (gia công)',
   TRA_VE_GN: 'READY trả về Giao nhận',
 };

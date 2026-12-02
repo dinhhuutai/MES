@@ -51,10 +51,11 @@ export default function QcTraVePage() {
     ) },
     ...(loai === 'READY' ? [{ key: 'checklist_list', header: 'Checklist rớt', render: (r) =>
       (r.checklist_list || '').split(',').filter(Boolean).map((c) => <Badge key={c} tone="warning" className="mr-1">{c}</Badge>) }] : []),
-    // OQC trả về theo loại tem: 17 sửa đạt → Sửa · 15 / 17 giao trước → Phân loại lỗi (từ 02/12/2026; cờ cũ 'OQC' → KCS).
+    // OQC trả về theo loại tem: 17 sửa đạt → Sửa · 15 / 17 giao trước → KCS (từ 02/12/2026 hàng vào Phân loại lỗi — cờ 'OQC_PLL';
+    //   người dùng giữ nhãn "KCS").
     ...(loai === 'OQC' ? [{ key: 'loai', header: 'Trả về', render: (r) => {
       if (r.loai === 'OQC_SUA') return <Badge tone="warning">Sửa</Badge>;
-      if (r.loai === 'OQC_PLL') return <Badge tone="danger">Phân loại lỗi</Badge>;
+      if (r.loai === 'OQC_PLL') return <span title="Hàng vào Phân loại lỗi để phân loại lại"><Badge tone="info">KCS · phân loại lỗi</Badge></span>;
       return <Badge tone="info">KCS</Badge>;
     } }] : []),
     { key: 'ly_do', header: 'Lý do', className: 'text-danger', render: (r) => r.ly_do || '—' },
