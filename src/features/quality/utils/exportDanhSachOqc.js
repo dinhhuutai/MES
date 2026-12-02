@@ -12,9 +12,10 @@
 //   · Kết quả kiểm bốc mẫu: Số lượng = SL bốc mẫu · SL Đạt = mẫu đạt · SL lỗi = mẫu lỗi. "Kiểu" + "Phân loại (lỗi nặng ·
 //     lỗi nhẹ · hủy)" MES CHƯA GHI NHẬN ở màn OQC ⇒ để trống (ghi tay được). "Chi tiết lỗi" = lỗi cho giao (lượt Không đạt).
 //   · Đánh giá = Đạt / Không đạt / Không đạt — giao ngoại lệ.
+//   · Owner cho giao · Lỗi cho giao (tên lỗi) = 2 cột riêng của lượt Không đạt (02/12/2026).
 //   · Thông tin hàng in: Tổ (tổ in phiếu) · Chuyền in (mã ERP) · Dây chuyền (MTD/Banin/RB/MT/LG/MEP) · Ngày in (ngày ca
-//     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = tên lỗi cho giao
-//     · "LẦN n" · ghi chú OQC (02/12/2026 bỏ giờ OQC — trước đó theo tờ mẫu "10:50 LẦN 2").
+//     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = "LẦN n" · ghi chú
+//     OQC (02/12/2026 bỏ giờ OQC + bỏ lỗi cho giao — lỗi đã có cột riêng).
 // Lazy import exceljs để không phình bundle chính.
 // ─────────────────────────────────────────────────────────────────────────────
 import { chuanMaChuyen } from '../../../utils/maChuyen';
@@ -74,6 +75,10 @@ const COT = [
   { h: 'Mã lỗi', w: 8, v: (r) => r.ma_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
   { h: 'Tên lỗi', w: 12, v: (r) => r.ten_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
   { h: 'Số lượng', w: 8, v: (r) => (r.ma_loi_cho_giao ? soKhac0(r.sl_mau_loi) : null), so: true, nhom: 'Chi tiết lỗi' },
+  // Owner + lỗi cho giao của lượt Không đạt — CỘT RIÊNG (02/12/2026, người dùng: "thêm cột owner cho giao, cột lỗi cho giao,
+  //   không cần ghi trong ghi chú nữa"). Lỗi = TÊN lỗi (nhiều lỗi nối ", "), thiếu tên ⇒ mã. Lượt Đạt / lượt cũ ⇒ trống.
+  { h: 'Owner cho giao', w: 18, v: (r) => r.owner_cho_giao || '' },
+  { h: 'Lỗi cho giao', w: 22, v: (r) => r.ten_loi_cho_giao || r.ma_loi_cho_giao || '' },
   { h: 'Nhân viên kiểm', w: 20, v: (r) => r.nguoi_kiem || r.nguoi }, // người kiểm nhập lúc xác nhận (01/12/2026), lượt cũ = người bấm
   { h: 'Tổ', w: 6, v: (r) => r.ma_to, nhom: 'Thông tin hàng in' },
   { h: 'Chuyền in', w: 8, v: (r) => (r.ma_chuyen ? chuanMaChuyen(r.ma_chuyen) : ''), nhom: 'Thông tin hàng in' },
@@ -82,12 +87,10 @@ const COT = [
   { h: 'Loại ca', w: 6, v: (r) => loaiCa(r.ma_ngay_ca), nhom: 'Thông tin hàng in' },
   { h: 'Chuyền trưởng', w: 16, v: (r) => r.chuyen_truong, nhom: 'Thông tin hàng in' },
   { h: 'KCS', w: 16, v: (r) => r.nguoi_kcs, nhom: 'Thông tin hàng in' },
-  // Ghi chú (02/12/2026, người dùng: "cột ghi chú để nội dung của lỗi cho giao, bỏ giờ") = TÊN lỗi cho giao (lượt Không đạt;
-  //   nhiều lỗi nối ", ") · "LẦN n" · ghi chú OQC — KHÔNG còn giờ OQC (giờ nằm ở cột Ngày của sidebar).
+  // Ghi chú = "LẦN n" · ghi chú OQC — không giờ OQC (giờ nằm ở cột Ngày của sidebar), không lỗi cho giao (đã có cột riêng).
   {
     h: 'Ghi chú', w: 28, nhom: 'Thông tin hàng in',
-    v: (r) => [r.ten_loi_cho_giao || r.ma_loi_cho_giao || '', Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '',
-      r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
+    v: (r) => [Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '', r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
   },
 ];
 export const SO_COT_OQC = COT.length;
