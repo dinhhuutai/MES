@@ -14,6 +14,7 @@ import DonePanel from '../../../components/common/DonePanel';
 import exportDanhSachOqc from '../utils/exportDanhSachOqc';
 import { Field, Input, Textarea } from '../../../components/common/controls';
 import SearchableSelect from '../../../components/common/SearchableSelect';
+import ChonNhieu from '../../../components/common/ChonNhieu';
 import QrScanner from '../../../components/common/QrScanner';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import TinhChatInCell from '../../../components/common/TinhChatInCell';
@@ -67,7 +68,7 @@ const maHienDone = (r) => maTemNhan(r.ma || '', r.nguon === 'SUA' ? 17 : 15, nul
 //   `quality.repository xacNhanLaiSauTraVe` gắn theo NGUỒN của dòng (`xac_nhan_lai_kcs` / `xac_nhan_lai_sua`).
 const xacNhanLai = (r) => (r ? (r.nguon === 'SUA' ? r.xac_nhan_lai_sua : r.xac_nhan_lai_kcs) || null : null);
 const moTaXacNhanLai = (x) => [
-  `Bị OQC trả về ${x.loai === 'OQC_SUA' ? 'Sửa' : 'KCS'}${x.so_lan > 1 ? ` ${x.so_lan} lần` : ''}`
+  `Bị OQC trả về ${x.loai === 'OQC_SUA' ? 'Sửa / Phân loại lỗi' : 'KCS'}${x.so_lan > 1 ? ` ${x.so_lan} lần` : ''}`
     + `${x.tg_tra_ve ? ` · lần cuối ${fmtNgayGio(x.tg_tra_ve)}` : ''}${x.nguoi_tra_ve ? ` (${x.nguoi_tra_ve})` : ''}`,
   x.ly_do ? `Lý do: ${x.ly_do}` : '',
   `${x.loai === 'OQC_SUA' ? 'Sửa' : 'KCS'} xác nhận lại${x.tg_xac_nhan_lai ? ` ${fmtNgayGio(x.tg_xac_nhan_lai)}` : ''}`
@@ -316,7 +317,9 @@ export default function OqcPage() {
   //   về KCS") — gương nhánh của BE `returnOqcToKcs`: tem 17 SỬA ĐẠT (`la_sua` = tem con không `kcs_tach_id`, hoặc dòng nguồn SỬA
   //   dữ liệu cũ) ⇒ Sửa · tem 15 / tem 17 GIAO TRƯỚC (`la_tem_giao_truoc`) ⇒ KCS · tem gia công ⇒ Kế hoạch. Bản cũ chỉ xét
   //   `nguon` ⇒ tem 17 sửa đạt (mang nguồn 'KCS' vì SL nằm ở `sl_kcs_dat`) hiện "Trả về KCS" nhưng BE lại trả về Sửa.
-  const returnTram = editing?.la_gia_cong ? 'Kế hoạch' : (editing?.la_sua ? 'Sửa' : 'KCS');
+  // ⚠ 02/12/2026 (người dùng: "OQC trả về KCS thì đưa tới phân loại lỗi để phân loại lỗi lại, không phải tới KCS"): tem 15 / tem 17
+  //   giao trước ⇒ PHÂN LOẠI LỖI (hàng thành hư chờ phân loại lại), không còn về KCS.
+  const returnTram = editing?.la_gia_cong ? 'Kế hoạch' : (editing?.la_sua ? 'Sửa' : 'Phân loại lỗi');
   const nhanTem = (r) => {
     if (!r) return '';
     if (r.la_sua) return 'tem 17 sửa đạt';
@@ -332,7 +335,7 @@ export default function OqcPage() {
     oTim.datConTro();
   };
 
-  // Trả về ĐÚNG trạm trước theo nguồn: tem 15- (KCS) → KCS · tem 17- (đã sửa) → Sửa.
+  // Trả về ĐÚNG trạm trước theo nguồn: tem 15- / 17 giao trước → Phân loại lỗi · tem 17- (đã sửa) → Sửa.
   const doReturn = async () => {
     if (!returnReason.trim()) { show(`Nhập lý do trả về ${returnTram}`, 'error'); return; }
     setSaving(true);
@@ -521,7 +524,7 @@ export default function OqcPage() {
 
         <ONguoiKiemChoGiao f={form} setF={setForm} users={users} dsTen={dsTen} dsLoi={dsLoi} />
 
-        {/* Trả về trạm trước theo nguồn — tem 15- về KCS, tem 17- về Sửa (kèm lý do) */}
+        {/* Trả về trạm trước theo nguồn — tem 15- / 17 giao trước về Phân loại lỗi, tem 17 sửa đạt về Sửa (kèm lý do) */}
         <div className="mt-3 border-t border-line pt-3">
           {!returnMode ? (
             <button type="button" onClick={() => setReturnMode(true)}
@@ -638,9 +641,10 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
             options={users} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
             getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Gõ tên hoặc tên đăng nhập để tìm..." />
         </Field>
-        <Field label="Lỗi cho giao (Danh mục lỗi)" required={khongDat}>
-          <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
-            onChange={(v) => setF((x) => ({ ...x, loaiLoiChoGiaoId: v }))}
+        {/* Chọn NHIỀU lỗi cho 1 tem (02/12/2026). */}
+        <Field label="Lỗi cho giao (Danh mục lỗi — chọn được nhiều)" required={khongDat}>
+          <ChonNhieu value={f.loaiLoiChoGiaoIds || []}
+            onChange={(v) => setF((x) => ({ ...x, loaiLoiChoGiaoIds: v }))}
             options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
             placeholder="Gõ mã hoặc tên lỗi để tìm..." />
         </Field>

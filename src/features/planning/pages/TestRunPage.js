@@ -34,6 +34,7 @@ import ScanCollectModal from '../../../components/common/ScanCollectModal';
 import TraVeBadge from '../../../components/common/TraVeBadge';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import { fmtDate, fmtNum, trongKhoangNgay } from '../../../utils/format';
+import { COT_SL_TEST, COT_SL_TEST_EXCEL } from '../utils/cotSlTest';
 import { LOAI_TABS_TACH_ROBOT, hopChipChuyen as hopChip, nhanChip, demChip, locSiSoTheoChip } from '../../../utils/khuChuyen';
 import { ungVienTuLenh } from '../../../utils/phanInTraVeGn';
 import ChipTabs from '../../../components/common/ChipTabs';
@@ -426,8 +427,9 @@ export default function TestRunPage() {
       <HistoryPanel open={histOpen} onClose={() => setHistOpen(false)}
         title="Lịch sử Test Run" fetcher={testRunHistory} />
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
-        title="Lệnh đã QA xác nhận" maHeader="Lệnh" fetcher={testQaDone} showChuyen
-        extraColumns={testRunColumns} extraExcelColumns={testRunExcelColumns} />
+        title="Lệnh đã QA xác nhận" maHeader="Lệnh" fetcher={testQaDone} showChuyen timMoiNgay
+        extraColumns={(rs) => [...COT_SL_TEST, ...testRunColumns(rs)]}
+        extraExcelColumns={(rs) => [...COT_SL_TEST_EXCEL, ...testRunExcelColumns(rs)]} />
 
       <TraVeListModal open={traVeOpen} onClose={() => setTraVeOpen(false)}
         tenMan="Test Run - QA" loais={TRA_VE_THEO_MAN.CL_TEST_RUN} tenFile="tra-ve-test-run" />

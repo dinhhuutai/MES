@@ -52,8 +52,9 @@ export const skipTestRun = (id, lyDo) => client.post(`/planning/test-run/${id}/s
 export const confirmCNSPBatch = (lenhIds) => client.post('/planning/test-run/cnsp-confirm-batch', { lenhIds });
 export const confirmQABatch = (lenhIds, payload = {}) => client.post('/planning/test-run/qa-confirm-batch', { lenhIds, ...payload });
 export const testRunHistory = (date, q) => client.get('/planning/test-run/history', { params: { date, q } });
-export const testCnspDone = (date) => client.get('/planning/test-run/cnsp-done', { params: { date } });
-export const testQaDone = (date) => client.get('/planning/test-run/qa-done', { params: { date } });
+// `q` (02/12/2026): không ngày + từ khóa ≥ 3 ký tự ⇒ backend tìm MỌI NGÀY theo mã lệnh / code phần (DonePanel `timMoiNgay`).
+export const testCnspDone = (date, q) => client.get('/planning/test-run/cnsp-done', { params: { date, q } });
+export const testQaDone = (date, q) => client.get('/planning/test-run/qa-done', { params: { date, q } });
 
 // Release 2
 export const listRelease2Candidates = (params) => client.get('/planning/release2/candidates', { params });
@@ -70,6 +71,8 @@ export const replan = (id, body) => client.post(`/planning/replan/${id}`, body);
 export const getReplanDetail = (id) => client.get(`/planning/replan/${id}`);
 // Sửa kế hoạch 1 lệnh từ sidebar Danh sách release (28/10/2026) — cả lệnh đã chạy, lý do bắt buộc, BE báo ERP hủy cũ + gửi mới.
 export const suaKeHoachTuDsRelease = (lenhId, body) => client.put(`/planning/release-list/lenh/${lenhId}/ke-hoach`, body);
+// Hủy kế hoạch đã gộp vào lệnh đang chạy, GIỮ sản xuất (02/12/2026) — `lenhId` = lệnh NGUỒN (dòng kế hoạch gốc).
+export const huyKeHoachGop = (lenhId, lyDo) => client.post(`/planning/release-list/lenh/${lenhId}/huy-ke-hoach-gop`, { lyDo });
 export const replanBatch = (body) => client.post('/planning/replan/batch', body);
 export const planHistory = (date, q) => client.get('/planning/plan-history', { params: { date, q } });
 

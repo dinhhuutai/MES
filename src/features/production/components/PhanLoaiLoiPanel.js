@@ -50,13 +50,17 @@ export default function PhanLoaiLoiPanel({ open, onClose, data, loaiLoi, bienPha
   const phieu = data?.phieu || null;
 
   // Nạp lại mỗi khi mở tem khác. Đã có phiếu thì đổ dòng cũ ra để SỬA.
+  // 02/12/2026 — phiếu cũ THIẾU so với SL hư hiện tại (OQC trả về ⇒ hàng đạt thành hư, phải phân loại lại): giữ các dòng cũ +
+  //   thêm sẵn 1 dòng SỬA đúng phần thiếu (chưa chọn mã lỗi) ⇒ người phân loại chỉ chọn lỗi / chia lại sửa – hủy rồi Lưu.
   useEffect(() => {
     if (!tem) return;
     if (phieu?.dong?.length) {
-      setDong(phieu.dong.map((d) => ({
+      const cu = phieu.dong.map((d) => ({
         loaiLoiId: d.loai_loi_id, bienPhapId: d.bien_phap_id || '',
         soLuongSua: d.so_luong_sua, soLuongHuy: d.so_luong_huy, ghiChu: d.ghi_chu || '',
-      })));
+      }));
+      const thieu = so(tem.sl_hu) - cu.reduce((s, d) => s + so(d.soLuongSua) + so(d.soLuongHuy), 0);
+      setDong(thieu > 0 ? [...cu, { ...dongMoi(thieu), ghiChu: tem.oqc_tra_ve ? 'OQC trả về' : '' }] : cu);
     } else {
       setDong([dongMoi(so(tem.sl_hu))]);
     }
@@ -153,6 +157,18 @@ export default function PhanLoaiLoiPanel({ open, onClose, data, loaiLoi, bienPha
               </div>
             ))}
           </div>
+
+          {tem.oqc_tra_ve && (
+            <div className="flex items-start gap-2 rounded-control border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+              <Icon name="undo" size={15} className="mt-0.5 shrink-0" />
+              <span>
+                <b>OQC trả về</b>{Number(tem.sl_cho_phan_loai) > 0 ? <> <b>{Number(tem.sl_cho_phan_loai).toLocaleString('vi-VN')} pcs</b></> : null}
+                {tem.tra_ve?.tg ? ` lúc ${fmtDateTime(tem.tra_ve.tg)}` : ''}{tem.tra_ve?.nguoi ? ` (${tem.tra_ve.nguoi})` : ''}
+                {tem.tra_ve?.ly_do ? <> — lý do: <b>{tem.tra_ve.ly_do}</b></> : null}.
+                {' '}Phân loại lại toàn bộ SL hư rồi Lưu — phần sửa mới vào Chờ nhận sửa sau khi lưu.
+              </span>
+            </div>
+          )}
 
           {phieu && (
             <div className="rounded-control bg-primary-wash/50 px-3 py-2 text-xs text-ink-soft">

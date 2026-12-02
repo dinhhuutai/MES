@@ -22,6 +22,9 @@ export const themCongDoanQt = (phanInId, body) => client.post(`${P}/${phanInId}/
 // ERP lỗi không gửi đợt: tạo đợt vải tay (mọi luồng) + đặt vào màn (19/11/2026) — body.xemTruoc = chỉ đọc kế hoạch.
 export const themDotVaiQt = (phanInId, body) => client.post(`${P}/${phanInId}/them-dot-vai`, body);
 export const luiVeTram = (phanInId, lenhId, body) => client.post(`${P}/${phanInId}/lenh/${lenhId}/lui-ve`, body);
+// 02/12/2026: rút 1 đợt khỏi lệnh đang chạy ({ lyDo, huyDot }) · tách 1 kế hoạch đã gộp vào lệnh ra để hủy ({ lyDo }).
+export const rutDotQt = (phanInId, lenhId, dotVaiId, body) => client.post(`${P}/${phanInId}/lenh/${lenhId}/rut-dot/${dotVaiId}`, body);
+export const tachGopQt = (phanInId, lenhId, nguonId, body) => client.post(`${P}/${phanInId}/lenh/${lenhId}/tach-gop/${nguonId}`, body);
 export const huyLeQt = (phanInId, body) => client.post(`${P}/${phanInId}/huy-le`, body);
 export const luuPhanCongQt = (phanInId, phieuId, body) => client.post(`${P}/${phanInId}/phieu/${phieuId}/phan-cong`, body);
 export const huyPhanInQt = (phanInId, lyDo) => client.post(`${P}/${phanInId}/huy`, { lyDo });

@@ -51,9 +51,12 @@ export default function QcTraVePage() {
     ) },
     ...(loai === 'READY' ? [{ key: 'checklist_list', header: 'Checklist rớt', render: (r) =>
       (r.checklist_list || '').split(',').filter(Boolean).map((c) => <Badge key={c} tone="warning" className="mr-1">{c}</Badge>) }] : []),
-    // OQC trả về 2 đích tùy nguồn tem: 15- (từ KCS) → KCS · 17- (đã sửa) → Sửa.
-    ...(loai === 'OQC' ? [{ key: 'loai', header: 'Trả về', render: (r) =>
-      (r.loai === 'OQC_SUA' ? <Badge tone="warning">Sửa</Badge> : <Badge tone="info">KCS</Badge>) }] : []),
+    // OQC trả về theo loại tem: 17 sửa đạt → Sửa · 15 / 17 giao trước → Phân loại lỗi (từ 02/12/2026; cờ cũ 'OQC' → KCS).
+    ...(loai === 'OQC' ? [{ key: 'loai', header: 'Trả về', render: (r) => {
+      if (r.loai === 'OQC_SUA') return <Badge tone="warning">Sửa</Badge>;
+      if (r.loai === 'OQC_PLL') return <Badge tone="danger">Phân loại lỗi</Badge>;
+      return <Badge tone="info">KCS</Badge>;
+    } }] : []),
     { key: 'ly_do', header: 'Lý do', className: 'text-danger', render: (r) => r.ly_do || '—' },
     { key: 'da_xu_ly', header: 'Trạng thái', render: (r) =>
       r.da_xu_ly ? <Badge tone="success">Đã làm lại</Badge> : <Badge tone="warning">Chờ xử lý</Badge> },

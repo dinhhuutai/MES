@@ -175,9 +175,16 @@ export default function GiaCongPage() {
   }, [rows]);
   const filtered = useMemo(() => filterRows(rowsPhan, filters, FILTER_FIELDS), [rowsPhan, filters]);
 
-  const printVe = async (r) => {
-    try { await printGiaCongVeTem(buildVeLabel(r)); }
-    catch (e) { show(e.message || 'In tem thất bại', 'error'); }
+  // In tem TH VỀ từ Lịch sử gia công — 1 dòng hoặc NHIỀU dòng đã tích (02/12/2026, người dùng: "chọn 2 tem in ra tới 4 tem —
+  //   phải giống Sửa với giao trước"): mỗi TỜ 2 TEM KHÁC NHAU (dòng 1 trái · dòng 2 phải, 3–4 sang tờ sau; số lẻ ⇒ tờ cuối 2 nhãn
+  //   giống nhau), mọi tờ trong 1 cửa sổ mở sẵn ngay trong cú bấm. Trả true khi đã đưa ra cửa sổ in.
+  const printVe = async (rs) => {
+    const ds = (Array.isArray(rs) ? rs : [rs]).filter(Boolean);
+    if (!ds.length) return false;
+    let w;
+    try { w = moSanCuaSoIn(); } catch (e) { show(e.message, 'error'); return false; }
+    try { await printGiaCongVeTem(ds.map(buildVeLabel), w); return true; }
+    catch (e) { dongCuaSoIn(w); show(e.message || 'In tem thất bại', 'error'); return false; }
   };
 
   // Chuỗi khóa ổn định của bộ lọc (đưa vào deps thay cho object — tránh vòng tải lại vô hạn).

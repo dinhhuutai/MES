@@ -6,7 +6,7 @@ import Icon from './Icon';
 import Toast from './Toast';
 import exportPanelExcel from './exportPanelExcel';
 import useToast from '../../hooks/useToast';
-import { ngayLocalISO } from '../../utils/format';
+import { ngayLocalISO, fmtNum } from '../../utils/format';
 import { khopTungTu } from '../../utils/timKiem';
 import NgayInput from './NgayInput';
 import CodePhanCongDoan, { paCuaDong } from './CodePhanCongDoan';
@@ -78,6 +78,7 @@ export default function HistoryPanel({ open, onClose, title = 'Lịch sử', fet
   const dsHanhDong = useMemo(() => [...new Set(rows.map((r) => r.hanh_dong).filter(Boolean))].sort(), [rows]);
   const coPin = useMemo(() => rows.some(coThongTinPin), [rows]);
   const coTem17 = useMemo(() => rows.some((r) => r.tem_17), [rows]);
+  const coSlTest = useMemo(() => rows.some((r) => r.sl_test != null), [rows]);
   const truongLoc = useMemo(() => (coPin ? [...COT_PHAN_IN, ...TRUONG_LOC] : TRUONG_LOC), [coPin]);
   const viewRows = useMemo(() => rows.filter((r) => {
     if (hanhDong && r.hanh_dong !== hanhDong) return false;
@@ -143,6 +144,8 @@ export default function HistoryPanel({ open, onClose, title = 'Lịch sử', fet
     // Cột TEM 17 (27/11/2026): fetcher trả `tem_17` (Sửa: tem 17 sửa đạt của lượt · KCS: tem 17 giao trước) ⇒ thấy nhãn
     //   16 / tem 15 thành tem 17 nào. Không dòng nào có ⇒ ẩn cột.
     ...(coTem17 ? [{ key: 'tem_17', header: 'Tem 17', className: 'whitespace-nowrap tabular-nums', render: (r) => r.tem_17 || '—' }] : []),
+    // Cột SL TEST RUN (02/12/2026): fetcher trả `sl_test` (Lịch sử Test Run — Σ SL các lần test tính tới lượt đó). Không dòng nào có ⇒ ẩn.
+    ...(coSlTest ? [{ key: 'sl_test', header: 'SL test run', className: 'text-right tabular-nums', render: (r) => (r.sl_test != null ? fmtNum(r.sl_test) : '—') }] : []),
     { key: 'chi_tiet', header: 'Chi tiết', render: (r) => r.chi_tiet || '—' },
     ...them,
   ];
@@ -160,6 +163,7 @@ export default function HistoryPanel({ open, onClose, title = 'Lịch sử', fet
           { header: 'Hành động', value: (r) => r.hanh_dong || '' },
           { header: 'Đối tượng', value: (r) => r.doi_tuong || '' },
           ...(coTem17 ? [{ header: 'Tem 17', value: (r) => r.tem_17 || '' }] : []),
+          ...(coSlTest ? [{ header: 'SL test run', value: (r) => (r.sl_test != null ? Number(r.sl_test) : ''), num: true }] : []),
           { header: 'Chi tiết', value: (r) => r.chi_tiet || '' },
         ],
         rows: viewRows,

@@ -33,7 +33,10 @@ export const getTemLabel = (temId, dotVaiId) =>
 export const getVaiTem = (temId) => client.get(`/production/tem/${temId}/vai`);
 export const suaVaiTem = (temId, body) => client.put(`/production/tem/${temId}/vai`, body);
 export const getTemLogs = (phieuId) => client.get(`/production/phieu/${phieuId}/tem-logs`);
-export const finishRun = (phieuId) => client.post(`/production/phieu/${phieuId}/finish`);
+// `phan` ('SL' | 'BS', 02/12/2026) = Chạy hoàn tất 1 PHẦN của lệnh lẫn số lượng + bổ sung. ⚠ CHỈ gửi khi BE đã có bản này
+//   (`getRun().phan_sl_bs`) — BE cũ bỏ qua body ⇒ hoàn tất CẢ phiếu.
+export const finishRun = (phieuId, phan = null) => client.post(`/production/phieu/${phieuId}/finish`, phan ? { phan } : {});
+export const moLaiPhanChay = (phieuId, phan, lyDo) => client.post(`/production/phieu/${phieuId}/mo-lai-phan`, { phan, lyDo });
 // `gioBd`/`gioKt` dạng 'HH:MM' (tùy chọn) — giờ ngừng / hoạt động lại nhập tay; bỏ trống = giờ hệ thống.
 // `lyDoId` = lý do chọn từ danh mục (mig 076); `lyDo` = ghi chú thêm / lý do gõ tay.
 // `gioKt` (tùy chọn): ghi LUÔN giờ kết thúc ngay lúc tạo — bản ghi vào thẳng "đã hoạt động lại".

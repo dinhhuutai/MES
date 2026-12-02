@@ -30,6 +30,9 @@ import ChipTabs from '../../../components/common/ChipTabs';
 import Badge from '../../../components/common/Badge';
 import { CongDoanDuoiTem } from '../../../components/common/CodePhanCongDoan';
 import NgayInput from '../../../components/common/NgayInput';
+import TraVeBadge from '../../../components/common/TraVeBadge';
+import KhoiTraVeTrenDau, { cotKhoiTraVe } from '../../../components/common/KhoiTraVeTrenDau';
+import TraVeListModal, { TraVeListButton, TRA_VE_THEO_MAN } from '../../../components/common/TraVeListModal';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PHÂN LOẠI LỖI (mig 075) — module Sản xuất, dưới KCS.
@@ -53,8 +56,13 @@ const TEN_TT = { CHUA: 'chưa phân loại', DA: 'đã phân loại' };
 const O_MA = 'h-11 w-full rounded-input border border-line bg-surface px-3.5 text-base md:text-sm outline-none focus:border-primary';
 // Tối đa số tem tích để phân loại 1 lượt (27/10/2026, như KCS) — mỗi tem 1 lần gọi lưu tuần tự.
 const TOI_DA_TICH = 100;
-// Chỉ tem CHƯA phân loại + có hàng hư mới tích được (tem đã phân loại sửa lại từng tem trong panel).
-const tichDuoc = (r) => !r.da_phan_loai && !!r.tem_id && slHuCua(r) > 0;
+// Chỉ tem CHƯA CÓ PHIẾU + có hàng hư mới tích được (tem đã có phiếu — kể cả tem OQC trả về phải phân loại lại — sửa từng tem
+//   trong panel để giữ các dòng lỗi cũ; tích nhiều tem sẽ ghi đè phiếu bằng 1 dòng).
+const tichDuoc = (r) => !r.da_phan_loai && !r.co_phieu && !!r.tem_id && slHuCua(r) > 0;
+// OQC TRẢ VỀ ⇒ PHÂN LOẠI LỖI (02/12/2026, người dùng: "OQC trả về KCS thì đưa tới phân loại lỗi để phân loại lỗi lại"): BE gắn
+//   `oqc_tra_ve` + `tra_ve` (lý do / người / giờ) + `sl_cho_phan_loai` (phần hư chưa nằm trong phiếu). Tem này hiện MỌI ngày, lên
+//   khối "OQC trả về" trên đầu; lưu phân loại (Σ = toàn bộ hư) là cờ tắt, phần sửa mới vào Chờ nhận sửa.
+const biOqcTraVe = (r) => !!(r && r.oqc_tra_ve);
 
 // Thanh phụ trợ của bảng "Tích tem": mã lỗi / biện pháp chung + Tất cả SỬA / HỦY (như modal phân loại nhiều tem).
 //   Tem có NHIỀU dòng lỗi (`so > 1`): mã lỗi chung chỉ điền dòng chưa có mã (không đẻ trùng mã trong 1 tem); Tất cả SỬA /
@@ -123,6 +131,7 @@ export default function PhanLoaiLoiPage() {
   const daTich = useMemo(() => new Set(tich.map((r) => r.tem_id)), [tich]);
   const [nhieuOpen, setNhieuOpen] = useState(false);
   const [tichTemOpen, setTichTemOpen] = useState(false); // bảng "Tích tem" — quét + nhập nhiều tem theo dòng
+  const [traVeOpen, setTraVeOpen] = useState(false); // modal "Danh sách trả về" (OQC trả về Phân loại lỗi, 02/12/2026)
   const [vuaQuet, setVuaQuet] = useState(null);
   const tichTrang = rows.filter(tichDuoc);
   const tichHetTrang = tichTrang.length > 0 && tichTrang.every((r) => daTich.has(r.tem_id));
@@ -195,7 +204,7 @@ export default function PhanLoaiLoiPage() {
     const data = await traTem(code);
     if (data?.tem) {
       const t = data.tem;
-      setVuaQuet({ ma: code, tone: 'ok', chu: `Mở phân loại ${temCode(t.ma_tem, 16)} · ${t.ma_phan || t.ma_hang || ''} · hư ${Number(t.sl_hu) || 0}${data.phieu ? ' · đã phân loại (sửa lại)' : ''}` });
+      setVuaQuet({ ma: code, tone: 'ok', chu: `Mở phân loại ${temCode(t.ma_tem, 16)} · ${t.ma_phan || t.ma_hang || ''} · hư ${Number(t.sl_hu) || 0}${biOqcTraVe(t) ? ' · OQC trả về — phân loại lại' : data.phieu ? ' · đã phân loại (sửa lại)' : ''}` });
     } else {
       setVuaQuet({ ma: code, tone: 'loi', chu: 'Không tìm thấy tem để phân loại' });
       oTim.datConTro();
@@ -232,7 +241,11 @@ export default function PhanLoaiLoiPage() {
     const res = await traTemPhanLoai(code);
     const { tem, phieu } = res.data || {};
     if (!tem) return { loi: 'Không tìm thấy tem' };
-    if (phieu) return { loi: `Tem ${temCode(tem.ma_tem, 16)} đã phân loại — bấm dòng ở danh sách để sửa` };
+    if (phieu) {
+      return { loi: biOqcTraVe(tem)
+        ? `Tem ${temCode(tem.ma_tem, 16)} bị OQC trả về, đã có phiếu cũ — bấm dòng ở khối "OQC trả về" để phân loại thêm`
+        : `Tem ${temCode(tem.ma_tem, 16)} đã phân loại — bấm dòng ở danh sách để sửa` };
+    }
     if (slHuCua(tem) <= 0) return { loi: `Tem ${temCode(tem.ma_tem, 16)} KCS chưa ghi hư — không có gì để phân loại` };
     return { row: tem };
   };
@@ -284,6 +297,8 @@ export default function PhanLoaiLoiPage() {
             value: (r) => (r.tg_kcs ? new Date(r.tg_kcs).toLocaleString('vi-VN') : '') },
           { header: 'Giờ phân loại', width: 20, center: true,
             value: (r) => (r.created_date ? new Date(r.created_date).toLocaleString('vi-VN') : 'Chưa phân loại lỗi') },
+          { header: 'OQC trả về', width: 36,
+            value: (r) => (biOqcTraVe(r) ? [`Chờ phân loại lại ${Number(r.sl_cho_phan_loai) || 0} pcs`, r.tra_ve?.ly_do].filter(Boolean).join(' — ') : '') },
           ...cotTemChung((r) => temCode(r.ma_tem, 16)),
           { header: 'SL in', width: 12, num: true, value: (r) => (r.so_luong == null ? null : Number(r.so_luong)) },
           { header: 'Đạt', width: 10, num: true, value: (r) => Number(r.sl_kcs_dat) || 0 },
@@ -314,8 +329,19 @@ export default function PhanLoaiLoiPage() {
       ) : null) }] : []),
     { key: 'tg_kcs', header: 'Giờ KCS', render: (r) => fmtDateTime(r.tg_kcs), width: 130 },
     { key: 'created_date', header: 'Giờ phân loại', width: 150,
-      render: (r) => (r.created_date ? fmtDateTime(r.created_date)
-        : <Badge tone="warning">Chưa phân loại lỗi</Badge>) },
+      render: (r) => {
+        if (biOqcTraVe(r)) {
+          const n = Number(r.sl_cho_phan_loai) || 0;
+          return (
+            <div className="space-y-1">
+              <TraVeBadge data={r.tra_ve || 'OQC trả về'} nguon="OQC"
+                label={`OQC trả về${n > 0 ? ` ${n.toLocaleString('vi-VN')} pcs` : ''} — phân loại lại`} />
+              {r.created_date && <div className="text-xs text-ink-soft">Phiếu cũ {fmtDateTime(r.created_date)}</div>}
+            </div>
+          );
+        }
+        return r.created_date ? fmtDateTime(r.created_date) : <Badge tone="warning">Chưa phân loại lỗi</Badge>;
+      } },
     {
       key: '_kh_don', header: 'Khách hàng · Đơn hàng',
       render: (r) => (<><div className="text-ink">{r.ten_khach_hang || '—'}</div>
@@ -341,8 +367,11 @@ export default function PhanLoaiLoiPage() {
     { key: '_cac_loi', header: 'Lỗi đã phân loại', render: (r) => <span className="text-xs text-ink-soft">{r.cac_loi || '—'}</span> },
     { header: 'Người nhập', key: 'nguoi' },
     // Tem đã xác nhận Sửa (còn hiệu lực) ⇒ không hủy phân loại — phải hủy xác nhận Sửa trước (BE 409 DA_XAC_NHAN_SUA).
-    ...huyLs.taoCot((r) => !!r.da_phan_loai && !!r.tem_id && !(Number(r.sl_da_xac_nhan_sua) > 0)),
+    ...huyLs.taoCot((r) => !!(r.co_phieu ?? r.da_phan_loai) && !!r.tem_id && !(Number(r.sl_da_xac_nhan_sua) > 0)),
   ];
+  // Tem bị OQC trả về lên khối riêng trên đầu (như KCS / Sửa), rời bảng chính.
+  const traVeRows = rows.filter(biOqcTraVe);
+  const viewRows = rows.filter((r) => !biOqcTraVe(r));
 
   return (
     <div>
@@ -365,6 +394,7 @@ export default function PhanLoaiLoiPage() {
         {ngay && /^\d{9,12}$/.test(String(search || '').trim()) && (
           <span className="text-xs text-primary">Đang tìm mã tem ở mọi ngày</span>
         )}
+        <TraVeListButton onClick={() => setTraVeOpen(true)} />
         <Button chiXemOk variant="secondary" icon="download" onClick={doExcel}
           loading={dangXuat} disabled={!total}>Excel ({total})</Button>
         <Button icon="plus" onClick={() => { setMoThem(true); setMaNhap(''); }}>Thêm</Button>
@@ -373,7 +403,11 @@ export default function PhanLoaiLoiPage() {
 
       <ChipTabs tabs={TT_TABS} value={tinhTrang} counts={dem}
         onChange={(v) => { setTinhTrang(v); setPage(1); }} />
-      <DataTable columns={columns} rows={rows} loading={loading} pageSize={0}
+      <KhoiTraVeTrenDau tieuDe="OQC trả về — phân loại lại" so={traVeRows.length}>
+        <DataTable columns={cotKhoiTraVe(columns)} rows={traVeRows} pageSize={0}
+          onRowClick={(r) => traTem(r.ma_tem)} rowClassName={() => 'bg-amber-50/60 dark:bg-amber-950/20'} />
+      </KhoiTraVeTrenDau>
+      <DataTable columns={columns} rows={viewRows} loading={loading} pageSize={0}
         onRowClick={(r) => traTem(r.ma_tem)}
         rowClassName={(r) => (r.da_phan_loai ? '' : 'bg-amber-50/60 dark:bg-amber-950/20')}
         emptyText={/^\d{9,12}$/.test(String(search || '').trim()) ? 'Không có tem nào khớp mã này (đã tìm mọi ngày)'
@@ -418,6 +452,8 @@ export default function PhanLoaiLoiPage() {
         nhom={nhomPll} onXong={sauTichTem} hangDoi={hangDoiPll}
         phuTro={(p) => <ChungPll optLoi={optLoi} optBP={optBP} {...p} />} />
 
+      <TraVeListModal open={traVeOpen} onClose={() => setTraVeOpen(false)}
+        tenMan="Phân loại lỗi" loais={TRA_VE_THEO_MAN.SX_PHAN_LOAI_LOI} tenFile="tra-ve-phan-loai-loi" />
       {huyLs.modal}
       <Toast toast={toast} />
     </div>

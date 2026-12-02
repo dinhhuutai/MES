@@ -86,15 +86,19 @@ const temHuyDuoc = (r) => TEM_CHUA_KIEM.includes(r.trang_thai) && !r.da_kiem;
 //   tính năng) — chỉ admin ('*') còn Sửa · Hủy · Mở lại · sửa vải hủy/thiếu. Ở đây chỉ ẩn nút; chốt chặn thật ở backend
 //   (`utils/khoaTem.js`, 403 TEM_DA_KHOA). In lại tờ tem vẫn mở.
 // 18/11/2026 — KHÓA / MỞ KHÓA TAY THEO TỪNG TEM (chỉ admin, nút ở cột thao tác): `khoa_tay` = lần bấm mới nhất
-//   { hd: 'KHOA_TEM' | 'MO_KHOA_TEM', luc, boi, ly_do } — thắng khóa tự động; mở khóa giữ tới khi admin khóa lại.
+//   { hd: 'KHOA_TEM' | 'MO_KHOA_TEM', luc, boi, ly_do } — thắng khóa tự động. 02/12/2026: mở khóa chỉ hiệu lực 1 ngày rồi TỰ
+//   KHÓA LẠI (`khoa_luc` = mốc tự khóa lại do backend tính — `utils/khoaTem.js`).
 const khoaTayCua = (r) => (r.khoa_tay && r.khoa_tay.hd ? r.khoa_tay : null);
 const vetTay = (k) => `admin ${k.boi || '?'}${k.luc ? ` lúc ${fmtDateTime(k.luc)}` : ''}${k.ly_do ? ` (${k.ly_do})` : ''}`;
 const NHAN_KHOA = (r) => {
   const k = khoaTayCua(r);
   if (k && k.hd === 'KHOA_TEM') return `Tem bị khóa bởi ${vetTay(k)} — chỉ admin mới sửa / hủy / mở lại`;
+  if (k && k.hd === 'MO_KHOA_TEM') {
+    return `Tem được mở khóa bởi ${vetTay(k)}, quá 1 ngày nên đã tự khóa lại${r.khoa_luc ? ` từ ${fmtDateTime(r.khoa_luc)}` : ''} — chỉ admin mới sửa / hủy / mở lại`;
+  }
   return `Tem in quá 2 ngày nên đã khóa${r.khoa_luc ? ` từ ${fmtDateTime(r.khoa_luc)}` : ''} — chỉ admin mới sửa / hủy / mở lại`;
 };
-const NHAN_MO_KHOA = (r) => `Tem được mở khóa bởi ${vetTay(khoaTayCua(r))} — ai có quyền sản xuất cũng sửa / hủy được tới khi admin khóa lại`;
+const NHAN_MO_KHOA = (r) => `Tem được mở khóa bởi ${vetTay(khoaTayCua(r))} — ai có quyền sản xuất cũng sửa / hủy được tới ${r.khoa_luc ? fmtDateTime(r.khoa_luc) : 'khi tự khóa lại'} (mở khóa hiệu lực 1 ngày rồi tự khóa lại)`;
 function DauKhoa({ r }) {
   if (r.da_khoa) {
     return (
@@ -313,7 +317,7 @@ export default function DanhSachTemView({
     try {
       await datKhoaTem([r.id], khoa);
       show(khoa ? `Đã khóa tem ${r.ma_tem} — chỉ admin sửa / hủy được`
-        : `Đã mở khóa tem ${r.ma_tem} — xưởng sửa / hủy được tới khi khóa lại`);
+        : `Đã mở khóa tem ${r.ma_tem} — xưởng sửa / hủy được trong 1 ngày, sau đó tự khóa lại`);
       setTem((t) => (t && t.id === r.id ? null : t));
       load();
     } catch (e) { show(e.message || 'Khóa / mở khóa tem thất bại', 'error'); }
@@ -321,7 +325,7 @@ export default function DanhSachTemView({
   };
   const nutKhoa = (r) => (laAdmin ? (
     <Button variant="ghost" className="px-2 py-1 text-xs" loading={dangKhoa === r.id}
-      title={r.da_khoa ? 'Mở khóa tem này — người có quyền sản xuất sửa / hủy được tới khi khóa lại'
+      title={r.da_khoa ? 'Mở khóa tem này — người có quyền sản xuất sửa / hủy được trong 1 ngày, sau đó tự khóa lại'
         : 'Khóa tem này — chỉ admin sửa / hủy / mở lại được'}
       onClick={(e) => { e.stopPropagation(); doiKhoa(r); }}>
       <span className="inline-flex items-center gap-1">

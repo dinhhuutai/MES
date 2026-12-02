@@ -13,7 +13,7 @@ import { laChuyenGiaCong } from '../../planning/utils/chuyenGiaCong';
 import BtpKeHoachField, { btpBanDau, btpGuiDi } from '../../planning/components/BtpKeHoachField';
 import DinhMucField, { chuanDinhMuc } from '../../planning/components/DinhMucField';
 import {
-  luiVeTram, huyLeQt, luuPhanCongQt, getKeHoachLenhQt, suaKeHoachLenhQt, suaKeHoachTamQt,
+  luiVeTram, huyLeQt, luuPhanCongQt, getKeHoachLenhQt, suaKeHoachLenhQt, suaKeHoachTamQt, rutDotQt, tachGopQt,
 } from '../../../services/quanTriPhanInService';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -68,7 +68,65 @@ function dongXacNhan(tc, temIds) {
   return out.sort((a, b) => new Date(a.tg || 0) - new Date(b.tg || 0));
 }
 
-function KhoiLenh({ tc, lenh, onLuiVe, onHuyLe, onPhanCong, onSuaKeHoach }) {
+// ĐỢT VẢI TRONG LỆNH + KẾ HOẠCH ĐÃ GỘP VÀO LỆNH (02/12/2026, người dùng: "đã xác nhận chạy / đang chạy thì cho admin hủy đợt vải hoặc
+//   lệnh từ Release 1; nhiều đợt vải gộp vào hay nhiều lệnh thì cho tách ra để hủy"). Rút 1 đợt / tách 1 kế hoạch ⇒ lệnh vẫn chạy với
+//   phần còn lại (không dưới SL đã in), phần rút ra về lại Release 1. Cả lệnh về Release 1 = nút "Lùi về trạm… → Release 1".
+//   BE `phaninadmin.service rutDot / tachGop`; dữ liệu `tc.lenh_dot` + `tc.gop[lenhId]` (`keHoachGoc.cayGop`).
+function KhoiRutTach({ tc, lenh, onRutTach }) {
+  const dots = (tc.lenh_dot || []).filter((d) => d.lenh_id === lenh.id);
+  const gop = ((tc.gop || {})[lenh.id]) || [];
+  const maLenh = new Map([[lenh.id, lenh.ma_lenh_san_xuat], ...gop.map((g) => [g.id, g.ma_lenh])]);
+  if (dots.length < 2 && !gop.length) return null;
+  return (
+    <div className="mb-3 grid gap-3 lg:grid-cols-2">
+      {dots.length >= 2 && (
+        <div className="overflow-x-auto rounded-control border border-line p-2">
+          <div className="mb-1 text-xs font-semibold text-ink-soft">Đợt vải trong lệnh ({dots.length}) — rút 1 đợt ra, lệnh chạy tiếp phần còn lại</div>
+          <table className="w-full">
+            <thead><tr className="border-b border-line">{['Đợt vải', 'SL trong lệnh', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {dots.map((d) => (
+                <tr key={d.dot_vai_ve_id} className="border-b border-line/50">
+                  <td className={`${td} text-xs`}>{d.ma_dot_vai}{d.ma_loai_dot_vai === 'BO_SUNG' && <Badge tone="warning" className="ml-1">BS</Badge>}
+                    {(tc.lenh_dot || []).some((x) => x.dot_vai_ve_id === d.dot_vai_ve_id && x.lenh_id !== lenh.id) && <div className="text-ink-soft">còn ở lệnh khác</div>}</td>
+                  <td className={`${td} tabular-nums`}>{fmtNum(d.so_luong)}</td>
+                  <td className={`${td} text-right`}>
+                    <NutHuy onClick={() => onRutTach({ kieu: 'RUT', lenh, dot: d, lyDo: '', huyDot: false })}>Rút / hủy đợt</NutHuy>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {gop.length > 0 && (
+        <div className="overflow-x-auto rounded-control border border-line p-2">
+          <div className="mb-1 text-xs font-semibold text-ink-soft">Kế hoạch đã gộp vào lệnh ({gop.length}) — tách 1 kế hoạch ra để hủy</div>
+          <table className="w-full">
+            <thead><tr className="border-b border-line">{['Kế hoạch (lệnh)', 'Ngày KH', 'SL', ''].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+            <tbody>
+              {gop.map((g) => (
+                <tr key={g.id} className="border-b border-line/50">
+                  <td className={`${td} text-xs`}>{g.ma_lenh}
+                    {g.duong.length > 1 && <div className="text-ink-soft">gộp qua {g.duong.slice(0, -1).map((x) => maLenh.get(x) || '?').join(' → ')}</div>}</td>
+                  <td className={`${td} text-xs`}>{g.ngay_ke_hoach ? fmtDate(g.ngay_ke_hoach) : '—'}</td>
+                  <td className={`${td} tabular-nums`}>{fmtNum(g.sl)}</td>
+                  <td className={`${td} text-right`}>
+                    {g.la_la
+                      ? <NutHuy onClick={() => onRutTach({ kieu: 'TACH', lenh, nguon: g, lyDo: '' })}>Tách & hủy</NutHuy>
+                      : <span className="text-xs text-ink-soft" title="Còn kế hoạch khác gộp vào kế hoạch này — tách các kế hoạch đó trước">tách kế hoạch con trước</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function KhoiLenh({ tc, lenh, onLuiVe, onHuyLe, onPhanCong, onSuaKeHoach, onRutTach }) {
   const phieu = tc.phieu.filter((p) => p.lenh_san_xuat_id === lenh.id);
   const tems = tc.tem.filter((t) => t.lenh_san_xuat_id === lenh.id);
   const temSong = new Set(tems.filter((t) => t.trang_thai !== 'HUY').map((t) => t.id));
@@ -98,6 +156,7 @@ function KhoiLenh({ tc, lenh, onLuiVe, onHuyLe, onPhanCong, onSuaKeHoach }) {
         <span>Giờ KH <b className="text-ink">{khoangGio(lenh.tg_bd_kh, lenh.tg_kt_kh) || '—'}</b></span>
         <span>Thợ in KH <b className="text-ink">{lenh.tho_in_kh || '—'}</b></span>
       </div>
+      {onRutTach && <KhoiRutTach tc={tc} lenh={lenh} onRutTach={onRutTach} />}
 
       {tests.length > 0 && (
         <div className="mb-3">
@@ -226,7 +285,7 @@ function KhoiKeHoachTam({ ds, onSuaKeHoach }) {
   );
 }
 
-export function ToanCanhLenh({ tc, onLuiVe, onHuyLe, onPhanCong, onSuaKeHoach }) {
+export function ToanCanhLenh({ tc, onLuiVe, onHuyLe, onPhanCong, onSuaKeHoach, onRutTach }) {
   const coLenh = !!(tc && tc.lenh && tc.lenh.length);
   const kht = (tc && tc.ke_hoach_tam) || [];
   if (!coLenh && !kht.length) return null;
@@ -235,9 +294,66 @@ export function ToanCanhLenh({ tc, onLuiVe, onHuyLe, onPhanCong, onSuaKeHoach })
       {kht.length > 0 && <KhoiKeHoachTam ds={kht} onSuaKeHoach={onSuaKeHoach} />}
       {coLenh && <h3 className="text-sm font-semibold text-ink">Lệnh · phiếu · tem · xác nhận ({tc.lenh.length} lệnh)</h3>}
       {coLenh && tc.lenh.map((l) => (
-        <KhoiLenh key={l.id} tc={tc} lenh={l} onLuiVe={onLuiVe} onHuyLe={onHuyLe} onPhanCong={onPhanCong} onSuaKeHoach={onSuaKeHoach} />
+        <KhoiLenh key={l.id} tc={tc} lenh={l} onLuiVe={onLuiVe} onHuyLe={onHuyLe} onPhanCong={onPhanCong} onSuaKeHoach={onSuaKeHoach}
+          onRutTach={onRutTach} />
       ))}
     </div>
+  );
+}
+
+// ─── Modal RÚT ĐỢT / TÁCH KẾ HOẠCH GỘP (02/12/2026) ──────────────────────────────────────────────────────────
+// `viec` = { kieu: 'RUT', lenh, dot, lyDo, huyDot } | { kieu: 'TACH', lenh, nguon, lyDo }. Lý do bắt buộc.
+export function RutTachModal({ phanInId, viec, onClose, onDone, show }) {
+  const [f, setF] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setF(viec ? { lyDo: '', huyDot: false } : null); }, [viec]);
+  if (!viec || !f) return null;
+  const laRut = viec.kieu === 'RUT';
+  const tieuDe = laRut
+    ? `Rút đợt ${viec.dot.ma_dot_vai} khỏi lệnh ${viec.lenh.ma_lenh_san_xuat}`
+    : `Tách kế hoạch ${viec.nguon.ma_lenh} khỏi lệnh ${viec.lenh.ma_lenh_san_xuat}`;
+  const sl = laRut ? viec.dot.so_luong : viec.nguon.sl;
+  const chay = async () => {
+    if (!f.lyDo.trim()) { show('Nhập lý do', 'error'); return; }
+    setBusy(true);
+    try {
+      const r = laRut
+        ? await rutDotQt(phanInId, viec.lenh.id, viec.dot.dot_vai_ve_id, { lyDo: f.lyDo.trim(), huyDot: f.huyDot })
+        : await tachGopQt(phanInId, viec.lenh.id, viec.nguon.id, { lyDo: f.lyDo.trim() });
+      show(r.message || 'Đã thực hiện', laRut && f.huyDot && !r.data?.da_huy_dot ? 'error' : 'success');
+      onDone();
+    } catch (e) { show(e.message || 'Thất bại', 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open={!!viec} onClose={() => (busy ? null : onClose())} size="md" title={tieuDe}
+      footer={(
+        <>
+          <Button chiXemOk variant="secondary" onClick={onClose} disabled={busy}>Đóng</Button>
+          <Button variant="danger" loading={busy} disabled={!f.lyDo.trim()} onClick={chay}>{laRut ? (f.huyDot ? 'Rút & hủy đợt' : 'Rút đợt') : 'Tách & hủy kế hoạch'}</Button>
+        </>
+      )}>
+      <div className="space-y-3">
+        <div className="rounded-control bg-surface-muted px-3 py-2 text-sm text-ink-soft">
+          Lệnh <b className="text-ink">{viec.lenh.ma_lenh_san_xuat}</b> ({TEN_TT_LENH[viec.lenh.trang_thai] || viec.lenh.trang_thai}) · SL release
+          {' '}<b className="text-ink">{fmtNum(viec.lenh.so_luong_release)}</b> → <b className="text-ink">{fmtNum(Number(viec.lenh.so_luong_release) - Number(sl || 0))}</b>
+        </div>
+        <p className="text-sm text-ink-soft">
+          {laRut
+            ? <>Đợt <b>{viec.dot.ma_dot_vai}</b> ({fmtNum(sl)}) rời khỏi lệnh — đợt có lại "còn release" ở <b>Release 1</b>.</>
+            : <>Kế hoạch <b>{viec.nguon.ma_lenh}</b>{viec.nguon.ngay_ke_hoach ? ` (KH ${fmtDate(viec.nguon.ngay_ke_hoach)})` : ''} ({fmtNum(sl)}) bị hủy — Danh sách release hết dòng của nó, vải về lại <b>Release 1</b>.</>}
+          {' '}Lệnh vẫn chạy phần còn lại, tem giữ nguyên (bị chặn nếu SL còn lại nhỏ hơn SL đã in). Lưu xong hệ thống gửi lại kế hoạch lệnh sang ERP.
+        </p>
+        {laRut && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={f.huyDot} onChange={(e) => setF((x) => ({ ...x, huyDot: e.target.checked }))} />
+            <span>Hủy luôn đợt vải sau khi rút (xóa mềm — mở lại được; không hủy được nếu đợt còn ở lệnh khác)</span>
+          </label>
+        )}
+        <Field label="Lý do" required>
+          <Textarea rows={2} autoFocus value={f.lyDo} onChange={(e) => setF((x) => ({ ...x, lyDo: e.target.value }))} />
+        </Field>
+      </div>
+    </Modal>
   );
 }
 
@@ -299,12 +415,16 @@ export function KeHoachModal({ phanInId, muc, chuyen, users, onClose, onDone, sh
   const dsChuyen = useMemo(() => (daChay ? (chuyen || []).filter((c) => !laChuyenGiaCong(chuyen, c.id)) : (chuyen || [])), [chuyen, daChay]);
   if (!muc || !f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const slSai = laLenh && dsDot.some((d) => {
+  // 02/12/2026: TỪNG đợt được = 0 (rút đợt khỏi lệnh — đợt có lại "còn release"), TỔNG cả lệnh phải > 0 (gương BE `replan`
+  //   422 `TONG_SL_0`; bỏ cả lệnh thì Hủy lệnh sản xuất).
+  const slSaiDot = laLenh && dsDot.some((d) => {
     const v = f.slRelease[d.dot_vai_id];
     const n = Number(v);
-    return v === '' || v == null || !Number.isInteger(n) || n <= 0 || n > d.toi_da;
+    return v === '' || v == null || !Number.isInteger(n) || n < 0 || n > d.toi_da;
   });
   const tongSl = dsDot.reduce((a, d) => a + (Number(f.slRelease[d.dot_vai_id]) || 0), 0);
+  const tongSai = laLenh && dsDot.length > 0 && !slSaiDot && tongSl <= 0;
+  const slSai = slSaiDot || tongSai;
 
   const luu = async () => {
     if (!String(f.lyDo).trim()) { show('Nhập lý do', 'error'); return; }
@@ -375,12 +495,16 @@ export function KeHoachModal({ phanInId, muc, chuyen, users, onClose, onDone, sh
                     </div>
                   </div>
                   <div className="w-28 shrink-0">
-                    <Input type="number" min={1} max={d.toi_da} value={f.slRelease[d.dot_vai_id] ?? ''}
+                    <Input type="number" min={0} max={d.toi_da} value={f.slRelease[d.dot_vai_id] ?? ''}
                       onChange={(e) => setF((x) => ({ ...x, slRelease: { ...x.slRelease, [d.dot_vai_id]: e.target.value } }))} />
                   </div>
                 </div>
               ))}
-              {slSai && <div className="text-xs font-medium text-danger">Có đợt để trống hoặc vượt mức tối đa.</div>}
+              {slSaiDot && <div className="text-xs font-medium text-danger">Có đợt để trống hoặc vượt mức tối đa.</div>}
+              {tongSai && <div className="text-xs font-medium text-danger">Tổng SL release phải lớn hơn 0 — muốn bỏ cả lệnh thì dùng Hủy lệnh.</div>}
+              {!slSai && dsDot.some((d) => Number(f.slRelease[d.dot_vai_id]) === 0 && d.so_luong > 0) && (
+                <div className="text-xs text-ink-soft">Đợt để 0 sẽ rút khỏi lệnh này — đợt đó có lại "còn release" ở Release 1.</div>
+              )}
             </div>
           )
         ) : (

@@ -44,6 +44,9 @@ const LOAI = {
 // Dòng NHẬN HÀNG có nút "In tem" (tem TH VỀ, đầu 13) + nút "Hủy" (14/10/2026): nhập lý do ⇒ backend hủy tem 13
 // (SL trả lại cho lệnh gia công) rồi báo ERP hủy phiếu theo IDMES. Chỉ hiện khi tem còn sống và CHƯA qua OQC / giao.
 // `onChanged` = trang cha tải lại bảng Gia công sau khi hủy.
+// ⚠ Ô TÍCH + "In tem (N)" (02/12/2026, người dùng: "chọn 2 tem để in thì in ra tới 4 tem — phải giống của Sửa với giao trước"):
+//   nút In tem từng dòng in 1 TỜ = 2 nhãn GIỐNG NHAU của 1 tem; tích nhiều dòng rồi bấm "In tem (N)" ⇒ mỗi tờ 2 TEM KHÁC NHAU
+//   (dòng 1 trái · dòng 2 phải…, thứ tự theo bảng). `onPrint(row | rows)` trả Promise<bool> (true = đã in ⇒ bỏ tích).
 export default function GiaCongHistoryPanel({ open, onClose, onPrint, onChanged }) {
   const { toast, show } = useToast();
   const { can } = usePermissions();
@@ -72,8 +75,31 @@ export default function GiaCongHistoryPanel({ open, onClose, onPrint, onChanged 
   const onPrintRef = useRef(onPrint);
   onPrintRef.current = onPrint;
 
+  // Ô tích chọn dòng NHẬN HÀNG để in nhiều tem 1 lượt (2 tem / tờ). Khóa = `_k` (thứ tự dòng của lần tải) ⇒ tải lại là bỏ tích.
+  const [chon, setChon] = useState(() => new Set());
+  const inDuoc = (r) => !!(LOAI[r.loai] || {}).inTem;
+  const dongInDuoc = viewRows.filter(inDuoc);
+  const dongChon = viewRows.filter((r) => chon.has(r._k));
+  const tichHet = dongInDuoc.length > 0 && dongInDuoc.every((r) => chon.has(r._k));
+  const doiTichHet = () => setChon((s) => {
+    const next = new Set(s);
+    if (tichHet) dongInDuoc.forEach((r) => next.delete(r._k));
+    else dongInDuoc.forEach((r) => next.add(r._k));
+    return next;
+  });
+  const doiTich = (r) => setChon((s) => {
+    const next = new Set(s);
+    if (next.has(r._k)) next.delete(r._k); else next.add(r._k);
+    return next;
+  });
+  const inNhieu = async () => {
+    if (!dongChon.length || !onPrintRef.current) return;
+    if (await onPrintRef.current(dongChon)) setChon(new Set());
+  };
+
   const load = useCallback(async () => {
     if (!open) return;
+    setChon(new Set());
     if (!date && !qServer) { setRows([]); return; }
     setLoading(true);
     try {
@@ -103,6 +129,13 @@ export default function GiaCongHistoryPanel({ open, onClose, onPrint, onChanged 
   useEffect(() => { load(); }, [load, taiLai]);
 
   const columns = [
+    { key: '_chon', className: 'w-8',
+      header: <input type="checkbox" aria-label="Chọn / bỏ tích mọi dòng nhận hàng" checked={tichHet} disabled={!dongInDuoc.length}
+        ref={(el) => { if (el) el.indeterminate = dongChon.length > 0 && !tichHet; }} onChange={doiTichHet} />,
+      render: (r) => (inDuoc(r) ? (
+        <input type="checkbox" aria-label={`Chọn tem ${r.ma_tem || ''}`} checked={chon.has(r._k)}
+          onClick={(e) => e.stopPropagation()} onChange={() => doiTich(r)} />
+      ) : null) },
     { key: 'tg', header: moiNgay ? 'Thời gian' : 'Giờ', className: 'whitespace-nowrap tabular-nums',
       render: (r) => (moiNgay ? fmtNgayGio(r.tg) : fmtTime(r.tg)) },
     { key: 'loai', header: 'Sự kiện', render: (r) => {
@@ -143,7 +176,20 @@ export default function GiaCongHistoryPanel({ open, onClose, onPrint, onChanged 
       subtitle={moiNgay
         ? (qServer ? `${viewRows.length} lượt ở mọi ngày` : 'Mọi ngày — nhập code phần để tìm')
         : `${soLoc ? `${viewRows.length}/${rows.length}` : rows.length} lượt trong ngày · nhận hàng · OQC trả về · trả lại nhà gia công`}
-      width="md:max-w-[75vw]" side="left">
+      width="md:max-w-[75vw]" side="left"
+      footer={dongInDuoc.length > 0 && (
+        <>
+          <span className="mr-auto self-center text-xs text-ink-soft">
+            {dongChon.length === 0
+              ? 'Tích các dòng nhận hàng để in tem (mỗi tờ 2 tem: dòng 1 → trái, dòng 2 → phải, dòng 3–4 sang tờ sau…)'
+              : `Đã chọn ${dongChon.length} tem · ${Math.ceil(dongChon.length / 2)} tờ${dongChon.length % 2 ? ' (tờ cuối 2 nhãn giống nhau)' : ''}`}
+          </span>
+          {dongChon.length > 0 && <Button chiXemOk variant="ghost" onClick={() => setChon(new Set())}>Bỏ chọn</Button>}
+          <Button icon="printer" disabled={!dongChon.length} onClick={inNhieu}>
+            In tem{dongChon.length ? ` (${dongChon.length})` : ''}
+          </Button>
+        </>
+      )}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="text-sm font-medium text-ink">Ngày</label>
         <div className="relative">

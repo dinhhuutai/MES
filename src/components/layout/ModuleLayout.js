@@ -4,6 +4,7 @@ import { useDispatch } from 'react-redux';
 import Topbar from './Topbar';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
+import TimTrangModule from './TimTrangModule';
 import Icon from '../common/Icon';
 import SiSoTram from '../common/SiSoTram';
 import KhungTaiTrang from '../common/KhungTaiTrang';
@@ -66,6 +67,8 @@ export default function ModuleLayout() {
                 )}
               </nav>
             </div>
+            {/* Ô TÌM TRANG (02/12/2026) — module nhiều trang có khai `nhom` (Hệ thống): gõ tên trang để mở nhanh. */}
+            {module?.nhom && <div className="w-full md:w-auto md:shrink-0"><TimTrangModule module={module} /></div>}
             {/* Khe hàng đầu — trang nào dùng `<HangDau>` thì nội dung portal vào đây (giữa breadcrumb và dải sĩ số). */}
             <div ref={setKhe} className={dung ? 'flex w-full min-w-0 items-center gap-2 md:w-auto md:flex-1' : 'hidden'} />
             {current?.siSo && (

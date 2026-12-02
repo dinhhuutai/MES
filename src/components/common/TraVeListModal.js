@@ -33,6 +33,7 @@ export const LOAI_TRA_VE = {
   TEST_RUN_KH: 'Test Run trả về Kế hoạch (giữ lệnh)',
   OQC: 'OQC trả về KCS',
   OQC_SUA: 'OQC trả về Sửa',
+  OQC_PLL: 'OQC trả về Phân loại lỗi',
   OQC_GIA_CONG: 'OQC trả về Kế hoạch (gia công)',
   TRA_VE_GN: 'READY trả về Giao nhận',
 };
@@ -47,7 +48,8 @@ export const TRA_VE_THEO_MAN = {
   KH_RELEASE1: ['TEST_RUN', 'TEST_RUN_KH'],
   CL_TEST_RUN: ['TEST_RUN', 'TEST_RUN_KH'],
   KH_GIA_CONG: ['OQC_GIA_CONG'],
-  SX_KCS: ['OQC'],
+  SX_KCS: ['OQC'], // cờ cũ — từ 02/12/2026 OQC trả hàng đạt KCS về Phân loại lỗi ('OQC_PLL')
+  SX_PHAN_LOAI_LOI: ['OQC_PLL'],
   SX_SUA: ['OQC_SUA'],
 };
 

@@ -3,6 +3,7 @@ import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
 import SearchableSelect from '../../../components/common/SearchableSelect';
+import ChonNhieu from '../../../components/common/ChonNhieu';
 import { recordOqc } from '../../../services/qualityService';
 import { fmtNum } from '../../../utils/format';
 import { tenNguoi, timNguoi, nhoTen } from '../../../hooks/useDsNguoi';
@@ -10,30 +11,37 @@ import { tenNguoi, timNguoi, nhoTen } from '../../../hooks/useDsNguoi';
 // ─── LUẬT FORM OQC — nguồn duy nhất cho form lẻ (OqcPage) và modal nhiều tem bên dưới ───────────────────────────────
 // NGƯỜI KIỂM bắt buộc, điền sẵn tên vừa nhập trên máy này (quét liên tục khỏi gõ lại).
 export const KHOA_NGUOI_KIEM_OQC = 'oqc.nguoiKiem';
+// `loaiLoiChoGiaoIds` (02/12/2026, người dùng: "lỗi cho giao, 1 tem cho chọn nhiều lỗi") = MẢNG id Danh mục lỗi.
 export const FORM_MOI = () => ({
-  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoId: '', lyDoChoGiao: '',
+  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '',
   nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
 });
-// 1 NÚT "Xác nhận": không đạt BẮT BUỘC owner + LỖI CHO GIAO (Danh mục lỗi, 01/12/2026) + lý do (BE 422 NO_OWNER /
+// 1 NÚT "Xác nhận": không đạt BẮT BUỘC owner + ÍT NHẤT 1 LỖI CHO GIAO (Danh mục lỗi, chọn nhiều) + lý do (BE 422 NO_OWNER /
 //   NO_LOI_CHO_GIAO / NO_LY_DO); không cho giao thì "Trả về KCS / Sửa". Trả lý do nút đang khóa (null = bấm được).
 export const lyDoKhoa = (f) => {
   if (!String(f.nguoiKiem || '').trim()) return 'Nhập người kiểm';
   if (f.ketQua === 'KHONG_DAT' && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
-  if (f.ketQua === 'KHONG_DAT' && !f.loaiLoiChoGiaoId) return 'Không đạt: chọn lỗi cho giao';
+  if (f.ketQua === 'KHONG_DAT' && !(f.loaiLoiChoGiaoIds || []).length) return 'Không đạt: chọn lỗi cho giao';
   if (f.ketQua === 'KHONG_DAT' && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
   return null;
 };
 // Body gửi BE: đạt thì bỏ owner / lỗi / lý do (các ô luôn hiện, lỡ chọn rồi đổi sang Đạt) và SL đạt = SL bốc mẫu ("Đạt" = đạt
 //   HẾT mẫu, BE 422 `DAT_THIEU` nếu đạt < mẫu).
+// `loaiLoiChoGiaoId` = lỗi ĐẦU gửi kèm cho BE bản trước (chỉ đọc 1 lỗi) — BE mới gộp + bỏ trùng với `loaiLoiChoGiaoIds`.
 export const bodyOqc = (f, idNguoi) => ({
   ...f,
+  loaiLoiChoGiaoId: (f.loaiLoiChoGiaoIds || [])[0] || '',
   nguoiKiem: String(f.nguoiKiem || '').trim(),
   nguoiKiemId: idNguoi(f.nguoiKiem),
-  ...(f.ketQua === 'DAT' ? { ownerChoGiaoId: '', loaiLoiChoGiaoId: '', lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
+  ...(f.ketQua === 'DAT' ? { ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
 });
 // Ô chọn lỗi (Danh mục lỗi đang dùng — `GET /quality/oqc/loai-loi`): nhãn "MÃ — Tên lỗi", tìm theo mã · tên · nhóm.
 export const nhanLoi = (l) => (l ? `${l.ma_loi} — ${l.ten_loi}` : '');
 export const timLoi = (l) => `${l.ma_loi || ''} ${l.ten_loi || ''} ${l.nhom_loi || ''}`;
+const idLoi = (l) => l.id;
+// Nhãn các lỗi đã chọn (dòng đã khóa sau xác nhận).
+export const nhanDsLoi = (dsLoi, ids) => (ids || [])
+  .map((id) => nhanLoi((dsLoi || []).find((l) => String(l.id) === String(id)))).filter(Boolean).join(' · ');
 // LUẬT BỐC MẪU: "Đạt" = ĐẠT HẾT mẫu. Nhập SL đạt NHỎ HƠN mẫu ⇒ TỰ nhảy "Không đạt"; nhập lại bằng mẫu ⇒ về "Đạt".
 export const apBocMau = (f, v) => ({ ...f, soLuongKiem: v, soLuongDat: f.ketQua === 'DAT' ? v : f.soLuongDat });
 export const apSlDat = (f, v) => {
@@ -124,7 +132,7 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
           : khoa ? (
             <div className="px-1 text-xs leading-snug text-ink">
               <div>{(users || []).find((u) => u.id === f.ownerChoGiaoId)?.ho_ten || '—'}</div>
-              <div className="text-danger">{nhanLoi((dsLoi || []).find((l) => l.id === f.loaiLoiChoGiaoId)) || '—'}</div>
+              <div className="text-danger">{nhanDsLoi(dsLoi, f.loaiLoiChoGiaoIds) || '—'}</div>
               <div className="text-ink-soft">{f.lyDoChoGiao || '—'}</div>
             </div>
           ) : (
@@ -135,11 +143,13 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
                   options={users || []} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
                   getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Chọn owner…" />
               </div>
+              {/* Chọn NHIỀU lỗi (02/12/2026): chọn xong ô trống lại để chọn tiếp; Enter ở ô trống / Tab ⇒ sang ô Lý do. */}
               <div data-oqc-o={`${i}-loi`}>
-                <SearchableSelect value={f.loaiLoiChoGiaoId} moNgay
-                  onChange={(v) => { h.current.doiForm(k, (x) => ({ ...x, loaiLoiChoGiaoId: v })); if (v) h.current.sangSau(i, 'loi'); }}
-                  options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
-                  placeholder="Chọn lỗi…" />
+                <ChonNhieu gon value={f.loaiLoiChoGiaoIds || []}
+                  onChange={(v) => h.current.doiForm(k, (x) => ({ ...x, loaiLoiChoGiaoIds: v }))}
+                  onEnterTrong={() => h.current.sangSau(i, 'loi')}
+                  options={dsLoi || []} getValue={idLoi} getLabel={nhanLoi} getSearch={timLoi}
+                  placeholder="Chọn lỗi (nhiều)…" />
               </div>
               <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…" data-oqc-o={`${i}-lydo`}
                 onKeyDown={(e) => h.current.phim(e, i, 'lydo')}

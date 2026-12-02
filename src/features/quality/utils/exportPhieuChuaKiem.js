@@ -17,6 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { chuanMaChuyen } from '../../../utils/maChuyen';
 import { ngayLocalISO } from '../../../utils/format';
+import { nhanKhuChuyen } from '../../../utils/khuChuyen';
 import themSheetTongHop from './sheetTongHopTon';
 
 const so = (v) => (v == null || v === '' ? null : Number(v));
@@ -91,6 +92,8 @@ const COT = [
   { h: 'Nhân viên kiểm', t: 'Nhân viên kiểm', w: 18, v: () => '' },
   { h: 'Tổ', t: 'Tổ in', w: 7, v: (r) => r.ma_to, nhom: 'Thông tin hàng in' },
   { h: 'Máy / Bàn', t: 'Máy/bàn', w: 9, v: (r) => (r.ma_chuyen ? chuanMaChuyen(r.ma_chuyen) : ''), nhom: 'Thông tin hàng in' },
+  // Khu chuyền (02/12/2026) — MTD / Bàn khu A / Bàn khu B / Mẫu / Canh hàng / Bổ sung MTĐ… (`utils/khuChuyen.js nhanKhuChuyen`) để lọc nhanh.
+  { h: 'Khu chuyền', t: 'Khu chuyền', w: 12, v: (r) => nhanKhuChuyen(r.ma_chuyen, r.ma_loai_chuyen), nhom: 'Thông tin hàng in' },
   { h: 'Thợ', t: 'Thợ', w: 18, v: (r) => r.tho_in, nhom: 'Thông tin hàng in' },
   { h: 'Ca', t: 'Ca', w: 10, v: (r) => r.ma_ngay_ca, nhom: 'Thông tin hàng in' },
   { h: 'Ngày', t: 'Ngày', w: 11, v: (r) => ngayExcel(r.ngay_ca), kieu: 'ngay', nhom: 'Thông tin hàng in' },

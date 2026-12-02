@@ -17,6 +17,7 @@ import {
   listTestRunCandidates, getLenhDetail, confirmCNSP, cancelCNSP, confirmCNSPBatch, testRunHistory, testCnspDone,
 } from '../../../services/planningService';
 import { fmtNum } from '../../../utils/format';
+import { COT_SL_TEST, COT_SL_TEST_EXCEL } from '../../planning/utils/cotSlTest';
 
 const FILTER_FIELDS = [
   { key: 'codePhan', label: 'Code phần', col: 'ma_phan' }, { key: 'khach', label: 'Khách hàng', col: 'ten_khach_hang' },
@@ -259,7 +260,8 @@ export default function TestRunCnspPage() {
       <HistoryPanel open={histOpen} onClose={() => setHistOpen(false)}
         title="Lịch sử Test Run" fetcher={testRunHistory} />
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
-        title="Lệnh đã CNSP xác nhận" maHeader="Lệnh" fetcher={testCnspDone} />
+        title="Lệnh đã CNSP xác nhận" maHeader="Lệnh" fetcher={testCnspDone} timMoiNgay
+        extraColumns={COT_SL_TEST} extraExcelColumns={COT_SL_TEST_EXCEL} />
 
       <Toast toast={toast} />
     </div>

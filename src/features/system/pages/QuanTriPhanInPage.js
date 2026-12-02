@@ -17,7 +17,7 @@ import {
 } from '../../../services/quanTriPhanInService';
 import { listUserOptions } from '../../../services/userService';
 import { listToIn } from '../../../services/productionService';
-import { ToanCanhLenh, LuiVeModal, HuyLeModal, PhanCongModal, KeHoachModal } from '../components/QuanTriToanCanh';
+import { ToanCanhLenh, LuiVeModal, HuyLeModal, PhanCongModal, KeHoachModal, RutTachModal } from '../components/QuanTriToanCanh';
 import { listChuyen } from '../../../services/planningService';
 import KhoiLuongSanXuat from '../components/KhoiLuongSanXuat';
 
@@ -101,6 +101,7 @@ export default function QuanTriPhanInPage() {
   const [users, setUsers] = useState([]);
   const [toIns, setToIns] = useState([]);
   const [keHoachMuc, setKeHoachMuc] = useState(null);       // { kieu: 'LENH', lenh } | { kieu: 'TAM', kt } (26/10/2026)
+  const [rutTach, setRutTach] = useState(null);             // { kieu: 'RUT', lenh, dot } | { kieu: 'TACH', lenh, nguon } (02/12/2026)
   const [chuyen, setChuyen] = useState([]);
   useEffect(() => {
     listUserOptions({ limit: 500 }).then((r) => setUsers(r.data || [])).catch(() => {});
@@ -444,7 +445,7 @@ export default function QuanTriPhanInPage() {
               </div>
 
               <ToanCanhLenh tc={data.toan_canh} onLuiVe={setLuiLenh} onHuyLe={setHuyLe} onPhanCong={setPhanCongPhieu}
-                onSuaKeHoach={setKeHoachMuc} />
+                onSuaKeHoach={setKeHoachMuc} onRutTach={setRutTach} />
             </>
           )}
         </div>
@@ -457,6 +458,8 @@ export default function QuanTriPhanInPage() {
         onClose={() => setPhanCongPhieu(null)} onDone={xongViec} />
       <KeHoachModal phanInId={chon} muc={keHoachMuc} chuyen={chuyen} users={users} show={show}
         onClose={() => setKeHoachMuc(null)} onDone={xongViec} />
+      <RutTachModal phanInId={chon} viec={rutTach} show={show} onClose={() => setRutTach(null)}
+        onDone={() => { setRutTach(null); tai(chon, true); }} />
       <Modal open={!!huyPinModal} onClose={() => setHuyPinModal(null)} size="sm" title={`Hủy phần in — ${pin?.ma_phan || ''}`}
         footer={(
           <>
@@ -531,6 +534,12 @@ export default function QuanTriPhanInPage() {
           Đợt vải sẽ bị ẩn khỏi hệ thống (xóa mềm). Đợt <b>đã release</b> sẽ bị chặn — hủy lệnh trước.
           Phần in và các đợt còn lại giữ nguyên; mở lại được ở chính trang này.
         </p>
+        {huyModal?.dot?.lenh_id && (
+          <p className="mb-3 rounded-control border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+            Đợt đang nằm trong lệnh {huyModal.dot.ma_lenh_san_xuat}. Lệnh còn đợt khác ⇒ dùng nút <b>"Rút / hủy đợt"</b> ở khối lệnh bên
+            dưới (tích "Hủy luôn đợt vải"); đợt duy nhất của lệnh ⇒ <b>"Lùi về trạm… → Release 1"</b> (hủy lệnh) rồi mới hủy đợt.
+          </p>
+        )}
         <Field label="Lý do" required>
           <Textarea rows={2} value={huyModal?.lyDo || ''} onChange={(e) => setHuyModal({ ...huyModal, lyDo: e.target.value })} />
         </Field>

@@ -124,7 +124,7 @@ const Who = ({ nguoi, tg }) => (nguoi || tg) ? (
 ) : null;
 
 // Nơi trả về (checkpoint đã trả tem về) — nhãn hiển thị theo `loai` của qc_tra_ve.
-const TRAVE_FROM = { OQC: 'OQC', OQC_SUA: 'OQC', READY: 'QC', TEST_RUN: 'QC' };
+const TRAVE_FROM = { OQC: 'OQC', OQC_SUA: 'OQC', OQC_PLL: 'OQC', READY: 'QC', TEST_RUN: 'QC' };
 
 // Mũi tên QUAY VỀ (chỉ sang trái, nét đứt đỏ) — thể hiện tem bị TRẢ NGƯỢC về trạm trước.
 const BackArrow = () => (
@@ -626,8 +626,10 @@ function TemTree({ tem, reg }) {
   const giaoRecSua = gr.filter((g) => g.nguon === 'SUA');
   const kcsRecs = tem.kcs_records || [];
   const trv = tem.tra_ve || [];
-  const traVeKcs = trv.filter((r) => r.loai !== 'OQC_SUA'); // OQC trả về → kiểm KCS lại
-  const traVeSua = trv.filter((r) => r.loai === 'OQC_SUA'); // OQC trả về → sửa lại
+  // 'OQC_PLL' (02/12/2026) = OQC trả về Phân loại lỗi ⇒ hàng đi nhánh lỗi (phân loại → sửa), không kiểm KCS lại.
+  const laTraVeSua = (r) => r.loai === 'OQC_SUA' || r.loai === 'OQC_PLL';
+  const traVeKcs = trv.filter((r) => !laTraVeSua(r)); // OQC trả về → kiểm KCS lại (cờ cũ 'OQC')
+  const traVeSua = trv.filter(laTraVeSua); // OQC trả về → (phân loại lỗi →) sửa lại
   // 2 loại tem con: tem 17 của lượt Sửa (nhánh Sửa, `suaTuTemCon`) · tem 17 của lượt KCS MỘT PHẦN (mig 122) — OQC / giao
   //   của lượt đó nằm trên chính tem 17 nên nhánh "đạt" của lượt đọc từ đây, không đọc từ tem gốc.
   const cons = (tem.tem_con || []).filter((c) => !c.kcs_tach_id);

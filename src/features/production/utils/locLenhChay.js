@@ -129,15 +129,22 @@ export function dongConSlBs(r, kieu = 'CHO') {
 //   phan`). Mỗi dòng mang `_khoa` (khóa tích / React: phiếu, phần BS thêm "#BS") + `__phan`; số đã in / SL release / số tem của
 //   phần (như `dongConSlBs`). Dòng phần mang lại `sl_release_bs` / `printed_bs` khớp phần ⇒ `loaiSlBs` ra 'SL' / 'BS' ⇒ gom dòng
 //   cùng code phần đi đúng nhóm. Lệnh gom set (nhiều phần in) không tách.
+// ⚠ 02/12/2026 — CHẠY HOÀN TẤT TỪNG PHẦN: phần đã hoàn tất (BE `phan_hoan_tat`, vết `HOAN_TAT_PHAN`) KHÔNG còn dòng — phiếu vẫn
+//   đang chạy cho phần kia.
 export function tachPhanSlBsChay(rows) {
   const out = [];
   (rows || []).forEach((r) => {
     const sub = !(r.phan_in_list && r.phan_in_list.length > 1) ? dongConSlBs(r, 'CHAY') : null;
     if (!sub) { out.push({ ...r, _khoa: r.phieu_id }); return; }
     const [sl, bs] = sub;
-    out.push({ ...r, ...sl, __thu: undefined, _khoa: r.phieu_id, __phan: 'SL', sl_release_bs: 0, printed_bs: 0, so_tem_bs: 0 });
-    out.push({ ...r, ...bs, __thu: undefined, _khoa: `${r.phieu_id}#BS`, __phan: 'BS',
-      sl_release_bs: bs.target, printed_bs: bs.printed, so_tem_bs: bs.so_tem });
+    const xong = Array.isArray(r.phan_hoan_tat) ? r.phan_hoan_tat : [];
+    if (!xong.includes('SL')) {
+      out.push({ ...r, ...sl, __thu: undefined, _khoa: r.phieu_id, __phan: 'SL', sl_release_bs: 0, printed_bs: 0, so_tem_bs: 0 });
+    }
+    if (!xong.includes('BS')) {
+      out.push({ ...r, ...bs, __thu: undefined, _khoa: `${r.phieu_id}#BS`, __phan: 'BS',
+        sl_release_bs: bs.target, printed_bs: bs.printed, so_tem_bs: bs.so_tem });
+    }
   });
   return out;
 }

@@ -34,6 +34,16 @@ KHU_BAN.forEach((k) => k.ma.forEach((m) => { MA_TO_KHU[chuanMaChuyen(m)] = k.key
 
 export const khuCuaChuyen = (maChuyen) => MA_TO_KHU[chuanMaChuyen(maChuyen)] || null;
 
+// NHÃN KHU CHUYỀN cho 1 dòng Excel (02/12/2026, người dùng: "Excel KCS thêm cột khu chuyền kế cột Máy/Bàn để lọc theo MTD hay khu
+//   bàn hoặc khu bàn A, B cho nhanh"): chuyền thuộc khu mặt bằng (`KHU_BAN`, gồm cả robot khu A) ⇒ tên khu; không thì theo LOẠI
+//   chuyền — Máy = "MTD" (cùng tên nhóm Báo cáo sản xuất `utils/baoCaoSanXuat NHOM_THEO_LOAI`), Bàn ngoài khu = "Bàn (khác)".
+const NHAN_LOAI_KHU = { MAY: 'MTD', MAY_TRON: 'Máy tròn', BAN: 'Bàn (khác)', ROBOT: 'Robot', EP: 'Ép', LOGO: 'Logo', GIA_CONG: 'Gia công' };
+export const nhanKhuChuyen = (maChuyen, maLoaiChuyen) => {
+  const k = khuCuaChuyen(maChuyen);
+  if (k) return (KHU_BAN.find((x) => x.key === k) || {}).label || '';
+  return NHAN_LOAI_KHU[String(maLoaiChuyen || '').toUpperCase()] || (maLoaiChuyen || '');
+};
+
 // Hàng có thuộc chip khu đang chọn không (khớp theo ma_chuyen của hàng).
 export const thuocKhu = (maChuyen, khuKey) => !!khuKey && khuCuaChuyen(maChuyen) === khuKey;
 

@@ -13,8 +13,8 @@
 //     lỗi nhẹ · hủy)" MES CHƯA GHI NHẬN ở màn OQC ⇒ để trống (ghi tay được). "Chi tiết lỗi" = lỗi cho giao (lượt Không đạt).
 //   · Đánh giá = Đạt / Không đạt / Không đạt — giao ngoại lệ.
 //   · Thông tin hàng in: Tổ (tổ in phiếu) · Chuyền in (mã ERP) · Dây chuyền (MTD/Banin/RB/MT/LG/MEP) · Ngày in (ngày ca
-//     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = "giờ OQC LẦN n"
-//     + ghi chú OQC (tờ mẫu ghi "10:50 LẦN 2").
+//     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = tên lỗi cho giao
+//     · "LẦN n" · ghi chú OQC (02/12/2026 bỏ giờ OQC — trước đó theo tờ mẫu "10:50 LẦN 2").
 // Lazy import exceljs để không phình bundle chính.
 // ─────────────────────────────────────────────────────────────────────────────
 import { chuanMaChuyen } from '../../../utils/maChuyen';
@@ -28,11 +28,6 @@ const ngayExcel = (v) => {
   const s = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ngayLocalISO(v);
   const [y, m, d] = String(s || '').split('-').map(Number);
   return y && m && d ? new Date(Date.UTC(y, m - 1, d)) : null;
-};
-const gioPhut = (v) => {
-  if (!v) return '';
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 const dmy = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : '');
 const loaiCa = (maNgayCa) => {
@@ -87,10 +82,12 @@ const COT = [
   { h: 'Loại ca', w: 6, v: (r) => loaiCa(r.ma_ngay_ca), nhom: 'Thông tin hàng in' },
   { h: 'Chuyền trưởng', w: 16, v: (r) => r.chuyen_truong, nhom: 'Thông tin hàng in' },
   { h: 'KCS', w: 16, v: (r) => r.nguoi_kcs, nhom: 'Thông tin hàng in' },
+  // Ghi chú (02/12/2026, người dùng: "cột ghi chú để nội dung của lỗi cho giao, bỏ giờ") = TÊN lỗi cho giao (lượt Không đạt;
+  //   nhiều lỗi nối ", ") · "LẦN n" · ghi chú OQC — KHÔNG còn giờ OQC (giờ nằm ở cột Ngày của sidebar).
   {
-    h: 'Ghi chú', w: 22, nhom: 'Thông tin hàng in',
-    v: (r) => [gioPhut(r.tg), Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '', r.ghi_chu_oqc || '']
-      .filter(Boolean).join(' '),
+    h: 'Ghi chú', w: 28, nhom: 'Thông tin hàng in',
+    v: (r) => [r.ten_loi_cho_giao || r.ma_loi_cho_giao || '', Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '',
+      r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
   },
 ];
 export const SO_COT_OQC = COT.length;

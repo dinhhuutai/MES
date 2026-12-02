@@ -12,7 +12,7 @@ import { Field, Input, Textarea, Select } from '../../../components/common/contr
 import useToast from '../../../hooks/useToast';
 import usePermissions from '../../../hooks/usePermissions';
 import useHuyLichSu from '../../../hooks/useHuyLichSu';
-import { getRun, printTem, printTemBatch, reprintTem, getTemLabel, getTemLogs, finishRun, stopLine, resumeLine, addVaiHuy, savePhanCong, pauseLenhChay, listProductionCandidates, startProduction, vuotSanXuat, doiChuyen, traVeKyThuatSanXuat, listChuyen, listLyDoNgung, listToIn, luuLyDoBoSungDotVai, huyTemTaiLichSu, moLaiTemTaiLichSu, huyNgungTaiLichSu, tachLenhNgc } from '../../../services/productionService';
+import { getRun, printTem, printTemBatch, reprintTem, getTemLabel, getTemLogs, finishRun, moLaiPhanChay, stopLine, resumeLine, addVaiHuy, savePhanCong, pauseLenhChay, listProductionCandidates, startProduction, vuotSanXuat, doiChuyen, traVeKyThuatSanXuat, listChuyen, listLyDoNgung, listToIn, luuLyDoBoSungDotVai, huyTemTaiLichSu, moLaiTemTaiLichSu, huyNgungTaiLichSu, tachLenhNgc } from '../../../services/productionService';
 import { khoaNgc } from '../../../utils/nhaGiaCong';
 import ChuyenPicker from '../../../components/common/ChuyenPicker';
 import TraVeKeHoachModal from './TraVeKeHoachModal';
@@ -845,6 +845,7 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
   const [traVeOpen, setTraVeOpen] = useState(false);   // modal "Trả về Kỹ thuật" (lý do bắt buộc)
   const [traVeKhOpen, setTraVeKhOpen] = useState(false); // modal "Trả về Kế hoạch" (22/10/2026)
   const [traVeReason, setTraVeReason] = useState('');
+  const [moLaiPhan, setMoLaiPhan] = useState(null);    // { phan, lyDo } — modal "Mở lại phần" đã hoàn tất (02/12/2026)
 
   const phieu = data?.phieu;
   const running = phieu?.trang_thai === 'DANG_CHAY';
@@ -1210,16 +1211,37 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
     }
   };
 
-  const doFinish = async () => {
+  // `phanHt` ('SL' | 'BS', 02/12/2026) = Chạy hoàn tất 1 PHẦN của lệnh lẫn số lượng + bổ sung (BE `finishRunPhan`): phần kia chưa
+  //   xong ⇒ phiếu vẫn chạy, panel chuyển sang phần kia; phần kia đã xong ⇒ BE đóng cả phiếu.
+  const doFinish = async (phanHt = null) => {
     if (truocXacNhan && !(await truocXacNhan())) return; // quá SLA ⇒ lý do nghẽn (mig 106)
     setBusy(true);
     try {
-      await finishRun(phieu.id);
-      show('Đã hoàn tất chạy');
+      const res = await finishRun(phieu.id, phanHt);
+      const caPhieu = !phanHt || !!res?.data?.hoan_tat_ca_phieu;
+      show(caPhieu ? 'Đã hoàn tất chạy'
+        : `Đã hoàn tất phần ${phanHt === 'BS' ? 'bổ sung' : 'số lượng'} — phần còn lại vẫn đang chạy`);
+      if (!caPhieu) setPhanXem(phanHt === 'BS' ? 'SL' : 'BS');
       await load();
       onChanged?.();
     } catch (e) {
       show(e.message || 'Thất bại', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doMoLaiPhan = async () => {
+    if (!moLaiPhan || !moLaiPhan.lyDo.trim()) return;
+    setBusy(true);
+    try {
+      await moLaiPhanChay(phieu.id, moLaiPhan.phan, moLaiPhan.lyDo.trim());
+      show(`Đã mở lại phần ${moLaiPhan.phan === 'BS' ? 'bổ sung' : 'số lượng'} — dòng của phần này hiện lại ở Đang chạy`);
+      setMoLaiPhan(null);
+      await load();
+      onChanged?.();
+    } catch (e) {
+      show(e.message || 'Mở lại phần thất bại', 'error');
     } finally {
       setBusy(false);
     }
@@ -1409,11 +1431,27 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
   const remain = target && !khongTran ? Math.max(0, maxTotal - (printed - printedBtp)) : null;
   const nTem = soTemHopLe(soTem);
   const overMax = remain != null && Number(soLuong) * nTem > remain; // trần tính trên TỔNG N tem
-  // Lệnh lẫn số lượng + bổ sung (không gom set) ⇒ làm theo PHẦN; phần đang xem chưa chọn ⇒ số lượng.
+  // Lệnh lẫn số lượng + bổ sung (không gom set) ⇒ làm theo PHẦN; phần đang xem chưa chọn ⇒ số lượng (số lượng đã hoàn tất ⇒ bổ sung).
+  // CHẠY HOÀN TẤT TỪNG PHẦN (02/12/2026, người dùng: "in bổ sung xong mà không hoàn tất được — tách ra cho chạy hoàn tất không bị
+  //   ảnh hưởng bởi số lượng hoặc bổ sung khác"): BE mới trả `phan_sl_bs` (số TỪNG PHẦN trên mọi phiếu của lệnh + phần đã hoàn
+  //   tất) ⇒ nút Chạy hoàn tất xét + làm theo PHẦN đang xem (ngưỡng 50% SL release của phần). BE cũ (không có `phan_sl_bs`) ⇒
+  //   giữ luật cả lệnh — KHÔNG gửi `phan` (BE cũ bỏ qua body ⇒ đóng cả phiếu).
+  const soPhan = data?.phan_sl_bs && data.phan_sl_bs.la_mix ? data.phan_sl_bs : null;
+  const phanXong = soPhan ? (soPhan.hoan_tat || []) : [];
   const laMix = !coGomSet && slReleaseBs > 0 && slReleaseBs < target;
-  const phanDung = laMix ? (phanXem === 'BS' ? 'BS' : 'SL') : null;
-  const targetPhan = phanDung === 'BS' ? slReleaseBs : phanDung === 'SL' ? target - slReleaseBs : target;
-  const printedPhan = phanDung === 'BS' ? Math.min(printedBs, printed) : phanDung === 'SL' ? printed - Math.min(printedBs, printed) : printed;
+  const phanDung = laMix ? (phanXem === 'BS' || phanXem === 'SL' ? phanXem : (phanXong.includes('SL') ? 'BS' : 'SL')) : null;
+  const hoanTatTheoPhan = laMix && !!soPhan;
+  const soCuaPhan = hoanTatTheoPhan ? soPhan[phanDung === 'BS' ? 'bs' : 'sl'] : null;
+  const phanDaXong = !!soCuaPhan && !!soCuaPhan.hoan_tat;
+  const phanKiaXong = hoanTatTheoPhan && phanXong.includes(phanDung === 'BS' ? 'SL' : 'BS');
+  const tenPhan = phanDung === 'BS' ? 'bổ sung' : 'số lượng';
+  const tenPhanKia = phanDung === 'BS' ? 'số lượng' : 'bổ sung';
+  const minPhan = soCuaPhan ? Math.ceil(soCuaPhan.release * 0.5) : 0;
+  const daXuLyPhan = soCuaPhan ? soCuaPhan.da_in + soCuaPhan.huy : 0;
+  const targetPhan = soCuaPhan ? soCuaPhan.release
+    : phanDung === 'BS' ? slReleaseBs : phanDung === 'SL' ? target - slReleaseBs : target;
+  const printedPhan = soCuaPhan ? soCuaPhan.da_in
+    : phanDung === 'BS' ? Math.min(printedBs, printed) : phanDung === 'SL' ? printed - Math.min(printedBs, printed) : printed;
   const pctPhan = targetPhan ? Math.min(100, Math.round((printedPhan / targetPhan) * 100)) : 0;
   // Phần SL ⇒ tem thường (bỏ 2 ô bổ sung); phần BS ⇒ cả tem là bổ sung (Σ phải = SL tem).
   const hienBoSung = coSlBoSung && phanDung !== 'SL';
@@ -1452,9 +1490,19 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
             <Button variant="secondary" icon="undo" disabled={busy} onClick={() => setTraVeKhOpen(true)}>
               Trả về Kế hoạch
             </Button>
-            <Button variant="success" icon="check" onClick={doFinish} loading={busy} disabled={daXuLy < minFinish}>
-              Chạy hoàn tất
-            </Button>
+            {hoanTatTheoPhan ? (
+              !phanDaXong && (
+                <Button variant="success" icon="check" onClick={() => doFinish(phanDung)} loading={busy} disabled={daXuLyPhan < minPhan}
+                  title={phanKiaXong ? `Phần ${tenPhanKia} đã hoàn tất — hoàn tất phần ${tenPhan} là xong cả lệnh`
+                    : `Chỉ hoàn tất phần ${tenPhan}; phần ${tenPhanKia} vẫn đang chạy`}>
+                  {phanKiaXong ? 'Chạy hoàn tất' : `Chạy hoàn tất phần ${tenPhan}`}
+                </Button>
+              )
+            ) : (
+              <Button variant="success" icon="check" onClick={() => doFinish()} loading={busy} disabled={daXuLy < minFinish}>
+                Chạy hoàn tất
+              </Button>
+            )}
           </>
         )
       }
@@ -1475,7 +1523,7 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
                     <button key={v} type="button" role="tab" aria-selected={phanDung === v} onClick={() => setPhanXem(v)}
                       className={`rounded-full px-3 py-1 transition-colors ${phanDung === v
                         ? (v === 'BS' ? 'bg-amber-500 text-white' : 'bg-sky-600 text-white') : 'text-ink-soft hover:text-ink'}`}>
-                      {ten}
+                      {ten}{phanXong.includes(v) ? ' · đã hoàn tất' : ''}
                     </button>
                   ))}
                 </span>
@@ -1497,7 +1545,24 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
               <span>Phiếu {phieu?.ma_phieu_san_xuat}</span>
               <Badge tone={running ? 'info' : 'success'}>{running ? 'Đang chạy' : 'Hoàn tất'}</Badge>
             </div>
-            {running && canRun && daXuLy < minFinish && (
+            {running && canRun && hoanTatTheoPhan && phanDaXong && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <span className="mr-auto">
+                  Phần {tenPhan} đã chạy hoàn tất — dòng phần này đã rời bảng Đang chạy; phần {tenPhanKia} vẫn đang chạy.
+                </span>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setMoLaiPhan({ phan: phanDung, lyDo: '' })}>
+                  Mở lại phần {tenPhan}
+                </Button>
+              </div>
+            )}
+            {running && canRun && hoanTatTheoPhan && !phanDaXong && daXuLyPhan < minPhan && (
+              <p className="mt-2 text-xs text-amber-600">
+                Phần {tenPhan} cần đã in + vải hủy tối thiểu 50% SL release của phần ({fmtNum(minPhan)}) mới hoàn tất được
+                {soCuaPhan.huy > 0 ? ` (đã in ${fmtNum(soCuaPhan.da_in)} + hủy ${fmtNum(soCuaPhan.huy)})` : ''} — còn thiếu
+                {' '}<b>{fmtNum(minPhan - daXuLyPhan)}</b>. Phần {tenPhanKia} không ảnh hưởng.
+              </p>
+            )}
+            {running && canRun && !hoanTatTheoPhan && daXuLy < minFinish && (
               <p className="mt-2 text-xs text-amber-600">
                 Cần đã in + vải hủy tối thiểu 50% SL release ({fmtNum(minFinish)}) mới hoàn tất được
                 {printedHuy > 0 ? ` (đã in ${fmtNum(printed)} + hủy ${fmtNum(printedHuy)})` : ''} — còn thiếu <b>{fmtNum(minFinish - daXuLy)}</b>.
@@ -1505,7 +1570,8 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
             )}
           </section>
 
-          {running && canRun && (
+          {/* Phần đang xem đã chạy hoàn tất (02/12/2026) ⇒ không in tem cho phần đó nữa (Mở lại phần để in tiếp). */}
+          {running && canRun && !phanDaXong && (
             <section className="border-t border-line pt-4">
               <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft">
                 {chiLuu ? 'Lưu (BTP trước)' : 'In tem'}{coGomSet ? ` (gom set · ${data.so_phan_in} phần in)` : ''}
@@ -1763,7 +1829,7 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
                       <span className={`flex items-center gap-1.5 font-medium ${huy ? 'text-ink-soft line-through' : 'text-ink'}`}>
                         {t.ma_tem}
                         {t.da_khoa && (
-                          <span className="text-ink-soft" title="Tem đã khóa (in quá 2 ngày hoặc admin khóa) — chỉ admin mới hủy / mở lại / sửa; admin mở khóa ở Danh sách tem in">
+                          <span className="text-ink-soft" title="Tem đã khóa (in quá 2 ngày, admin khóa, hoặc mở khóa đã quá 1 ngày) — chỉ admin mới hủy / mở lại / sửa; admin mở khóa ở Danh sách tem in">
 
                             <Icon name="lock" size={12} />
                           </span>
@@ -1927,6 +1993,22 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
 
       <TraVeKeHoachModal open={traVeKhOpen} onClose={() => setTraVeKhOpen(false)} runs={data && running ? [data] : []}
         onXong={({ thongBao }) => { setTraVeKhOpen(false); show(thongBao); load(); onChanged?.(); }} />
+
+      {/* Mở lại 1 phần đã chạy hoàn tất (02/12/2026) — lý do bắt buộc; dòng của phần hiện lại ở Đang chạy. */}
+      <Modal open={!!moLaiPhan} onClose={() => (busy ? null : setMoLaiPhan(null))} size="sm"
+        title={`Mở lại phần ${moLaiPhan?.phan === 'BS' ? 'bổ sung' : 'số lượng'}`}
+        footer={(
+          <>
+            <Button chiXemOk variant="ghost" onClick={() => setMoLaiPhan(null)} disabled={busy}>Hủy</Button>
+            <Button onClick={doMoLaiPhan} loading={busy} disabled={!moLaiPhan?.lyDo.trim()}>Mở lại phần</Button>
+          </>
+        )}>
+        <p className="mb-3 text-sm text-ink-soft">Phần này quay lại Đang chạy để in tiếp. Phần còn lại không đổi.</p>
+        <Field label="Lý do mở lại" required>
+          <Textarea rows={2} autoFocus value={moLaiPhan?.lyDo || ''} placeholder="vd: bấm hoàn tất nhầm, còn phải in thêm..."
+            onChange={(e) => setMoLaiPhan((s) => (s ? { ...s, lyDo: e.target.value } : s))} />
+        </Field>
+      </Modal>
 
       {/* Trả về Kỹ thuật — lý do bắt buộc (hiện lại ở màn READY / QC READY) */}
       <Modal open={traVeOpen} onClose={() => setTraVeOpen(false)} size="sm"
