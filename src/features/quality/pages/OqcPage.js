@@ -417,7 +417,7 @@ export default function OqcPage() {
     const lo = Number(editing?.con_src ?? editing?.con_oqc) || 0;
     if (!form.soLuongKiem || !(mau > 0)) { show('Nhập SL bốc mẫu', 'error'); return; }
     if (lo && mau > lo) { show(`SL bốc mẫu (${mau}) vượt SL chờ OQC của lô (${lo})`, 'error'); return; }
-    if (form.ketQua === 'KHONG_DAT' && (form.soLuongDat === '' || Number(form.soLuongDat) > mau)) {
+    if (form.ketQua === 'KHONG_DAT' && ((form.soLuongDat === '' && !form.guiKhKiemTra) || Number(form.soLuongDat) > mau)) {
       show('Nhập SL đạt trong mẫu (không vượt SL bốc mẫu)', 'error'); return;
     }
     const khoa = lyDoKhoa(form);
@@ -432,7 +432,8 @@ export default function OqcPage() {
         CHO_GIAO_NGOAI_LE: 'không đạt → CHO GIAO NGOẠI LỆ toàn bộ (có owner)',
         GIU_OQC: 'không đạt → cả lô nằm lại OQC (chưa có owner cho giao)',
       };
-      show(`OQC ${editing.ma_tem_display || editing.ma_tem}: ${map[r.data.next] || r.data.next}`, r.data.next === 'GIU_OQC' ? 'warning' : 'success');
+      const chu = r.data.gui_kh_kiem_tra ? 'gửi khách hàng kiểm tra (tính Đạt) → TOÀN BỘ lô qua giao' : (map[r.data.next] || r.data.next);
+      show(`OQC ${editing.ma_tem_display || editing.ma_tem}: ${chu}`, r.data.next === 'GIU_OQC' ? 'warning' : 'success');
       setEditing(null);
       lamMoiSauXacNhan(editing);
     } catch (e) {
@@ -720,8 +721,8 @@ export default function OqcPage() {
 // Người kiểm + owner / lỗi / lý do cho giao — LUÔN HIỆN (01/12/2026, người dùng chốt) ở form lẻ (SidePanel; modal nhiều tem có
 //   cột riêng). Đạt thì owner / lỗi / lý do không cần (gửi lên bị bỏ — `bodyOqc`); Không đạt thì bắt buộc cả ba.
 function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
-  const khongDat = f.ketQua === 'KHONG_DAT';
-  const guiKh = khongDat && !!f.guiKhKiemTra;
+  const guiKh = !!f.guiKhKiemTra;
+  const khongDat = f.ketQua === 'KHONG_DAT' && !guiKh;
   return (
     <div className="space-y-3">
       <Field label="Người kiểm" required>
@@ -733,21 +734,19 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
       <div className={`rounded-control border p-3 ${khongDat
         ? 'border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/40'
         : 'border-line bg-surface-muted'}`}>
+        {/* GỬI KHÁCH HÀNG KIỂM TRA (03/12/2026): hàng lỗi không hủy được ⇒ gửi khách xem; tích = TÍNH ĐẠT, xác nhận được ngay. */}
+        <label className="mb-2 flex cursor-pointer items-center gap-2 rounded-control border border-violet-300 bg-violet-50 px-2 py-1.5 text-sm font-medium text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300">
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={guiKh}
+            onChange={(e) => { const v = e.target.checked; setF((x) => ({ ...x, guiKhKiemTra: v })); }} />
+          Gửi khách hàng kiểm tra
+          <span className="text-xs font-normal">(tính là Đạt — cả lô qua giao)</span>
+        </label>
         <p className={`mb-2 text-xs ${khongDat ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
-          {!khongDat ? 'Chỉ cần khi kết quả Không đạt.'
-            : guiKh
-              ? <>Gửi khách hàng kiểm tra: chỉ cần chọn <b>lỗi</b> — owner + lý do không bắt buộc; toàn bộ lô đi giao để khách xem.</>
+          {guiKh ? 'Gửi khách hàng kiểm tra: không cần owner / lý do (lỗi chọn thì vẫn lưu).'
+            : !khongDat ? 'Chỉ cần khi kết quả Không đạt.'
               : <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + lỗi cho giao + nhập lý do mới xác nhận được — toàn bộ lô <b>cho giao ngoại lệ</b>.</>}
         </p>
-        {/* GỬI KHÁCH HÀNG KIỂM TRA (03/12/2026): hàng lỗi không đạt, không hủy được ⇒ gửi khách xem. */}
-        {khongDat && (
-          <label className="mb-2 flex cursor-pointer items-center gap-2 rounded-control border border-violet-300 bg-violet-50 px-2 py-1.5 text-sm font-medium text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300">
-            <input type="checkbox" className="h-4 w-4 accent-primary" checked={!!f.guiKhKiemTra}
-              onChange={(e) => { const v = e.target.checked; setF((x) => ({ ...x, guiKhKiemTra: v })); }} />
-            Gửi khách hàng kiểm tra
-          </label>
-        )}
-        <Field label="Owner cho giao (chịu trách nhiệm)" required={khongDat && !guiKh}>
+        <Field label="Owner cho giao (chịu trách nhiệm)" required={khongDat}>
           <SearchableSelect value={f.ownerChoGiaoId}
             onChange={(v) => setF((x) => ({ ...x, ownerChoGiaoId: v }))}
             options={users} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
@@ -760,9 +759,9 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
             options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
             placeholder="Gõ mã hoặc tên lỗi để tìm..." />
         </Field>
-        <Field label="Lý do cho giao" required={khongDat && !guiKh}>
+        <Field label="Lý do cho giao" required={khongDat}>
           <Textarea rows={2} value={f.lyDoChoGiao} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoChoGiao: v })); }}
-            placeholder={guiKh ? 'Để trống ⇒ "Gửi khách hàng kiểm tra"' : 'Vì sao cho giao dù không đạt...'} />
+            placeholder="Vì sao cho giao dù không đạt..." />
         </Field>
       </div>
       <OGhiNhanTraVe f={f} setF={setF} dsLoi={dsLoi} />

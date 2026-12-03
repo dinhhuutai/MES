@@ -22,12 +22,14 @@ export const FORM_MOI = () => ({
 // 1 NÚT "Xác nhận": không đạt BẮT BUỘC owner + ÍT NHẤT 1 LỖI CHO GIAO (Danh mục lỗi, chọn nhiều) + lý do (BE 422 NO_OWNER /
 //   NO_LOI_CHO_GIAO / NO_LY_DO); không cho giao thì "Trả về KCS / Sửa". Gửi khách hàng kiểm tra ⇒ chỉ cần lỗi. Trả lý do nút đang
 //   khóa (null = bấm được).
+// ⚠ Gửi khách hàng kiểm tra (03/12/2026, người dùng: "check là phải cho xác nhận, coi như check cái đó là đạt luôn") ⇒ bỏ qua mọi
+//   điều kiện Không đạt; BE ghi lượt ĐẠT.
 export const lyDoKhoa = (f) => {
   if (!String(f.nguoiKiem || '').trim()) return 'Nhập người kiểm';
-  const guiKh = f.ketQua === 'KHONG_DAT' && f.guiKhKiemTra;
-  if (f.ketQua === 'KHONG_DAT' && !guiKh && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
-  if (f.ketQua === 'KHONG_DAT' && !(f.loaiLoiChoGiaoIds || []).length) return 'Không đạt: chọn lỗi cho giao';
-  if (f.ketQua === 'KHONG_DAT' && !guiKh && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
+  const khongDat = f.ketQua === 'KHONG_DAT' && !f.guiKhKiemTra;
+  if (khongDat && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
+  if (khongDat && !(f.loaiLoiChoGiaoIds || []).length) return 'Không đạt: chọn lỗi cho giao';
+  if (khongDat && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
   if (f.ghiNhanTraVe && !(f.loaiLoiTraVeIds || []).length) return 'Ghi nhận trả về: chọn lỗi OQC trả về';
   if (f.ghiNhanTraVe && !(Number(f.soLanTraVe) >= 1 && Number(f.soLanTraVe) <= 10)) return 'Ghi nhận trả về: số lần 1–10';
   return null;
@@ -40,8 +42,12 @@ export const bodyOqc = (f, idNguoi) => ({
   loaiLoiChoGiaoId: (f.loaiLoiChoGiaoIds || [])[0] || '',
   nguoiKiem: String(f.nguoiKiem || '').trim(),
   nguoiKiemId: idNguoi(f.nguoiKiem),
-  ...(f.ketQua === 'DAT' ? { ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '', soLuongDat: f.soLuongKiem, guiKhKiemTra: false } : {}),
-  guiKhKiemTra: f.ketQua === 'KHONG_DAT' && !!f.guiKhKiemTra,
+  ...(f.ketQua === 'DAT' && !f.guiKhKiemTra ? { ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
+  // Gửi KH kiểm tra = ĐẠT: giữ SL đạt nhập (mẫu lỗi vẫn ghi), trống ⇒ = mẫu; bỏ owner + lý do; lỗi chọn thì vẫn gửi.
+  ...(f.guiKhKiemTra ? {
+    ketQua: 'DAT', ownerChoGiaoId: '', lyDoChoGiao: '', soLuongDat: f.soLuongDat === '' ? f.soLuongKiem : f.soLuongDat,
+  } : {}),
+  guiKhKiemTra: !!f.guiKhKiemTra,
   ...(f.ghiNhanTraVe ? { soLanTraVe: Number(f.soLanTraVe) || 1 } : { ghiNhanTraVe: false, loaiLoiTraVeIds: [], lyDoTraVe: '' }),
 });
 // Ô chọn lỗi (Danh mục lỗi đang dùng — `GET /quality/oqc/loai-loi`): nhãn "MÃ — Tên lỗi", tìm theo mã · tên · nhóm.
