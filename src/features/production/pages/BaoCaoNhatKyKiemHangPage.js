@@ -165,6 +165,13 @@ function BangNhatKy({ rows, trang, onTrang }) {
                   <td className={tg}>
                     <span className="font-mono font-medium text-ink">{r.ma_tem}</span>
                     {r.ma_phan && <div className="max-w-[200px] truncate text-[11px] text-ink-soft" title={r.ma_phan}>{r.ma_phan}</div>}
+                    {/* OQC trả về (03/12/2026) — số lần + lỗi gần nhất (cờ thật + ghi nhận). */}
+                    {r.so_lan_tra_ve > 0 && (
+                      <span title={r.loi_tra_ve ? `Lần gần nhất: ${r.loi_tra_ve}` : 'Tem bị OQC trả về'}
+                        className="mt-0.5 inline-block cursor-help whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900">
+                        OQC trả về{r.so_lan_tra_ve > 1 ? ` ×${r.so_lan_tra_ve}` : ''}
+                      </span>
+                    )}
                   </td>
                   <td className={tg}>
                     <div className="text-ink">{r.khach || '—'}</div>

@@ -211,12 +211,19 @@ const HaiDong = ({ tren, duoi }) => (
 );
 
 // Một ô thông tin trong SidePanel.
-const O = ({ nhan, children }) => (
-  <div className="min-w-0">
+// `xuongDong` (03/12/2026, người dùng: "chỗ tên cho nó xuống dòng coi cho rõ tất cả danh sách") ⇒ không cắt "…", chữ dài tự xuống dòng.
+const O = ({ nhan, children, xuongDong = false, className = '' }) => (
+  <div className={`min-w-0 ${className}`}>
     <div className="text-xs text-ink-soft">{nhan}</div>
-    <div className="truncate text-sm font-medium text-ink">{children}</div>
+    <div className={`${xuongDong ? 'whitespace-normal break-words' : 'truncate'} text-sm font-medium text-ink`}>{children}</div>
   </div>
 );
+// Danh sách tên "A, B, C" ⇒ mỗi người 1 dòng (thợ in thường 3–6 người).
+const DsTen = ({ v }) => {
+  const ds = String(v || '').split(/\s*[,;]\s*/).filter(Boolean);
+  if (!ds.length) return '—';
+  return ds.map((x, i) => <div key={`${x}-${i}`}>{x}</div>);
+};
 
 // ─── DỮ LIỆU NHÃN CHO KHUNG XEM TRƯỚC ─────────────────────────────────────────
 // Nguồn TỐT NHẤT là `GET /production/tem/:id/label` (`layNhan`) — CHÍNH nguồn mà nút In dùng. Trang
@@ -897,9 +904,9 @@ function TemPanel({ tem, onClose, laGiaCong, layNhan, laAdmin = false, show }) {
               <div className="text-sm text-ink-soft">Không lấy được dữ liệu nhãn tem.</div>
             ) : (
               <div className="grid grid-cols-2 gap-3 rounded-control border border-line p-3">
-                <O nhan="Ca trưởng">{chu(nhan.ca_truong)}</O>
-                <O nhan="Chuyền trưởng">{chu(nhan.chuyen_truong)}</O>
-                <O nhan="Thợ in">{chu(nhan.tho_in)}</O>
+                <O nhan="Ca trưởng" xuongDong><DsTen v={nhan.ca_truong} /></O>
+                <O nhan="Chuyền trưởng" xuongDong><DsTen v={nhan.chuyen_truong} /></O>
+                <O nhan="Thợ in" xuongDong className="col-span-2"><DsTen v={nhan.tho_in} /></O>
                 <O nhan="Bắt đầu in (phiếu)">{fmtDateTime(nhan.tg_bd_in)}</O>
                 <O nhan="Bắt đầu phơi">{fmtDateTime(nhan.tg_bd_phoi)}</O>
                 <O nhan="Kết thúc phơi">{fmtDateTime(nhan.tg_kt_phoi)}</O>

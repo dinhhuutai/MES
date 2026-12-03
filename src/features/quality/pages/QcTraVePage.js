@@ -55,6 +55,8 @@ export default function QcTraVePage() {
     //   không đưa vào tab này nữa. + cột LỖI OQC (`checklist_list`, chọn lúc trả về từ 03/12).
     ...(loai === 'OQC' ? [{ key: 'loai', header: 'Trả về', render: (r) => {
       if (r.loai === 'OQC_SUA') return <Badge tone="warning">Sửa</Badge>;
+      // 'OQC_GHI_NHAN' (03/12/2026): lần trả về chỉ GHI NHẬN lúc tích OQC (hàng đã kiểm lại ngoài xưởng).
+      if (r.loai === 'OQC_GHI_NHAN') return <span title="OQC ghi nhận lần trả về đã xử lý xong ngoài xưởng"><Badge tone="default">Ghi nhận</Badge></span>;
       if (r.loai === 'OQC_PLL') return <span title="Phân loại lỗi lại"><Badge tone="info">Phân loại lỗi</Badge></span>;
       return <Badge tone="info">KCS</Badge>;
     } }, { key: 'checklist_list', header: 'Lỗi OQC', render: (r) => (r.checklist_list ? <span className="text-xs">{r.checklist_list}</span> : '—') }] : []),

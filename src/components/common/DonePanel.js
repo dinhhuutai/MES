@@ -92,6 +92,7 @@ export default function DonePanel({
   open, onClose, title = 'Đã hoàn thành', maHeader = 'Mã', fetcher, columns, excelColumns, showChuyen = true,
   extraColumns, extraExcelColumns, showPhuongAnIn = false, showLoaiDotVai = false, showGioLenMes = false,
   chonNhieu = false, toiDaChon = 0, chonDuoc, footerChon, xuatExcel, timMoiNgay = false,
+  lamMoi = 0, // số đổi ⇒ tải lại danh sách (vd OQC vừa ghi nhận trả về cho 1 lượt — 03/12/2026)
 }) {
   const { toast, show } = useToast();
   const [date, setDate] = useState(todayStr);
@@ -134,7 +135,7 @@ export default function DonePanel({
     }
   }, [open, date, qServer, show]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, lamMoi]);
 
   // Lọc CLIENT-SIDE (panel tải trọn 1 ngày nên lọc tại chỗ là đủ, không cần gọi lại API).
   // Ô tìm kiếm quét MỌI trường ở FILTER_FIELDS + cột mã (mã tem / mã lệnh / mã set + mã tem gốc / tem 17) — không dấu.

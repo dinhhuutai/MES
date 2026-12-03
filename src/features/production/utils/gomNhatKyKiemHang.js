@@ -73,4 +73,6 @@ export const LOC_HIEN = [
     khop: (r) => !!(r.nhan || r.da_kiem || r.pl_sua || r.pl_huy || r.he_thong) },
   { v: 'TON_KIEM', label: 'Còn tồn chưa kiểm', khop: (r) => (Number(r.ton_cuoi) || 0) !== 0 },
   { v: 'TON_PL', label: 'Còn tồn phân loại', khop: (r) => (Number(r.pl_ton_cuoi) || 0) !== 0 },
+  // Tem từng bị OQC trả về (03/12/2026 — BE `so_lan_tra_ve`, cờ thật + ghi nhận).
+  { v: 'TRA_VE', label: 'Có OQC trả về', khop: (r) => (Number(r.so_lan_tra_ve) || 0) > 0 },
 ];

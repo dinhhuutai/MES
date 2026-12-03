@@ -29,6 +29,8 @@ export const guiLaiErpSua = (suaId) => client.post(`/quality/sua/luot/${suaId}/g
 export const listOqcCandidates = (params) => client.get('/quality/oqc/candidates', { params });
 export const recordOqc = (temId, body) => client.post(`/quality/oqc/${temId}`, body);
 export const returnOqcToKcs = (temId, body) => client.post(`/quality/oqc/${temId}/tra-ve`, body);
+// Ghi nhận trả về cho 1 lượt OQC đã xác nhận (03/12/2026): { loaiLoiTraVeIds, soLanTraVe, lyDoTraVe }.
+export const ghiNhanTraVeOqc = (oqcId, body) => client.post(`/quality/oqc/luot/${oqcId}/ghi-nhan-tra-ve`, body);
 export const oqcHistory = (date, q) => client.get('/quality/oqc/history', { params: { date, q } });
 export const oqcDone = (date, q) => client.get('/quality/oqc/done', { params: { date, q } });
 // Danh sách finish (03/10/2026): 1 dòng / (ngày OQC × phần in) + tập MỤC TIÊU (hạn giao = denNgay).

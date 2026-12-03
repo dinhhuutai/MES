@@ -11,7 +11,7 @@
 //     · Còn lại = In − Kiểm (khi > 0).
 //   · Kết quả kiểm bốc mẫu: Số lượng = SL bốc mẫu · SL Đạt = mẫu đạt · SL lỗi = mẫu lỗi. "Kiểu" + "Phân loại (lỗi nặng ·
 //     lỗi nhẹ · hủy)" MES CHƯA GHI NHẬN ở màn OQC ⇒ để trống (ghi tay được). "Chi tiết lỗi" = lỗi cho giao (lượt Không đạt).
-//   · Đánh giá = Đạt / Không đạt / Không đạt — giao ngoại lệ.
+//   · Đánh giá = Đạt / NG (mọi lượt Không đạt, kể cả giao ngoại lệ — 03/12/2026).
 //   · Owner cho giao · Lỗi cho giao (tên lỗi) = 2 cột riêng của lượt Không đạt (02/12/2026).
 //   · Thông tin hàng in: Tổ (tổ in phiếu) · Chuyền in (mã ERP) · Dây chuyền (MTD/Banin/RB/MT/LG/MEP) · Ngày in (ngày ca
 //     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = "LẦN n" · ghi chú
@@ -35,10 +35,10 @@ const loaiCa = (maNgayCa) => {
   const m = /^\d{6}(.+)$/.exec(String(maNgayCa || '').trim());
   return m ? m[1] : '';
 };
+// Không đạt (kể cả giao ngoại lệ) ⇒ chỉ "NG" (03/12/2026, người dùng: "cột đánh giá cái nào không đạt cho ra chữ NG thôi").
 const danhGia = (r) => {
   if (r.ket_qua === 'DAT') return 'Đạt';
-  if (r.cho_giao) return 'Không đạt — giao ngoại lệ';
-  return r.ket_qua ? 'Không đạt' : '';
+  return r.ket_qua ? 'NG' : '';
 };
 // Tem 17 (của Sửa hoặc KCS một phần) có SL in = 0, số lượng lô nằm ở `sl_kcs_dat`.
 const slIn = (r) => (so(r.sl_in_tem) ? so(r.sl_in_tem) : so(r.sl_kcs_dat_tem));
@@ -92,7 +92,8 @@ const COT = [
     h: 'Ghi chú', w: 28, nhom: 'Thông tin hàng in',
     // + "ĐÃ TRẢ VỀ n LẦN" (03/12/2026 — tem từng bị OQC trả về KCS / Sửa trước lượt này, BE `so_lan_tra_ve`).
     v: (r) => [Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '',
-      Number(r.so_lan_tra_ve) > 0 ? `ĐÃ TRẢ VỀ ${r.so_lan_tra_ve} LẦN` : '', r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
+      Number(r.so_lan_tra_ve) > 0 ? `ĐÃ TRẢ VỀ ${r.so_lan_tra_ve} LẦN${r.ly_do_tra_ve ? ` (${r.ly_do_tra_ve})` : ''}` : '',
+      r.gui_kh_kiem_tra ? 'GỬI KH KIỂM TRA' : '', r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
   },
 ];
 export const SO_COT_OQC = COT.length;

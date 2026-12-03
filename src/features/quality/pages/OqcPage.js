@@ -30,7 +30,10 @@ import { trangThaiSla } from '../../../utils/nghen';
 import usePermissions from '../../../hooks/usePermissions';
 import useHuyLichSu from '../../../hooks/useHuyLichSu';
 import useOTimKiem from '../../../hooks/useOTimKiem';
-import { listOqcCandidates, recordOqc, oqcHistory, oqcDone, returnOqcToKcs, huyOqcLichSu, listOqcLoaiLoi } from '../../../services/qualityService';
+import {
+  listOqcCandidates, recordOqc, oqcHistory, oqcDone, returnOqcToKcs, huyOqcLichSu, listOqcLoaiLoi, ghiNhanTraVeOqc,
+} from '../../../services/qualityService';
+import Modal from '../../../components/common/Modal';
 import { listUserOptions } from '../../../services/userService';
 import { listChuyen } from '../../../services/productionService';
 import { fmtNum, timTheoMaTem, maTemNhan, trongKhoangNgay } from '../../../utils/format';
@@ -89,16 +92,25 @@ function XacNhanLaiBadge({ r }) {
 // DẤU "TEM CÓ TRẢ VỀ" trên LƯỢT OQC ở Đã hoàn thành / Lịch sử (03/12/2026, người dùng: "ở OQC có đánh dấu tem này có trả về"): số lần
 //   OQC đã trả phần cùng nguồn của tem về KCS / Sửa TRƯỚC lượt này (BE `TRA_VE_TRUOC_OQC_SQL` — `so_lan_tra_ve`, `ly_do_tra_ve` = lỗi —
 //   lý do lần gần nhất). Excel QCO ghi thêm "ĐÃ TRẢ VỀ n LẦN" ở cột Ghi chú.
+// + badge tím "Gửi KH kiểm tra" (lượt Không đạt gửi khách xem — 03/12/2026, BE `gui_kh_kiem_tra`).
 function CoTraVeTruoc({ r, trong = null }) {
   const n = Number(r && r.so_lan_tra_ve) || 0;
-  if (!n) return trong;
+  const guiKh = !!(r && r.gui_kh_kiem_tra);
+  if (!n && !guiKh) return trong;
   return (
-    <div className="mt-1">
-      <span title={r.ly_do_tra_ve ? `Lần trả về gần nhất: ${r.ly_do_tra_ve}` : 'Tem từng bị OQC trả về'}
-        className="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900">
-        <Icon name="undo-2" size={11} />
-        Có trả về{n > 1 ? ` ×${n}` : ''}
-      </span>
+    <div className="mt-1 flex flex-wrap gap-1">
+      {n > 0 && (
+        <span title={r.ly_do_tra_ve ? `Lần trả về gần nhất: ${r.ly_do_tra_ve}` : 'Tem từng bị OQC trả về'}
+          className="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900">
+          <Icon name="undo-2" size={11} />
+          Có trả về{n > 1 ? ` ×${n}` : ''}
+        </span>
+      )}
+      {guiKh && (
+        <span className="inline-flex items-center whitespace-nowrap rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:ring-violet-900">
+          Gửi KH kiểm tra
+        </span>
+      )}
     </div>
   );
 }
@@ -139,6 +151,9 @@ export default function OqcPage() {
   const [saving, setSaving] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
+  // Ghi nhận trả về cho 1 lượt ĐÃ xác nhận (sidebar Đã hoàn thành, 03/12/2026): { r, f } đang mở; `doneLamMoi` ⇒ panel tải lại.
+  const [ghiNhan, setGhiNhan] = useState(null);
+  const [doneLamMoi, setDoneLamMoi] = useState(0);
   const [users, setUsers] = useState([]);
   const [returnReason, setReturnReason] = useState('');
   const [returnLoi, setReturnLoi] = useState([]); // id lỗi OQC khi trả về KCS / Sửa (03/12/2026, bắt buộc)
@@ -376,6 +391,27 @@ export default function OqcPage() {
     }
   };
 
+  // Ghi nhận trả về cho lượt đã xác nhận (Đã hoàn thành → nút "+ Trả về").
+  const moGhiNhan = (r) => setGhiNhan({ r, f: { ghiNhanTraVe: true, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '' } });
+  const setFGhiNhan = (fn) => setGhiNhan((g) => (g ? { ...g, f: fn(g.f) } : g));
+  const luuGhiNhan = async () => {
+    const { r, f } = ghiNhan;
+    if (!(f.loaiLoiTraVeIds || []).length) { show('Chọn lỗi OQC trả về', 'error'); return; }
+    setSaving(true);
+    try {
+      const res = await ghiNhanTraVeOqc(r.luot_id, {
+        loaiLoiTraVeIds: f.loaiLoiTraVeIds, soLanTraVe: Number(f.soLanTraVe) || 1, lyDoTraVe: f.lyDoTraVe,
+      });
+      show(res.message || `Đã ghi nhận trả về tem ${maHienDone(r)}`);
+      setGhiNhan(null);
+      setDoneLamMoi((x) => x + 1);
+    } catch (e) {
+      show(e.message || 'Ghi nhận thất bại', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async () => {
     const mau = Number(form.soLuongKiem);
     const lo = Number(editing?.con_src ?? editing?.con_oqc) || 0;
@@ -591,8 +627,15 @@ export default function OqcPage() {
         extraColumns={[{ key: 'so_lan_tra_ve', header: 'Trả về trước', render: (r) => <CoTraVeTruoc r={r} trong="—" /> }, ...(huyLs.cotHuy || [])]} />
       {huyLs.modal}
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
-        title="Tem đã OQC" maHeader="Tem" fetcher={oqcDone} timMoiNgay
+        title="Tem đã OQC" maHeader="Tem" fetcher={oqcDone} timMoiNgay lamMoi={doneLamMoi}
         columns={[
+          // Ghi nhận trả về cho lượt đã xác nhận (03/12/2026) — hàng đã kiểm lại ngoài xưởng, chỉ ghi lại lần trả về + lỗi.
+          ...(canOqc ? [{ key: 'ghi_nhan_tv', header: 'Trả về', render: (r) => (r.luot_id ? (
+            <button type="button" onClick={() => moGhiNhan(r)} title="Ghi nhận lần OQC trả về của tem này (lỗi gì)"
+              className="whitespace-nowrap rounded-control border border-rose-300 px-2 py-0.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40">
+              + Ghi nhận
+            </button>
+          ) : null) }] : []),
           { key: 'ma', header: 'Tem', className: 'whitespace-nowrap', render: (r) => (
             <div>
               <Badge tone={laSuaDone(r) ? 'warning' : 'info'}>{maHienDone(r)}</Badge>
@@ -634,6 +677,25 @@ export default function OqcPage() {
         // Excel theo ĐÚNG khuôn tờ "DANH SÁCH KIỂM TRA CHẤT LƯỢNG ĐẦU RA QCO" (14/10/2026) — `utils/exportDanhSachOqc.js`.
         xuatExcel={({ rows: ds, date }) => exportDanhSachOqc(ds, { tuNgay: date, maTem: maHienDone })} />
 
+      <Modal open={!!ghiNhan} onClose={() => (saving ? null : setGhiNhan(null))} size="md"
+        title={ghiNhan ? `Ghi nhận trả về — ${maHienDone(ghiNhan.r)}` : 'Ghi nhận trả về'}
+        footer={(
+          <>
+            <Button chiXemOk variant="ghost" onClick={() => setGhiNhan(null)} disabled={saving}>Hủy</Button>
+            <Button onClick={luuGhiNhan} loading={saving} disabled={!ghiNhan || !(ghiNhan.f.loaiLoiTraVeIds || []).length}>Ghi nhận</Button>
+          </>
+        )}>
+        {ghiNhan && (
+          <div className="space-y-3">
+            <p className="text-sm text-ink-soft">
+              Ghi lại lần OQC đã trả tem này về (hàng đã kiểm lại xong). Tem <b>không</b> bị đẩy về KCS — chỉ đánh dấu "Có trả về" ở lượt
+              OQC này và ở báo cáo CLSP / Kiểm hàng.
+            </p>
+            <OGhiNhanTraVe f={ghiNhan.f} setF={setFGhiNhan} dsLoi={dsLoi} luonMo />
+          </div>
+        )}
+      </Modal>
+
       {/* OQC quét MÃ VẠCH trên tem là chính ⇒ mở ra đã ở chế độ mã vạch (vẫn bấm đổi sang QR được). */}
       <QrScanner open={scanOpen} onClose={() => setScanOpen(false)} onResult={onScan} cheDoMacDinh="barcode" />
 
@@ -659,6 +721,7 @@ export default function OqcPage() {
 //   cột riêng). Đạt thì owner / lỗi / lý do không cần (gửi lên bị bỏ — `bodyOqc`); Không đạt thì bắt buộc cả ba.
 function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
   const khongDat = f.ketQua === 'KHONG_DAT';
+  const guiKh = khongDat && !!f.guiKhKiemTra;
   return (
     <div className="space-y-3">
       <Field label="Người kiểm" required>
@@ -671,11 +734,20 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
         ? 'border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/40'
         : 'border-line bg-surface-muted'}`}>
         <p className={`mb-2 text-xs ${khongDat ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
-          {khongDat
-            ? <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + lỗi cho giao + nhập lý do mới xác nhận được — toàn bộ lô <b>cho giao ngoại lệ</b>.</>
-            : 'Chỉ cần khi kết quả Không đạt.'}
+          {!khongDat ? 'Chỉ cần khi kết quả Không đạt.'
+            : guiKh
+              ? <>Gửi khách hàng kiểm tra: chỉ cần chọn <b>lỗi</b> — owner + lý do không bắt buộc; toàn bộ lô đi giao để khách xem.</>
+              : <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + lỗi cho giao + nhập lý do mới xác nhận được — toàn bộ lô <b>cho giao ngoại lệ</b>.</>}
         </p>
-        <Field label="Owner cho giao (chịu trách nhiệm)" required={khongDat}>
+        {/* GỬI KHÁCH HÀNG KIỂM TRA (03/12/2026): hàng lỗi không đạt, không hủy được ⇒ gửi khách xem. */}
+        {khongDat && (
+          <label className="mb-2 flex cursor-pointer items-center gap-2 rounded-control border border-violet-300 bg-violet-50 px-2 py-1.5 text-sm font-medium text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300">
+            <input type="checkbox" className="h-4 w-4 accent-primary" checked={!!f.guiKhKiemTra}
+              onChange={(e) => { const v = e.target.checked; setF((x) => ({ ...x, guiKhKiemTra: v })); }} />
+            Gửi khách hàng kiểm tra
+          </label>
+        )}
+        <Field label="Owner cho giao (chịu trách nhiệm)" required={khongDat && !guiKh}>
           <SearchableSelect value={f.ownerChoGiaoId}
             onChange={(v) => setF((x) => ({ ...x, ownerChoGiaoId: v }))}
             options={users} getValue={(u) => u.id} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''}
@@ -688,11 +760,52 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
             options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
             placeholder="Gõ mã hoặc tên lỗi để tìm..." />
         </Field>
-        <Field label="Lý do cho giao" required={khongDat}>
+        <Field label="Lý do cho giao" required={khongDat && !guiKh}>
           <Textarea rows={2} value={f.lyDoChoGiao} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoChoGiao: v })); }}
-            placeholder="Vì sao cho giao dù không đạt..." />
+            placeholder={guiKh ? 'Để trống ⇒ "Gửi khách hàng kiểm tra"' : 'Vì sao cho giao dù không đạt...'} />
         </Field>
       </div>
+      <OGhiNhanTraVe f={f} setF={setF} dsLoi={dsLoi} />
+    </div>
+  );
+}
+
+// GHI NHẬN TRẢ VỀ (03/12/2026, người dùng: "ở OQC cho ghi nhận lại những lần trả về, nhập trả về là lỗi gì"): tem đã bị OQC trả về
+//   và KCS đã kiểm lại ngoài xưởng trước khi tích trên hệ thống ⇒ tích ô này để GHI LẠI lần trả về (không đẩy tem về KCS).
+//   Lượt OQC mang dấu "Có trả về ×n"; báo cáo CLSP / Kiểm hàng đánh dấu tem. Dùng cả ở form lẻ và hộp ghi nhận cho lượt đã xác nhận.
+function OGhiNhanTraVe({ f, setF, dsLoi, luonMo = false }) {
+  const mo = luonMo || !!f.ghiNhanTraVe;
+  return (
+    <div className={`rounded-control border p-3 ${mo ? 'border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/40' : 'border-line bg-surface-muted'}`}>
+      {!luonMo && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={!!f.ghiNhanTraVe}
+            onChange={(e) => { const v = e.target.checked; setF((x) => ({ ...x, ghiNhanTraVe: v })); }} />
+          Ghi nhận trả về <span className="text-xs font-normal text-ink-soft">(tem này đã bị OQC trả về, đã kiểm lại xong)</span>
+        </label>
+      )}
+      {mo && (
+        <div className={luonMo ? '' : 'mt-2'}>
+          <Field label="Lỗi OQC trả về (Danh mục lỗi — chọn được nhiều)" required>
+            <ChonNhieu value={f.loaiLoiTraVeIds || []}
+              onChange={(v) => setF((x) => ({ ...x, loaiLoiTraVeIds: v }))}
+              options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
+              placeholder="Gõ mã hoặc tên lỗi để tìm..." />
+          </Field>
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Số lần trả về" required>
+              <Input type="number" min="1" max="10" value={f.soLanTraVe}
+                onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, soLanTraVe: v })); }} />
+            </Field>
+            <div className="col-span-2">
+              <Field label="Lý do / ghi chú">
+                <Input value={f.lyDoTraVe} maxLength={500}
+                  onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoTraVe: v })); }} placeholder="Tùy chọn" />
+              </Field>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

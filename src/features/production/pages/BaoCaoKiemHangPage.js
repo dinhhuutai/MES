@@ -407,7 +407,19 @@ export default function BaoCaoKiemHangPage() {
         <div className="text-[11px] text-ink-soft">Ngày SX {hienNgay(r.ngay_sx)}</div>
       </div>
     ) },
-    { key: 'ma_tem', header: 'Mã tem', render: (r) => <Badge tone="info">{r.ma_tem}</Badge> },
+    // + dấu OQC trả về (03/12/2026): "Kiểm lại" = lượt ghi SAU lần trả về đầu · "OQC trả về ×n" = tem từng bị trả về.
+    { key: 'ma_tem', header: 'Mã tem', render: (r) => (
+      <div>
+        <Badge tone="info">{r.ma_tem}</Badge>
+        {r.so_lan_tra_ve > 0 && (
+          <div className="mt-0.5" title={r.loi_tra_ve ? `Lần gần nhất: ${r.loi_tra_ve}` : 'Tem bị OQC trả về'}>
+            <span className="inline-block cursor-help whitespace-nowrap rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900">
+              {r.kiem_lai ? 'Kiểm lại · ' : ''}OQC trả về{r.so_lan_tra_ve > 1 ? ` ×${r.so_lan_tra_ve}` : ''}
+            </span>
+          </div>
+        )}
+      </div>
+    ) },
     { key: 'chuyen', header: 'Chuyền', render: (r) => (
       <div className="leading-tight">
         <div className="font-medium text-ink">{r.ma_chuyen || '—'}</div>

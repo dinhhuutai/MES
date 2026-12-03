@@ -128,6 +128,9 @@ export default async function exportBaoCaoKiemHang(data, { chiTiet, moTaLoc = ''
     { header: 'SL hủy', width: 10, num: true, fmt: SO, value: (x) => x.sl_huy },
     { header: 'Chưa phân loại', width: 14, value: (x) => (x.chua_phan_loai ? 'Chưa phân loại' : '') },
     { header: 'Người kiểm', width: 20, value: (x) => x.nguoi_kiem || '' },
+    // OQC trả về (03/12/2026): "Kiểm lại" = lượt sau lần trả về đầu; số lần + lỗi gần nhất của tem.
+    { header: 'OQC trả về', width: 40, value: (x) => (x.so_lan_tra_ve > 0
+      ? `${x.kiem_lai ? 'Kiểm lại · ' : ''}${x.so_lan_tra_ve} lần${x.loi_tra_ve ? ` — ${x.loi_tra_ve}` : ''}` : '') },
   ];
   const ws2 = wb.addWorksheet('Chi tiết');
   ws2.columns = cot2.map((c) => ({ width: c.width }));
