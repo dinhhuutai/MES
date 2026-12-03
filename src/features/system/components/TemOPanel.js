@@ -3,7 +3,7 @@ import Button from '../../../components/common/Button';
 import Icon from '../../../components/common/Icon';
 import { Field, Input, Select, inputClass } from '../../../components/common/controls';
 import {
-  hienChuMa, giaTriMa, giaTriTruong, chonTruong, HE_MA_VACH, heMaCuaO,
+  hienChuMa, giaTriMa, giaTriTruong, chonTruong, HE_MA_VACH, heMaCuaO, boMsnvBat, TRUONG_NGUOI,
 } from '../../production/utils/renderMauTem';
 import { tenCot } from './TemGrid';
 
@@ -409,7 +409,7 @@ export default function TemOPanel({
                     <div className="ml-auto flex items-center gap-0.5">
                       {p.loai === 'truong' && (
                         <button type="button" title="Trường dự phòng khi không có dữ liệu · lấy toàn bộ / 1 phần tử của danh sách · đổi cách hiển thị (thay chữ / thay theo vị trí / thêm đầu-cuối)"
-                          className={coLuat.length || duPhong.length || p.phan_tu ? 'text-primary' : 'text-ink-soft hover:text-primary'}
+                          className={coLuat.length || duPhong.length || p.phan_tu || p.bo_msnv != null ? 'text-primary' : 'text-ink-soft hover:text-primary'}
                           onClick={() => setMoThay(moThay === i ? null : i)}><Icon name="pencil" size={12} /></button>
                       )}
                       <button type="button" title="Lên" className="text-ink-soft hover:text-primary disabled:opacity-30"
@@ -430,6 +430,9 @@ export default function TemOPanel({
                   {p.loai === 'truong' && !!p.phan_tu && moThay !== i && (
                     <div className="mt-0.5 text-[11px] text-primary">danh sách: chỉ lấy {moTaPhanTu(p.phan_tu)}</div>
                   )}
+                  {p.loai === 'truong' && p.bo_msnv != null && p.bo_msnv !== TRUONG_NGUOI.has(p.ma) && moThay !== i && (
+                    <div className="mt-0.5 text-[11px] text-primary">{p.bo_msnv ? 'bỏ MSNV, chỉ in tên' : 'in cả MSNV'}</div>
+                  )}
                   {p.loai === 'truong' && coLuat.length > 0 && moThay !== i && (
                     <div className="mt-0.5 text-[11px] text-primary">
                       đổi hiển thị: {coLuat.map(moTaLuat).join(' · ')}
@@ -447,6 +450,17 @@ export default function TemOPanel({
                       <div className="border-t border-line pt-1.5">
                         <ChonPhanTu value={p.phan_tu} onDoi={(n) => doiPhan(i, { phan_tu: n })} />
                       </div>
+                      {/* BỎ MSNV (03/12/2026) — phân công lưu "Tên - MSNV"; trường tên người bật sẵn. Chạy TRƯỚC các luật dưới. */}
+                      {(p.kieu || (p.dinh_dang ? 'ngay' : 'chu')) === 'chu' && (
+                        <label className="flex items-start gap-1.5 border-t border-line pt-1.5 text-[11px] text-ink">
+                          <input type="checkbox" className="mt-0.5" checked={boMsnvBat(p.bo_msnv, p.ma)}
+                            onChange={(e) => doiPhan(i, { bo_msnv: e.target.checked })} />
+                          <span>
+                            <b>Bỏ MSNV, chỉ in tên</b>
+                            <span className="text-ink-soft"> — vd NGUYỄN VĂN ANH - 011800635 → NGUYỄN VĂN ANH. Chạy trước các luật bên dưới.</span>
+                          </span>
+                        </label>
+                      )}
                       <div className="border-t border-line pt-1.5 text-[11px] text-ink-soft">
                         Đổi cách hiển thị khi in (dữ liệu gốc giữ nguyên). Các luật chạy lần lượt từ trên xuống.
                       </div>
@@ -456,8 +470,8 @@ export default function TemOPanel({
                           ⚠ Tính bằng CHÍNH `giaTriTruong` của đường IN, không tự tính lại. */}
                       {data && (() => {
                         const kt = p.kieu || (p.dinh_dang ? 'ngay' : 'chu');
-                        const cu = giaTriTruong(data, p.ma, p.dinh_dang, kt, null, p.du_phong);
-                        const moi = giaTriTruong(data, p.ma, p.dinh_dang, kt, thay, p.du_phong, p.phan_tu);
+                        const cu = giaTriTruong(data, p.ma, p.dinh_dang, kt, null, p.du_phong, null, false);
+                        const moi = giaTriTruong(data, p.ma, p.dinh_dang, kt, thay, p.du_phong, p.phan_tu, p.bo_msnv);
                         const dung = chonTruong(data, p.ma, p.dinh_dang, kt, p.du_phong);
                         return (
                           <div className="rounded-control bg-surface-muted px-2 py-1.5 text-[11px]">

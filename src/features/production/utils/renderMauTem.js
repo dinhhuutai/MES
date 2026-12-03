@@ -189,12 +189,32 @@ export function layPhanTu(v, phanTu) {
   return n > 0 && n <= ds.length ? ds[n - 1] : '';
 }
 
+// BỎ MSNV — CHỈ IN TÊN (03/12/2026, người dùng: "tem in đang lấy luôn MSNV, cho bỏ MSNV chỉ lấy tên"). Từ 02/12 ô phân công
+//   Sản xuất lưu "<tên> - <msnv>" (`NhieuNguoiSelect tenMsnv`, để ERP ra đúng người) ⇒ tem in ra cả mã, và luật "lấy 2 từ cuối"
+//   của mẫu tem cắt ra "- 011800635". Mảnh trường / ô mã có cờ `bo_msnv`:
+//     · vắng  = theo trường: trường TÊN NGƯỜI (`TRUONG_NGUOI`) bỏ sẵn, trường khác giữ nguyên
+//     · true  = bỏ · false = giữ cả MSNV
+//   Chạy SAU lấy phần tử, TRƯỚC định dạng + luật `thay` ⇒ luật "lấy 2 từ cuối" ăn đúng phần tên.
+//   Bỏ ở TỪNG phần tử của danh sách ("A - 011800635, B - 011800636" → "A, B"); tên gõ tay (không có " - <số>") giữ nguyên.
+export const TRUONG_NGUOI = new Set([
+  'tho_in', 'chuyen_truong', 'ca_truong', 'nguoi_in', 'nguoi_sua', 'nguoi_xn_sua', 'nguoi_kiem_kcs', 'nguoi_nhan',
+]);
+export const boMsnvBat = (co, ma) => (co === true || co === false ? co : TRUONG_NGUOI.has(ma));
+// Cùng dạng với `tachMsnv` backend (utils/maNhanVien.js): " - " rồi MSNV toàn số ≥ 3 chữ số, ở CUỐI từng phần tử.
+const DUOI_MSNV = /\s+-\s+\d{3,}(?=\s*(?:[,;\n]|$))/g;
+export function boMsnv(v) {
+  if (v == null || typeof v !== 'string') return v;
+  const s = v.replace(DUOI_MSNV, '');
+  return s.trim() ? s : v;                         // không bao giờ để trống ô vì luật này
+}
+
 // Giá trị 1 trường dữ liệu, đã định dạng theo kiểu ô.
 // ⚠ EXPORT để panel thiết kế xem trước "cũ → mới" bằng ĐÚNG hàm của đường IN — tự tính lại ở panel là
 //   sớm muộn 2 bên lệch nhau (xem một kiểu in một kiểu).
-export function giaTriTruong(data, ma, dinhDang, kieuTruong, thay, duPhong, phanTu) {
+export function giaTriTruong(data, ma, dinhDang, kieuTruong, thay, duPhong, phanTu, coBoMsnv) {
   const t = chonTruong(data, ma, dinhDang, kieuTruong, duPhong);
-  const v = layPhanTu(data ? data[t.ma] : '', phanTu);
+  let v = layPhanTu(data ? data[t.ma] : '', phanTu);
+  if (t.kieu === 'chu' && boMsnvBat(coBoMsnv, t.ma)) v = boMsnv(v);
   let out;
   if (t.kieu === 'ngay') out = dinhDangNgay(v, t.dinh_dang);
   else if (t.kieu === 'so') out = fmtSo(v);
@@ -211,7 +231,7 @@ export function giaTriTruong(data, ma, dinhDang, kieuTruong, thay, duPhong, phan
 // Ô mã cũng có trường dự phòng (`cell.du_phong`, cùng nghĩa với mảnh trường) — luôn mã hóa dạng CHỮ thô.
 export function giaTriMa(cell, data) {
   const duPhong = cell && Array.isArray(cell.du_phong) ? cell.du_phong.map((d) => ({ ma: d && d.ma, kieu: 'chu' })) : null;
-  return giaTriTruong(data, (cell && cell.ma_qr) || 'ma_tem', null, 'chu', cell && cell.thay, duPhong, cell && cell.phan_tu);
+  return giaTriTruong(data, (cell && cell.ma_qr) || 'ma_tem', null, 'chu', cell && cell.thay, duPhong, cell && cell.phan_tu, cell && cell.bo_msnv);
 }
 
 // Nội dung 1 ô = nối các mảnh `phan` (chữ cố định + trường dữ liệu).
@@ -229,7 +249,7 @@ export function noiDungO(o, data, truongMap) {
       const kieu = p.kieu
         || (truongMap && truongMap[p.ma] ? truongMap[p.ma].kieu : null)
         || (p.dinh_dang ? 'ngay' : 'chu');
-      return giaTriTruong(data, p.ma, p.dinh_dang, kieu, p.thay, p.du_phong, p.phan_tu);
+      return giaTriTruong(data, p.ma, p.dinh_dang, kieu, p.thay, p.du_phong, p.phan_tu, p.bo_msnv);
     }
     return '';
   }).join('');
