@@ -51,13 +51,13 @@ export default function QcTraVePage() {
     ) },
     ...(loai === 'READY' ? [{ key: 'checklist_list', header: 'Checklist rớt', render: (r) =>
       (r.checklist_list || '').split(',').filter(Boolean).map((c) => <Badge key={c} tone="warning" className="mr-1">{c}</Badge>) }] : []),
-    // OQC trả về theo loại tem: 17 sửa đạt → Sửa · 15 / 17 giao trước → KCS (từ 02/12/2026 hàng vào Phân loại lỗi — cờ 'OQC_PLL';
-    //   người dùng giữ nhãn "KCS").
+    // OQC trả về theo loại tem: 17 sửa đạt → Sửa · 15 / 17 giao trước → KCS kiểm lại (03/12/2026). Cờ 'OQC_PLL' (phân loại lại) BE
+    //   không đưa vào tab này nữa. + cột LỖI OQC (`checklist_list`, chọn lúc trả về từ 03/12).
     ...(loai === 'OQC' ? [{ key: 'loai', header: 'Trả về', render: (r) => {
       if (r.loai === 'OQC_SUA') return <Badge tone="warning">Sửa</Badge>;
-      if (r.loai === 'OQC_PLL') return <span title="Hàng vào Phân loại lỗi để phân loại lại"><Badge tone="info">KCS · phân loại lỗi</Badge></span>;
+      if (r.loai === 'OQC_PLL') return <span title="Phân loại lỗi lại"><Badge tone="info">Phân loại lỗi</Badge></span>;
       return <Badge tone="info">KCS</Badge>;
-    } }] : []),
+    } }, { key: 'checklist_list', header: 'Lỗi OQC', render: (r) => (r.checklist_list ? <span className="text-xs">{r.checklist_list}</span> : '—') }] : []),
     { key: 'ly_do', header: 'Lý do', className: 'text-danger', render: (r) => r.ly_do || '—' },
     { key: 'da_xu_ly', header: 'Trạng thái', render: (r) =>
       r.da_xu_ly ? <Badge tone="success">Đã làm lại</Badge> : <Badge tone="warning">Chờ xử lý</Badge> },

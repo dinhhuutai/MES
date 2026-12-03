@@ -33,7 +33,7 @@ export const LOAI_TRA_VE = {
   TEST_RUN_KH: 'Test Run trả về Kế hoạch (giữ lệnh)',
   OQC: 'OQC trả về KCS',
   OQC_SUA: 'OQC trả về Sửa',
-  OQC_PLL: 'OQC trả về KCS (phân loại lỗi lại)',
+  OQC_PLL: 'Phân loại lỗi lại (KCS kiểm lại sau OQC trả về)',
   OQC_GIA_CONG: 'OQC trả về Kế hoạch (gia công)',
   TRA_VE_GN: 'READY trả về Giao nhận',
 };
@@ -48,8 +48,8 @@ export const TRA_VE_THEO_MAN = {
   KH_RELEASE1: ['TEST_RUN', 'TEST_RUN_KH'],
   CL_TEST_RUN: ['TEST_RUN', 'TEST_RUN_KH'],
   KH_GIA_CONG: ['OQC_GIA_CONG'],
-  SX_KCS: ['OQC'], // cờ cũ — từ 02/12/2026 OQC trả hàng đạt KCS về Phân loại lỗi ('OQC_PLL')
-  SX_PHAN_LOAI_LOI: ['OQC_PLL'],
+  SX_KCS: ['OQC'], // OQC trả hàng đạt KCS về KCS kiểm lại (03/12/2026)
+  SX_PHAN_LOAI_LOI: ['OQC_PLL'], // KCS kiểm lại ra hư ⇒ phân loại lại (chép từ cờ 'OQC')
   SX_SUA: ['OQC_SUA'],
 };
 
@@ -175,7 +175,7 @@ export default function TraVeListModal({ open, onClose, loais = [], tenMan = '',
           { header: 'Hạn giao', type: 'date', width: 12, value: (r) => r.han_giao_hang },
           { header: 'Mã đợt SX / tem', value: (r) => r.ma_doi_tuong },
           { header: 'Chuyền', value: (r) => r.ten_chuyen },
-          { header: 'Mục rớt', width: 22, value: (r) => r.checklist_list },
+          { header: 'Mục rớt / Lỗi OQC', width: 26, value: (r) => r.checklist_list },
           { header: 'Lý do', width: 40, value: (r) => r.ly_do },
           { header: 'Người trả về', width: 20, value: (r) => r.nguoi_tra_ve },
           { header: 'Xử lý xong lúc', width: 18, value: (r) => (r.tg_xu_ly ? fmtDateTime(r.tg_xu_ly) : '') },
@@ -296,7 +296,7 @@ export default function TraVeListModal({ open, onClose, loais = [], tenMan = '',
                     </td>
                     <td className="px-2 py-1.5">
                       <div className="max-w-[22rem] whitespace-normal break-words">{r.ly_do}</div>
-                      {r.checklist_list && <div className="text-xs text-danger">Mục rớt: {r.checklist_list}</div>}
+                      {r.checklist_list && <div className="text-xs text-danger">{String(r.loai || '').startsWith('OQC') ? 'Lỗi OQC' : 'Mục rớt'}: {r.checklist_list}</div>}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-xs">{r.nguoi_tra_ve || '—'}</td>
                   </tr>

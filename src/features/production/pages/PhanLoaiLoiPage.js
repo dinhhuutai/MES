@@ -30,7 +30,7 @@ import ChipTabs from '../../../components/common/ChipTabs';
 import Badge from '../../../components/common/Badge';
 import { CongDoanDuoiTem } from '../../../components/common/CodePhanCongDoan';
 import NgayInput from '../../../components/common/NgayInput';
-import TraVeBadge from '../../../components/common/TraVeBadge';
+import TraVeBadge, { TomTatTraVe } from '../../../components/common/TraVeBadge';
 import KhoiTraVeTrenDau, { cotKhoiTraVe } from '../../../components/common/KhoiTraVeTrenDau';
 import TraVeListModal, { TraVeListButton, TRA_VE_THEO_MAN } from '../../../components/common/TraVeListModal';
 
@@ -59,8 +59,9 @@ const TOI_DA_TICH = 100;
 // Chỉ tem CHƯA CÓ PHIẾU + có hàng hư mới tích được (tem đã có phiếu — kể cả tem OQC trả về phải phân loại lại — sửa từng tem
 //   trong panel để giữ các dòng lỗi cũ; tích nhiều tem sẽ ghi đè phiếu bằng 1 dòng).
 const tichDuoc = (r) => !r.da_phan_loai && !r.co_phieu && !!r.tem_id && slHuCua(r) > 0;
-// OQC TRẢ VỀ ⇒ PHÂN LOẠI LỖI (02/12/2026, người dùng: "OQC trả về KCS thì đưa tới phân loại lỗi để phân loại lỗi lại"): BE gắn
-//   `oqc_tra_ve` + `tra_ve` (lý do / người / giờ) + `sl_cho_phan_loai` (phần hư chưa nằm trong phiếu). Tem này hiện MỌI ngày, lên
+// PHÂN LOẠI LẠI SAU OQC TRẢ VỀ (cờ BE 'OQC_PLL' — 03/12/2026: OQC trả về ⇒ KCS kiểm lại, lượt kiểm lại có HƯ thì tem vào đây; 02/12 OQC
+//   trả thẳng vào đây): BE gắn `oqc_tra_ve` + `tra_ve` (lý do · lỗi OQC `checklist_list` · người / giờ) + `sl_cho_phan_loai` (phần
+//   hư chưa nằm trong phiếu). Tem này hiện MỌI ngày, lên
 //   khối "OQC trả về" trên đầu; lưu phân loại (Σ = toàn bộ hư) là cờ tắt, phần sửa mới vào Chờ nhận sửa.
 const biOqcTraVe = (r) => !!(r && r.oqc_tra_ve);
 
@@ -298,7 +299,7 @@ export default function PhanLoaiLoiPage() {
           { header: 'Giờ phân loại', width: 20, center: true,
             value: (r) => (r.created_date ? new Date(r.created_date).toLocaleString('vi-VN') : 'Chưa phân loại lỗi') },
           { header: 'OQC trả về', width: 36,
-            value: (r) => (biOqcTraVe(r) ? [`Chờ phân loại lại ${Number(r.sl_cho_phan_loai) || 0} pcs`, r.tra_ve?.ly_do].filter(Boolean).join(' — ') : '') },
+            value: (r) => (biOqcTraVe(r) ? [`Chờ phân loại lại ${Number(r.sl_cho_phan_loai) || 0} pcs`, r.tra_ve?.checklist_list, r.tra_ve?.ly_do].filter(Boolean).join(' — ') : '') },
           ...cotTemChung((r) => temCode(r.ma_tem, 16)),
           { header: 'SL in', width: 12, num: true, value: (r) => (r.so_luong == null ? null : Number(r.so_luong)) },
           { header: 'Đạt', width: 10, num: true, value: (r) => Number(r.sl_kcs_dat) || 0 },
@@ -336,6 +337,7 @@ export default function PhanLoaiLoiPage() {
             <div className="space-y-1">
               <TraVeBadge data={r.tra_ve || 'OQC trả về'} nguon="OQC"
                 label={`OQC trả về KCS${n > 0 ? ` ${n.toLocaleString('vi-VN')} pcs` : ''} — phân loại lại`} />
+              <TomTatTraVe data={r.tra_ve} />
               {r.created_date && <div className="text-xs text-ink-soft">Phiếu cũ {fmtDateTime(r.created_date)}</div>}
             </div>
           );

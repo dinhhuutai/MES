@@ -68,7 +68,7 @@ const maHienDone = (r) => maTemNhan(r.ma || '', r.nguon === 'SUA' ? 17 : 15, nul
 //   `quality.repository xacNhanLaiSauTraVe` gắn theo NGUỒN của dòng (`xac_nhan_lai_kcs` / `xac_nhan_lai_sua`).
 const xacNhanLai = (r) => (r ? (r.nguon === 'SUA' ? r.xac_nhan_lai_sua : r.xac_nhan_lai_kcs) || null : null);
 const moTaXacNhanLai = (x) => [
-  `Bị OQC trả về ${x.loai === 'OQC_SUA' ? 'Sửa / KCS (phân loại lỗi)' : 'KCS'}${x.so_lan > 1 ? ` ${x.so_lan} lần` : ''}`
+  `Bị OQC trả về ${x.loai === 'OQC_SUA' ? 'Sửa / KCS (phân loại lỗi → sửa)' : 'KCS'}${x.so_lan > 1 ? ` ${x.so_lan} lần` : ''}`
     + `${x.tg_tra_ve ? ` · lần cuối ${fmtNgayGio(x.tg_tra_ve)}` : ''}${x.nguoi_tra_ve ? ` (${x.nguoi_tra_ve})` : ''}`,
   x.ly_do ? `Lý do: ${x.ly_do}` : '',
   `${x.loai === 'OQC_SUA' ? 'Sửa' : 'KCS'} xác nhận lại${x.tg_xac_nhan_lai ? ` ${fmtNgayGio(x.tg_xac_nhan_lai)}` : ''}`
@@ -83,6 +83,23 @@ function XacNhanLaiBadge({ r }) {
       <Icon name="rotate-cw" size={11} />
       Đã xác nhận lại{x.so_lan > 1 ? ` ×${x.so_lan}` : ''}
     </span>
+  );
+}
+
+// DẤU "TEM CÓ TRẢ VỀ" trên LƯỢT OQC ở Đã hoàn thành / Lịch sử (03/12/2026, người dùng: "ở OQC có đánh dấu tem này có trả về"): số lần
+//   OQC đã trả phần cùng nguồn của tem về KCS / Sửa TRƯỚC lượt này (BE `TRA_VE_TRUOC_OQC_SQL` — `so_lan_tra_ve`, `ly_do_tra_ve` = lỗi —
+//   lý do lần gần nhất). Excel QCO ghi thêm "ĐÃ TRẢ VỀ n LẦN" ở cột Ghi chú.
+function CoTraVeTruoc({ r, trong = null }) {
+  const n = Number(r && r.so_lan_tra_ve) || 0;
+  if (!n) return trong;
+  return (
+    <div className="mt-1">
+      <span title={r.ly_do_tra_ve ? `Lần trả về gần nhất: ${r.ly_do_tra_ve}` : 'Tem từng bị OQC trả về'}
+        className="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900">
+        <Icon name="undo-2" size={11} />
+        Có trả về{n > 1 ? ` ×${n}` : ''}
+      </span>
+    </div>
   );
 }
 
@@ -124,6 +141,7 @@ export default function OqcPage() {
   const [doneOpen, setDoneOpen] = useState(false);
   const [users, setUsers] = useState([]);
   const [returnReason, setReturnReason] = useState('');
+  const [returnLoi, setReturnLoi] = useState([]); // id lỗi OQC khi trả về KCS / Sửa (03/12/2026, bắt buộc)
   const [returnMode, setReturnMode] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   // Lọc "Ngày kiểm" (lọc tại chỗ — danh sách OQC tải trọn) + XÁC NHẬN NHANH nhiều dòng cùng 1 bộ thông tin (18/10/2026).
@@ -206,6 +224,7 @@ export default function OqcPage() {
     setEditing(row);
     setReturnMode(false);
     setReturnReason('');
+    setReturnLoi([]);
     // ⚠ Ô SL = SỐ BỐC MẪU người kiểm tự nhập (30/09/2026) — KHÔNG điền sẵn cả lô như trước.
     setForm(FORM_MOI());
   };
@@ -317,11 +336,12 @@ export default function OqcPage() {
   //   về KCS") — gương nhánh của BE `returnOqcToKcs`: tem 17 SỬA ĐẠT (`la_sua` = tem con không `kcs_tach_id`, hoặc dòng nguồn SỬA
   //   dữ liệu cũ) ⇒ Sửa · tem 15 / tem 17 GIAO TRƯỚC (`la_tem_giao_truoc`) ⇒ KCS · tem gia công ⇒ Kế hoạch. Bản cũ chỉ xét
   //   `nguon` ⇒ tem 17 sửa đạt (mang nguồn 'KCS' vì SL nằm ở `sl_kcs_dat`) hiện "Trả về KCS" nhưng BE lại trả về Sửa.
-  // ⚠ 02/12/2026 (người dùng: "OQC trả về KCS thì đưa tới phân loại lỗi để phân loại lỗi lại, không phải tới KCS" — rồi cùng ngày:
-  //   "vẫn để tên label là trả về KCS nhưng nó sẽ vào phân loại lỗi"): tem 15 / tem 17 giao trước NHÃN vẫn "Trả về KCS", BE đưa hàng
-  //   vào PHÂN LOẠI LỖI (`returnOqcToKcs`) ⇒ câu báo sau khi trả nói rõ nơi hàng tới (`noiToi`).
+  // ⚠ 03/12/2026 (người dùng: "OQC trả về KCS thì tem quay lại màn KCS, có thông báo OQC trả về do lỗi gì. KCS tích lại, phân lỗi
+  //   lại, nếu có sửa thì qua sửa"): tem 15 / tem 17 giao trước về THẲNG màn KCS kiểm lại (bỏ luồng 02/12 "vào Phân loại lỗi").
+  //   Trả về KCS / Sửa BẮT BUỘC chọn LỖI OQC (Danh mục lỗi — cùng danh mục "Lỗi cho giao") + lý do ⇒ hiện ở màn nhận.
   const returnTram = editing?.la_gia_cong ? 'Kế hoạch' : (editing?.la_sua ? 'Sửa' : 'KCS');
-  const noiToi = !editing?.la_gia_cong && !editing?.la_sua ? ' — tem vào Phân loại lỗi để phân loại lại' : '';
+  const canLoiTraVe = !editing?.la_gia_cong;
+  const noiToi = !editing?.la_gia_cong && !editing?.la_sua ? ' — KCS kiểm lại (có hư thì Phân loại lỗi → Sửa)' : '';
   const nhanTem = (r) => {
     if (!r) return '';
     if (r.la_sua) return 'tem 17 sửa đạt';
@@ -337,12 +357,15 @@ export default function OqcPage() {
     oTim.datConTro();
   };
 
-  // Trả về ĐÚNG trạm trước theo nguồn: tem 15- / 17 giao trước → "KCS" (hàng vào Phân loại lỗi) · tem 17- (đã sửa) → Sửa.
+  // Trả về ĐÚNG trạm trước theo nguồn: tem 15- / 17 giao trước → KCS (kiểm lại) · tem 17- (đã sửa) → Sửa.
   const doReturn = async () => {
+    if (canLoiTraVe && !returnLoi.length) { show(`Chọn lỗi OQC trả về ${returnTram}`, 'error'); return; }
     if (!returnReason.trim()) { show(`Nhập lý do trả về ${returnTram}`, 'error'); return; }
     setSaving(true);
     try {
-      await returnOqcToKcs(editing.tem_id, { lyDo: returnReason.trim(), nguon: editing.nguon });
+      await returnOqcToKcs(editing.tem_id, {
+        lyDo: returnReason.trim(), nguon: editing.nguon, loaiLoiIds: canLoiTraVe ? returnLoi : [],
+      });
       show(`Đã trả tem ${editing.ma_tem_display || editing.ma_tem} về ${returnTram}${noiToi}`);
       setEditing(null);
       lamMoiSauXacNhan(editing);
@@ -526,7 +549,7 @@ export default function OqcPage() {
 
         <ONguoiKiemChoGiao f={form} setF={setForm} users={users} dsTen={dsTen} dsLoi={dsLoi} />
 
-        {/* Trả về trạm trước theo nguồn — tem 15- / 17 giao trước "về KCS" (vào Phân loại lỗi), tem 17 sửa đạt về Sửa (kèm lý do) */}
+        {/* Trả về trạm trước theo nguồn — tem 15- / 17 giao trước về KCS kiểm lại, tem 17 sửa đạt về Sửa (kèm lỗi OQC + lý do) */}
         <div className="mt-3 border-t border-line pt-3">
           {!returnMode ? (
             <button type="button" onClick={() => setReturnMode(true)}
@@ -539,15 +562,24 @@ export default function OqcPage() {
                   ? <>(tem gia công) về <b>Kế hoạch</b> — tem bị hủy, chờ trả lại nhà gia công</>
                   : editing?.la_sua
                     ? <>đã sửa ({nhanTem(editing)}) về <b>Sửa</b> để sửa lại</>
-                    : <>({nhanTem(editing)}) về <b>KCS</b> để kiểm lại</>} (kèm lý do bắt buộc).
+                    : <>({nhanTem(editing)}) về <b>KCS</b> để kiểm lại — có hư thì Phân loại lỗi lại rồi Sửa</>}
+                {canLoiTraVe ? ' (kèm lỗi OQC + lý do bắt buộc — hiện ở màn nhận).' : ' (kèm lý do bắt buộc).'}
               </p>
+              {canLoiTraVe && (
+                <Field label="Lỗi OQC" required hint="Chọn ở Danh mục lỗi — được chọn nhiều lỗi">
+                  <ChonNhieu value={returnLoi} onChange={setReturnLoi}
+                    options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
+                    placeholder="Gõ mã hoặc tên lỗi để tìm..." />
+                </Field>
+              )}
               <Field label={`Lý do trả về ${returnTram}`} required>
                 <Textarea rows={2} value={returnReason} onChange={(e) => setReturnReason(e.target.value)}
                   placeholder={`Vì sao trả về ${returnTram}...`} />
               </Field>
               <div className="flex justify-end gap-2">
-                <Button chiXemOk variant="ghost" className="px-3 py-1.5" onClick={() => { setReturnMode(false); setReturnReason(''); }}>Hủy</Button>
-                <Button variant="danger" className="px-3 py-1.5" onClick={doReturn} loading={saving} disabled={!returnReason.trim()}>Trả về {returnTram}</Button>
+                <Button chiXemOk variant="ghost" className="px-3 py-1.5" onClick={() => { setReturnMode(false); setReturnReason(''); setReturnLoi([]); }}>Hủy</Button>
+                <Button variant="danger" className="px-3 py-1.5" onClick={doReturn} loading={saving}
+                  disabled={!returnReason.trim() || (canLoiTraVe && !returnLoi.length)}>Trả về {returnTram}</Button>
               </div>
             </div>
           )}
@@ -555,12 +587,18 @@ export default function OqcPage() {
       </SidePanel>
 
       <HistoryPanel open={histOpen} onClose={() => setHistOpen(false)}
-        title="Lịch sử OQC" fetcher={oqcHistory} extraColumns={huyLs.cotHuy} taiLai={huyLs.taiLai} />
+        title="Lịch sử OQC" fetcher={oqcHistory} taiLai={huyLs.taiLai}
+        extraColumns={[{ key: 'so_lan_tra_ve', header: 'Trả về trước', render: (r) => <CoTraVeTruoc r={r} trong="—" /> }, ...(huyLs.cotHuy || [])]} />
       {huyLs.modal}
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
         title="Tem đã OQC" maHeader="Tem" fetcher={oqcDone} timMoiNgay
         columns={[
-          { key: 'ma', header: 'Tem', className: 'whitespace-nowrap', render: (r) => <Badge tone={laSuaDone(r) ? 'warning' : 'info'}>{maHienDone(r)}</Badge> },
+          { key: 'ma', header: 'Tem', className: 'whitespace-nowrap', render: (r) => (
+            <div>
+              <Badge tone={laSuaDone(r) ? 'warning' : 'info'}>{maHienDone(r)}</Badge>
+              <CoTraVeTruoc r={r} />
+            </div>
+          ) },
           { key: 'nguon', header: 'Nguồn', render: (r) => (r.nguon === 'SUA' ? 'Sửa' : 'KCS') },
           { key: 'ten_khach_hang', header: 'Khách hàng', className: 'font-medium text-ink', render: (r) => r.ten_khach_hang || '—' },
           { key: 'ma_don_hang', header: 'Đơn hàng', render: (r) => r.ma_don_hang || '—' },

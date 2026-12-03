@@ -7,7 +7,7 @@ import MenuNut from '../../../components/common/MenuNut';
 import OwnerHint from '../../../components/common/OwnerHint';
 import DataTable from '../../../components/common/DataTable';
 import Badge from '../../../components/common/Badge';
-import TraVeBadge from '../../../components/common/TraVeBadge';
+import TraVeBadge, { TomTatTraVe } from '../../../components/common/TraVeBadge';
 import TraVeFilter from '../../../components/common/TraVeFilter';
 import KhoiTraVeTrenDau, { biTraVe, cotKhoiTraVe } from '../../../components/common/KhoiTraVeTrenDau';
 import { locTraVe } from '../../../utils/traVeNgay';
@@ -513,7 +513,13 @@ export default function KcsPage() {
       <div>
         <Badge tone="info">{r.ma_tem}</Badge>
         {laHaiCongDoan(r.luong_sx) && <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} /></div>}
-        {(r.tra_ve || r.tra_ve_ly_do) && <div className="mt-1"><TraVeBadge data={r.tra_ve || r.tra_ve_ly_do} label="Bị OQC trả về" nguon="OQC" /></div>}
+        {(r.tra_ve || r.tra_ve_ly_do) && (
+          <div className="mt-1">
+            <TraVeBadge data={r.tra_ve || r.tra_ve_ly_do} label="Bị OQC trả về" nguon="OQC" />
+            {/* 03/12/2026: hiện luôn lỗi OQC + lý do dưới badge (không phải bấm mở) */}
+            <TomTatTraVe data={r.tra_ve || r.tra_ve_ly_do} />
+          </div>
+        )}
       </div>
     ) },
     { key: 'ten_khach_hang', header: 'Khách hàng', className: 'font-medium text-ink', render: (r) => r.ten_khach_hang || '—' },
@@ -666,6 +672,9 @@ export default function KcsPage() {
           {editing?.ma_lenh_san_xuat} · {editing?.phan_list} · SL in {fmtNum(editing?.so_luong)}
           <span className="ml-1 font-semibold text-primary">· còn cần kiểm {fmtNum(editing?.con_kcs)}</span>
         </div>
+        {/* Tem bị OQC trả về (03/12/2026): KCS kiểm lại — lỗi OQC + lý do ngay trên ô nhập; có hư ⇒ sang Phân loại lỗi phân loại lại. */}
+        <TomTatTraVe khung data={editing?.tra_ve || editing?.tra_ve_ly_do}
+          tieuDe="OQC trả về — KCS kiểm lại (có hư thì sang Phân loại lỗi phân loại lại)" />
         <div className="grid grid-cols-2 gap-x-4">
           {N({ f: 'soLuongDat', label: 'Số lượng đạt' })}
           {N({ f: 'soLuongHu', label: 'Số lượng hư' })}

@@ -90,7 +90,9 @@ const COT = [
   // Ghi chú = "LẦN n" · ghi chú OQC — không giờ OQC (giờ nằm ở cột Ngày của sidebar), không lỗi cho giao (đã có cột riêng).
   {
     h: 'Ghi chú', w: 28, nhom: 'Thông tin hàng in',
-    v: (r) => [Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '', r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
+    // + "ĐÃ TRẢ VỀ n LẦN" (03/12/2026 — tem từng bị OQC trả về KCS / Sửa trước lượt này, BE `so_lan_tra_ve`).
+    v: (r) => [Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '',
+      Number(r.so_lan_tra_ve) > 0 ? `ĐÃ TRẢ VỀ ${r.so_lan_tra_ve} LẦN` : '', r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
   },
 ];
 export const SO_COT_OQC = COT.length;

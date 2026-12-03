@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import TichTemNhapModal from '../../../components/common/TichTemNhapModal';
 import { listChoNhanSua, nhanSua } from '../../../services/qualityService';
-import { fmtNum, timTheoMaTem } from '../../../utils/format';
+import { fmtNum, timTheoMaTem, temCode } from '../../../utils/format';
 import useHangDoi from '../../../hooks/useHangDoi';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,7 +18,8 @@ import useHangDoi from '../../../hooks/useHangDoi';
 // ─────────────────────────────────────────────────────────────────────────────
 const TRUONG = [];
 const khoaDong = (r) => r.tem_id;
-const maHien = (r) => r.ma_tem;
+// Hiện MÃ TEM 16 (nhãn dán trên hàng tổ sửa cầm trên tay — như màn Sửa), không phải mã gốc 15.
+const maHien = (r) => (r.ma_tem ? temCode(r.ma_tem, 16) : '');
 const soCan = (r) => Number(r.cho_nhan) || 0;
 const formMoi = () => ({});
 const danhGia = (r) => (soCan(r) > 0

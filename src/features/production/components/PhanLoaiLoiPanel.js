@@ -4,6 +4,7 @@ import Button from '../../../components/common/Button';
 import Icon from '../../../components/common/Icon';
 import Badge from '../../../components/common/Badge';
 import SearchableSelect from '../../../components/common/SearchableSelect';
+import { tachDsTraVe } from '../../../components/common/TraVeBadge';
 import { fmtDateTime, temCode } from '../../../utils/format';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -50,7 +51,8 @@ export default function PhanLoaiLoiPanel({ open, onClose, data, loaiLoi, bienPha
   const phieu = data?.phieu || null;
 
   // Nạp lại mỗi khi mở tem khác. Đã có phiếu thì đổ dòng cũ ra để SỬA.
-  // 02/12/2026 — phiếu cũ THIẾU so với SL hư hiện tại (OQC trả về ⇒ hàng đạt thành hư, phải phân loại lại): giữ các dòng cũ +
+  // Phiếu cũ THIẾU so với SL hư hiện tại (tem bị OQC trả về, KCS kiểm lại ra thêm hư — 03/12/2026; 02/12 OQC trả thẳng vào đây):
+  //   giữ các dòng cũ +
   //   thêm sẵn 1 dòng SỬA đúng phần thiếu (chưa chọn mã lỗi) ⇒ người phân loại chỉ chọn lỗi / chia lại sửa – hủy rồi Lưu.
   useEffect(() => {
     if (!tem) return;
@@ -162,8 +164,9 @@ export default function PhanLoaiLoiPanel({ open, onClose, data, loaiLoi, bienPha
             <div className="flex items-start gap-2 rounded-control border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
               <Icon name="undo" size={15} className="mt-0.5 shrink-0" />
               <span>
-                <b>OQC trả về KCS</b>{Number(tem.sl_cho_phan_loai) > 0 ? <> <b>{Number(tem.sl_cho_phan_loai).toLocaleString('vi-VN')} pcs</b></> : null}
-                {tem.tra_ve?.tg ? ` lúc ${fmtDateTime(tem.tra_ve.tg)}` : ''}{tem.tra_ve?.nguoi ? ` (${tem.tra_ve.nguoi})` : ''}
+                <b>OQC trả về KCS — KCS kiểm lại có hư</b>{Number(tem.sl_cho_phan_loai) > 0 ? <> <b>{Number(tem.sl_cho_phan_loai).toLocaleString('vi-VN')} pcs</b> chưa phân loại</> : null}
+                {tem.tra_ve?.tg ? ` · ${fmtDateTime(tem.tra_ve.tg)}` : ''}{tem.tra_ve?.nguoi ? ` (${tem.tra_ve.nguoi})` : ''}
+                {tachDsTraVe(tem.tra_ve?.checklist_list).length > 0 ? <> — lỗi OQC: <b>{tachDsTraVe(tem.tra_ve.checklist_list).join('; ')}</b></> : null}
                 {tem.tra_ve?.ly_do ? <> — lý do: <b>{tem.tra_ve.ly_do}</b></> : null}.
                 {' '}Phân loại lại toàn bộ SL hư rồi Lưu — phần sửa mới vào Chờ nhận sửa sau khi lưu.
               </span>
