@@ -718,11 +718,13 @@ export default function OqcPage() {
   );
 }
 
-// Người kiểm + owner / lỗi / lý do cho giao — LUÔN HIỆN (01/12/2026, người dùng chốt) ở form lẻ (SidePanel; modal nhiều tem có
-//   cột riêng). Đạt thì owner / lỗi / lý do không cần (gửi lên bị bỏ — `bodyOqc`); Không đạt thì bắt buộc cả ba.
+// Người kiểm (luôn) · ô "Gửi khách hàng kiểm tra" (luôn, ngay dưới người kiểm — Đạt hay Không đạt đều có) · khung owner / lỗi / lý do
+//   cho giao CHỈ HIỆN KHI KẾT QUẢ "KHÔNG ĐẠT" (03/12/2026, người dùng chốt — thay luật "luôn hiện" 01/12) ở form lẻ (SidePanel; modal
+//   nhiều tem có cột riêng). Không đạt (chưa tích gửi KH) ⇒ bắt buộc cả ba; tích gửi KH ⇒ tính Đạt, cả ba không bắt buộc.
 function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
   const guiKh = !!f.guiKhKiemTra;
-  const khongDat = f.ketQua === 'KHONG_DAT' && !guiKh;
+  const chonKhongDat = f.ketQua === 'KHONG_DAT';
+  const khongDat = chonKhongDat && !guiKh; // bắt buộc owner / lỗi / lý do
   return (
     <div className="space-y-3">
       <Field label="Người kiểm" required>
@@ -731,20 +733,20 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
           onChange={(v) => setF((x) => ({ ...x, nguoiKiem: v }))}
           placeholder="Chọn hoặc gõ tên người kiểm…" />
       </Field>
+      {/* GỬI KHÁCH HÀNG KIỂM TRA (03/12/2026): hàng lỗi không hủy được ⇒ gửi khách xem; tích = TÍNH ĐẠT, xác nhận được ngay. */}
+      <label className="flex cursor-pointer items-center gap-2 rounded-control border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300">
+        <input type="checkbox" className="h-4 w-4 accent-primary" checked={guiKh}
+          onChange={(e) => { const v = e.target.checked; setF((x) => ({ ...x, guiKhKiemTra: v })); }} />
+        Gửi khách hàng kiểm tra
+        <span className="text-xs font-normal">(tính là Đạt — cả lô qua giao)</span>
+      </label>
+      {chonKhongDat && (
       <div className={`rounded-control border p-3 ${khongDat
         ? 'border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/40'
         : 'border-line bg-surface-muted'}`}>
-        {/* GỬI KHÁCH HÀNG KIỂM TRA (03/12/2026): hàng lỗi không hủy được ⇒ gửi khách xem; tích = TÍNH ĐẠT, xác nhận được ngay. */}
-        <label className="mb-2 flex cursor-pointer items-center gap-2 rounded-control border border-violet-300 bg-violet-50 px-2 py-1.5 text-sm font-medium text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300">
-          <input type="checkbox" className="h-4 w-4 accent-primary" checked={guiKh}
-            onChange={(e) => { const v = e.target.checked; setF((x) => ({ ...x, guiKhKiemTra: v })); }} />
-          Gửi khách hàng kiểm tra
-          <span className="text-xs font-normal">(tính là Đạt — cả lô qua giao)</span>
-        </label>
         <p className={`mb-2 text-xs ${khongDat ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
-          {guiKh ? 'Gửi khách hàng kiểm tra: không cần owner / lý do (lỗi chọn thì vẫn lưu).'
-            : !khongDat ? 'Chỉ cần khi kết quả Không đạt.'
-              : <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + lỗi cho giao + nhập lý do mới xác nhận được — toàn bộ lô <b>cho giao ngoại lệ</b>.</>}
+          {guiKh ? 'Đã tích Gửi khách hàng kiểm tra (tính Đạt): owner / lỗi / lý do không bắt buộc (lỗi chọn thì vẫn lưu).'
+            : <>Không đạt: <b>bắt buộc</b> chọn owner chịu trách nhiệm + lỗi cho giao + nhập lý do mới xác nhận được — toàn bộ lô <b>cho giao ngoại lệ</b>.</>}
         </p>
         <Field label="Owner cho giao (chịu trách nhiệm)" required={khongDat}>
           <SearchableSelect value={f.ownerChoGiaoId}
@@ -764,6 +766,7 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
             placeholder="Vì sao cho giao dù không đạt..." />
         </Field>
       </div>
+      )}
       <OGhiNhanTraVe f={f} setF={setF} dsLoi={dsLoi} />
     </div>
   );

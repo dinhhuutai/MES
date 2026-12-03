@@ -44,8 +44,10 @@ export const bodyOqc = (f, idNguoi) => ({
   nguoiKiemId: idNguoi(f.nguoiKiem),
   ...(f.ketQua === 'DAT' && !f.guiKhKiemTra ? { ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
   // Gửi KH kiểm tra = ĐẠT: giữ SL đạt nhập (mẫu lỗi vẫn ghi), trống ⇒ = mẫu; bỏ owner + lý do; lỗi chọn thì vẫn gửi.
+  //   (Khung lỗi chỉ hiện khi chọn Không đạt ⇒ đang chọn Đạt thì bỏ lỗi còn sót từ lúc chọn Không đạt.)
   ...(f.guiKhKiemTra ? {
     ketQua: 'DAT', ownerChoGiaoId: '', lyDoChoGiao: '', soLuongDat: f.soLuongDat === '' ? f.soLuongKiem : f.soLuongDat,
+    ...(f.ketQua === 'DAT' ? { loaiLoiChoGiaoIds: [] } : {}),
   } : {}),
   guiKhKiemTra: !!f.guiKhKiemTra,
   ...(f.ghiNhanTraVe ? { soLanTraVe: Number(f.soLanTraVe) || 1 } : { ghiNhanTraVe: false, loaiLoiTraVeIds: [], lyDoTraVe: '' }),
