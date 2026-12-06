@@ -175,9 +175,8 @@ export default function ReadyPage() {
   const soNhanFile = rows.filter(daNhanFile).length;
   // Mục sẽ xác nhận khi quét/tích (mặc định = tất cả mục mình có quyền). Người phụ trách 1 mục → tự khóa mục đó.
   const [scanSel, setScanSel] = useState(() => new Set());
-  // Quét / tích xác nhận cho 1 CÔNG ĐOẠN (14/11/2026): mặc định công đoạn in; chọn Ép/Logo khi đang làm khuôn/mực của ép.
-  const [scanGd, setScanGd] = useState('IN');
-  const coDongEp = rows.some(laDongEp);
+  // ⚠ READY dùng chung 1 bộ checklist cho mọi công đoạn ⇒ modal Quét / tích quét trên MỌI dòng (kể cả dòng Ép/Logo).
+  //   Bản cũ còn ô chọn "Công đoạn" mặc định In ⇒ quét mã TDTHĐH của phần in Logo / đợt Ép báo không thấy, gõ tay thì có.
   const scanItemsRef = useRef({}); // rowId -> mảng mục đã xác nhận (để Hủy đúng)
   const labelOf = (ma) => ITEMS.find((i) => i.ma === ma)?.label || ma;
   useEffect(() => {
@@ -300,7 +299,7 @@ export default function ReadyPage() {
   // Danh sách cho modal Quét/tích: 1 dòng / PHẦN IN (dòng đầu). Quét code phần mà đưa cả 2 dòng loại
   // đợt vải vào thì `khongGomSet` coi là "mã trỏ nhiều phần in" và từ chối — vòng thử từng nhóm nằm ở
   // `onScanAction` bên dưới.
-  const scanDs = rows.filter((r) => laDongEp(r) === (scanGd === GD_EP));
+  const scanDs = rows;
   const scanRows = scanDs.filter((r, i) => scanDs.findIndex((x) => x.id === r.id) === i);
   // Dòng HIỆN TẠI (đọc lại từ `rows` — mục phiên quét chỉ là ảnh chụp lúc quét) của các mục phiên quét: mọi dòng đợt của phần
   //   in đó ở công đoạn đang quét ⇒ chờ ký tên / nhận file áp cho MỌI đợt đang chờ, như quét xác nhận.
@@ -639,16 +638,6 @@ export default function ReadyPage() {
         disabledScan={scanSel.size === 0}
         renderHeader={(
           <div className="rounded-control border border-line bg-surface-muted px-3 py-2">
-            {coDongEp && (
-              <div className="mb-2 flex flex-wrap items-center gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Công đoạn</span>
-                {[['IN', 'In / In kiếng'], [GD_EP, 'Ép/Logo']].map(([v, ten]) => (
-                  <label key={v} className="flex cursor-pointer items-center gap-1.5 text-sm text-ink">
-                    <input type="radio" name="scan-gd" checked={scanGd === v} onChange={() => setScanGd(v)} />{ten}
-                  </label>
-                ))}
-              </div>
-            )}
             <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">Mục xác nhận khi quét</div>
             {permItems.length === 0 ? (
               <div className="text-xs text-danger">Bạn không có quyền xác nhận mục nào.</div>
@@ -706,7 +695,7 @@ export default function ReadyPage() {
           //    người đứng máy không biết mình còn thiếu lần nào.)
           // ⚠ Backend nhận TẬP CON bất kỳ của các đợt đang chờ (`chonNhom`) nên gửi hết id trong MỘT
           //   lời gọi — 1 transaction, không có cảnh nửa đợt xác nhận được nửa đợt lỗi.
-          const gdQ = scanGd === GD_EP ? GD_EP : undefined;
+          const gdQ = undefined; // READY dùng chung 1 bộ — BE bỏ qua `giaiDoan`
           const nhom = scanDs.filter((x) => x.id === r.id
             && Array.isArray(x.dot_vai_ids) && x.dot_vai_ids.length > 0);
           if (!nhom.length) {

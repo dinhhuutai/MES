@@ -93,6 +93,7 @@ export default function DonePanel({
   extraColumns, extraExcelColumns, showPhuongAnIn = false, showLoaiDotVai = false, showGioLenMes = false,
   chonNhieu = false, toiDaChon = 0, chonDuoc, footerChon, xuatExcel, timMoiNgay = false,
   lamMoi = 0, // số đổi ⇒ tải lại danh sách (vd OQC vừa ghi nhận trả về cho 1 lượt — 03/12/2026)
+  slHeader = 'SL', // nhãn cột số lượng (`so_luong`) — vd Test Run: "SL release"
 }) {
   const { toast, show } = useToast();
   const [date, setDate] = useState(todayStr);
@@ -182,7 +183,7 @@ export default function DonePanel({
     // Phương án in (HSKT đang hoạt động) — bật ở panel READY Kỹ thuật (15/09/2026). Cần fetcher trả `phuong_an_in`.
     ...(showPhuongAnIn ? [{ key: 'phuong_an_in', header: 'Phương án in', render: (r) => <PhuongAnInBadge value={r.phuong_an_in} /> }] : []),
     ...(showChuyen ? [{ key: 'ten_chuyen', header: 'Chuyền', merge: true, render: (r) => r.ten_chuyen || '—' }] : []),
-    { key: 'so_luong', header: 'SL', className: 'text-right tabular-nums', merge: true, render: (r) => (r.so_luong != null ? fmtNum(r.so_luong) : '—') },
+    { key: 'so_luong', header: slHeader, className: 'text-right tabular-nums', merge: true, render: (r) => (r.so_luong != null ? fmtNum(r.so_luong) : '—') },
     { key: 'han_giao_hang', header: 'Hạn giao', merge: true, render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
     ...(showGioLenMes ? [{ key: 'tg_len_mes', header: 'Giờ lên MES', className: 'whitespace-nowrap tabular-nums', merge: true, render: (r) => fmtNgayGio(r.tg_len_mes) || '—' }] : []),
     { key: 'tg', header: moiNgay ? 'Ngày giờ HT' : 'Giờ HT', className: 'whitespace-nowrap tabular-nums', merge: true,
@@ -207,7 +208,7 @@ export default function DonePanel({
     ...(showLoaiDotVai ? [{ header: 'Loại đợt vải', value: (r) => r.loai_dot_vai || '' }] : []),
     ...(showPhuongAnIn ? [{ header: 'Phương án in', value: (r) => (r.phuong_an_in != null ? (PHUONG_AN_IN[Number(r.phuong_an_in)] || String(r.phuong_an_in)) : '') }] : []),
     ...(showChuyen ? [{ header: 'Chuyền', value: (r) => r.ten_chuyen || '' }] : []),
-    { header: 'SL', value: (r) => (r.so_luong != null ? Number(r.so_luong) : ''), num: true },
+    { header: slHeader, value: (r) => (r.so_luong != null ? Number(r.so_luong) : ''), num: true },
     { header: 'Hạn giao', value: (r) => r.han_giao_hang || '', type: 'date' },
     ...(showGioLenMes ? [{ header: 'Giờ lên MES', value: (r) => fmtNgayGio(r.tg_len_mes), center: true, width: 18 }] : []),
     moiNgay ? { header: 'Ngày giờ HT', value: (r) => fmtNgayGioDai(r.tg), center: true, width: 20 } : COT_EXCEL_GIO_HT,

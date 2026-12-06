@@ -128,7 +128,7 @@ export function tinhTrangTem(t, tramCoHang) {
   if (!t) return '';
   if (t.trang_thai === 'HUY') return 'Tem đã bị hủy — không nằm ở trạm nào.';
   if (tramCoHang.length) return `Đang ở: ${tramCoHang.map((x) => x.ten).join(' · ')}`;
-  if (t.trang_thai === 'CHO_CD_SAU') return 'Tem công đoạn đầu (phần in 2 công đoạn) — không kiểm KCS, hàng được kiểm ở tem công đoạn sau.';
+  if (t.trang_thai === 'CHO_CD_SAU') return 'Phần in 2 công đoạn: cùng đợt vải đã được KCS ở công đoạn kia — tem này ẩn khỏi KCS (admin mở lại được ở Danh sách tem in).';
   if (t.da_giao_sl > 0) return 'Tem đã giao hết — không còn ở trạm nào.';
   return 'Tem không còn hàng ở trạm nào (đã xử lý hết).';
 }

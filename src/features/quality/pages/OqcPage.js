@@ -45,7 +45,7 @@ import { laMaTemTim } from '../../../components/common/HistoryPanel';
 // Luật form OQC (người kiểm bắt buộc · 1 nút Xác nhận · không đạt bắt buộc owner + lý do · bốc mẫu) ở 1 chỗ, dùng chung form lẻ
 //   và modal xác nhận nhiều tem.
 import OqcNhieuModal, {
-  KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem, nhanLoi, timLoi,
+  KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem, nhanLoi, timLoi, loiSlTraVe,
 } from '../components/OqcNhieuModal';
 
 // Bảng "Tích OQC" mở TRỐNG (dòng thêm bằng quét) — hằng ổn định để modal không dựng lại bảng mỗi lần trang vẽ.
@@ -93,6 +93,23 @@ function XacNhanLaiBadge({ r }) {
 //   OQC đã trả phần cùng nguồn của tem về KCS / Sửa TRƯỚC lượt này (BE `TRA_VE_TRUOC_OQC_SQL` — `so_lan_tra_ve`, `ly_do_tra_ve` = lỗi —
 //   lý do lần gần nhất). Excel QCO ghi thêm "ĐÃ TRẢ VỀ n LẦN" ở cột Ghi chú.
 // + badge tím "Gửi KH kiểm tra" (lượt Không đạt gửi khách xem — 03/12/2026, BE `gui_kh_kiem_tra`).
+// CÁC LẦN GHI NHẬN TRẢ VỀ của lượt (BE `ghi_nhan_tra_ve` — audit `oqc` · GHI_NHAN_TRA_VE): số lần · lỗi · SL lỗi / SL kiểm · lý do.
+const chuoiGhiNhanTraVe = (g) => [
+  `${Number(g.so_lan) || 1} lần`,
+  g.loi || '',
+  g.sl_loi != null || g.sl_kiem != null ? `SL lỗi ${g.sl_loi ?? '—'} / SL kiểm ${g.sl_kiem ?? '—'}` : '',
+  g.ly_do || '',
+].filter(Boolean).join(' · ');
+function GhiNhanTraVeCell({ r }) {
+  const ds = Array.isArray(r && r.ghi_nhan_tra_ve) ? r.ghi_nhan_tra_ve : [];
+  if (!ds.length) return '—';
+  return (
+    <div className="min-w-[180px] space-y-0.5 text-xs leading-tight text-rose-700 dark:text-rose-300">
+      {ds.map((g, i) => <div key={i}>{chuoiGhiNhanTraVe(g)}</div>)}
+    </div>
+  );
+}
+
 function CoTraVeTruoc({ r, trong = null }) {
   const n = Number(r && r.so_lan_tra_ve) || 0;
   const guiKh = !!(r && r.gui_kh_kiem_tra);
@@ -392,15 +409,19 @@ export default function OqcPage() {
   };
 
   // Ghi nhận trả về cho lượt đã xác nhận (Đã hoàn thành → nút "+ Trả về").
-  const moGhiNhan = (r) => setGhiNhan({ r, f: { ghiNhanTraVe: true, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '' } });
+  const moGhiNhan = (r) => setGhiNhan({ r, f: { ghiNhanTraVe: true, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '', slLoiTraVe: '', slKiemTraVe: '' } });
   const setFGhiNhan = (fn) => setGhiNhan((g) => (g ? { ...g, f: fn(g.f) } : g));
   const luuGhiNhan = async () => {
     const { r, f } = ghiNhan;
     if (!(f.loaiLoiTraVeIds || []).length) { show('Chọn lỗi OQC trả về', 'error'); return; }
+    const loiSl = loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe);
+    if (loiSl) { show(loiSl, 'error'); return; }
+    const soHoacNull = (v) => (String(v ?? '').trim() === '' ? null : Number(v));
     setSaving(true);
     try {
       const res = await ghiNhanTraVeOqc(r.luot_id, {
         loaiLoiTraVeIds: f.loaiLoiTraVeIds, soLanTraVe: Number(f.soLanTraVe) || 1, lyDoTraVe: f.lyDoTraVe,
+        slLoiTraVe: soHoacNull(f.slLoiTraVe), slKiemTraVe: soHoacNull(f.slKiemTraVe),
       });
       show(res.message || `Đã ghi nhận trả về tem ${maHienDone(r)}`);
       setGhiNhan(null);
@@ -625,7 +646,11 @@ export default function OqcPage() {
 
       <HistoryPanel open={histOpen} onClose={() => setHistOpen(false)}
         title="Lịch sử OQC" fetcher={oqcHistory} taiLai={huyLs.taiLai}
-        extraColumns={[{ key: 'so_lan_tra_ve', header: 'Trả về trước', render: (r) => <CoTraVeTruoc r={r} trong="—" /> }, ...(huyLs.cotHuy || [])]} />
+        extraColumns={[
+          { key: 'so_lan_tra_ve', header: 'Trả về trước', render: (r) => <CoTraVeTruoc r={r} trong="—" /> },
+          { key: 'ghi_nhan_tra_ve', header: 'Ghi nhận trả về', render: (r) => <GhiNhanTraVeCell r={r} /> },
+          ...(huyLs.cotHuy || []),
+        ]} />
       {huyLs.modal}
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
         title="Tem đã OQC" maHeader="Tem" fetcher={oqcDone} timMoiNgay lamMoi={doneLamMoi}
@@ -644,6 +669,7 @@ export default function OqcPage() {
             </div>
           ) },
           { key: 'nguon', header: 'Nguồn', render: (r) => (r.nguon === 'SUA' ? 'Sửa' : 'KCS') },
+          { key: 'ghi_nhan_tra_ve', header: 'Ghi nhận trả về', render: (r) => <GhiNhanTraVeCell r={r} /> },
           { key: 'ten_khach_hang', header: 'Khách hàng', className: 'font-medium text-ink', render: (r) => r.ten_khach_hang || '—' },
           { key: 'ma_don_hang', header: 'Đơn hàng', render: (r) => r.ma_don_hang || '—' },
           { key: 'ma_hang', header: 'Mã hàng', render: (r) => r.ma_hang || '—' },
@@ -794,7 +820,20 @@ function OGhiNhanTraVe({ f, setF, dsLoi, luonMo = false }) {
               options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
               placeholder="Gõ mã hoặc tên lỗi để tìm..." />
           </Field>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="SL lỗi">
+              <Input type="number" min="0" value={f.slLoiTraVe ?? ''} placeholder="Tùy chọn"
+                onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, slLoiTraVe: v })); }} />
+            </Field>
+            <Field label="SL kiểm">
+              <Input type="number" min="0" value={f.slKiemTraVe ?? ''} placeholder="Tùy chọn"
+                onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, slKiemTraVe: v })); }} />
+            </Field>
+          </div>
+          {loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe) && (
+            <p className="mt-1 text-xs text-danger">{loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe)}</p>
+          )}
+          <div className="mt-3 grid grid-cols-3 gap-3">
             <Field label="Số lần trả về" required>
               <Input type="number" min="1" max="10" value={f.soLanTraVe}
                 onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, soLanTraVe: v })); }} />

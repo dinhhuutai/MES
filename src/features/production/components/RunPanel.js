@@ -31,7 +31,7 @@ export const soTemHopLe = (v) => {
 };
 
 const TEM_TONE = { IN: 'warning', DANG_PHOI: 'info', DA_KHO: 'success', CHO_CD_SAU: 'success', HUY: 'danger' };
-const TEM_LABEL = { IN: 'Chờ phơi', DANG_PHOI: 'Đang phơi', DA_KHO: 'Đã khô', CHO_CD_SAU: 'Đã khô · chờ công đoạn sau', HUY: 'Đã hủy' };
+const TEM_LABEL = { IN: 'Chờ phơi', DANG_PHOI: 'Đang phơi', DA_KHO: 'Đã khô', CHO_CD_SAU: 'Đã khô · ẩn (kiểm ở công đoạn kia)', HUY: 'Đã hủy' };
 const fmtDt = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '');
 
 // Ô nhập số trong bảng modal (gọn, canh phải). `text-base md:text-sm`: iOS phóng to trang khi focus
@@ -297,7 +297,7 @@ export function KhungCongDoan({ data }) {
       <p className="mt-0.5 text-xs">
         Phần in 2 công đoạn — lệnh này là công đoạn <b>{data.cong_doan.toUpperCase()}</b>
         {kieng ? ': tem in phải nhập loại · SL · hệ số kiếng.' : ': tem in KHÔNG nhập kiếng.'}
-        {dau ? ' Tem in ra KHÔNG kiểm KCS — chỉ kiểm tem công đoạn sau.' : ' Tem khô xong vào KCS → OQC → giao.'}
+        {' Tem khô xong vào KCS — đợt vải đã được KCS ở 1 công đoạn thì tem công đoạn kia cùng đợt tự ẩn khỏi KCS.'}
       </p>
       <p className="mt-1 text-xs">
         Lệnh công đoạn {tenKhac}:{' '}

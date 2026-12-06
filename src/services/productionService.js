@@ -158,6 +158,8 @@ export const moLaiTemTaiLichSu = (temId, lyDo) => client.post(`/production/mo-la
 export const datKhoaTem = (temIds, khoa, lyDo) => client.post('/production/khoa-tem', { temIds, khoa, lyDo });
 // HỦY LẠI ERP (26/11/2026) — chỉ admin: báo ERP hủy lại phiếu in tem SF0 của tem ĐÃ hủy (không đổi gì ở MES). `lyDo` tùy chọn.
 export const huyLaiErpTem = (temId, lyDo) => client.post(`/production/huy-tem/${temId}/huy-lai-erp`, { lyDo });
+// Mở lại tem đã ẩn khỏi KCS (phần in 2 công đoạn — đợt đã kiểm ở công đoạn kia). Chỉ admin; lý do bắt buộc.
+export const moLaiKcsCongDoan = (temId, lyDo) => client.post(`/production/tem/${temId}/mo-lai-kcs`, { lyDo });
 // Danh sách release CỦA SẢN XUẤT (26/10/2026, nút ở Xác nhận chạy).
 // Theo khoảng NGÀY IN TEM (26/10/2026).
 // `ca` (25/11/2026) = mảng mã ca của tem (HC · C1 · C2 · C3 · D1 · D2); rỗng = mọi ca.

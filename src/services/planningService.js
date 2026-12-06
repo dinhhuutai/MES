@@ -73,6 +73,11 @@ export const getReplanDetail = (id) => client.get(`/planning/replan/${id}`);
 export const suaKeHoachTuDsRelease = (lenhId, body) => client.put(`/planning/release-list/lenh/${lenhId}/ke-hoach`, body);
 // Hủy kế hoạch đã gộp vào lệnh đang chạy, GIỮ sản xuất (02/12/2026) — `lenhId` = lệnh NGUỒN (dòng kế hoạch gốc).
 export const huyKeHoachGop = (lenhId, lyDo) => client.post(`/planning/release-list/lenh/${lenhId}/huy-ke-hoach-gop`, { lyDo });
+// Kế hoạch gốc của lệnh đã gộp (06/12/2026): xem / sửa ngày · giờ · chuyền · thợ in · định mức (không SL, không ERP).
+export const getKeHoachGoc = (lenhId) => client.get(`/planning/release-list/lenh/${lenhId}/ke-hoach-goc`);
+export const suaKeHoachGoc = (lenhId, body) => client.put(`/planning/release-list/lenh/${lenhId}/ke-hoach-goc`, body);
+// Hủy kế hoạch dòng thường (lệnh chưa vào sản xuất ⇒ về Release 1, báo ERP hủy kế hoạch). Chỉ khi chưa qua ngày KH.
+export const huyKeHoachDsRelease = (lenhId, lyDo) => client.post(`/planning/release-list/lenh/${lenhId}/huy-ke-hoach`, { lyDo });
 export const replanBatch = (body) => client.post('/planning/replan/batch', body);
 export const planHistory = (date, q) => client.get('/planning/plan-history', { params: { date, q } });
 

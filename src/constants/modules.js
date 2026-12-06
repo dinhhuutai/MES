@@ -65,6 +65,8 @@ export const MODULES = [
       { ten: 'KCS', route: '/san-xuat/kcs', perm: 'KCS', siSo: 'SX_KCS' },
       { ten: 'Phân loại lỗi', route: '/san-xuat/phan-loai-loi', perm: ['PHAN_LOAI_LOI', 'KCS'] },
       { ten: 'Sửa', route: '/san-xuat/sua', perm: 'SUA', siSo: 'SX_SUA' },
+      // Danh sách finish 7 điều kiện — cùng quyền xem với API finish-list (PROD_RUN / OQC).
+      { ten: 'Danh sách finish', route: '/san-xuat/danh-sach-finish', perm: ['PROD_RUN', 'PROD_MONITOR', 'OQC'] },
       // Báo cáo sản xuất ngày (02/10/2026) — theo tổ × nhóm chuyền + chi tiết phần in; cùng quyền API.
       { ten: 'Báo cáo sản xuất', route: '/san-xuat/bao-cao', perm: ['PROD_RUN', 'PROD_MONITOR'] },
       // Báo cáo bất thường dừng chuyền (02/10/2026) — từ các lần "Ngừng chuyền" ở RunPanel; cùng quyền API.

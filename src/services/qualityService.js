@@ -100,3 +100,10 @@ export const listTraVe = (params) => client.get('/quality/tra-ve/danh-sach', { p
 export const huyKcsLichSu = (id, lyDo) => client.post(`/quality/kcs/${id}/huy-lich-su`, { lyDo });
 export const huySuaLichSu = (id, lyDo) => client.post(`/quality/sua/${id}/huy-lich-su`, { lyDo });
 export const huyOqcLichSu = (id, lyDo) => client.post(`/quality/oqc/${id}/huy-lich-su`, { lyDo });
+
+// DỌN TEM ĐẾN GIAO — KHÔNG GỬI ERP (03/12/2026, chỉ admin; tab ở *Hủy lệnh xác nhận*).
+// Xem trước nhận NHIỀU mã (ngăn khoảng trắng / dấu phẩy); dọn gửi TỪNG họ tem 1 request (body nhỏ — mạng xưởng).
+export const xemDonDenGiao = (ma) => client.get('/quality/don-den-giao', { params: { ma } });
+export const donDenGiao = (temGocId, lyDo) => client.post('/quality/don-den-giao', { temGocId, lyDo });
+export const listLuotDonDenGiao = (params) => client.get('/quality/don-den-giao/luot', { params });
+export const hoanTacDonDenGiao = (nguon, lyDo) => client.post('/quality/don-den-giao/hoan-tac', { nguon, lyDo });

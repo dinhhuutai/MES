@@ -17,8 +17,18 @@ export const KHOA_NGUOI_KIEM_OQC = 'oqc.nguoiKiem';
 export const FORM_MOI = () => ({
   soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '',
   nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
-  guiKhKiemTra: false, ghiNhanTraVe: false, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '',
+  guiKhKiemTra: false, ghiNhanTraVe: false, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '', slLoiTraVe: '', slKiemTraVe: '',
 });
+// SL lỗi / SL kiểm của lần ghi nhận trả về: không bắt buộc, số nguyên ≥ 0, SL lỗi ≤ SL kiểm (gương BE `docGhiNhanTraVe`
+//   422 SL_TRA_VE_SAI / SL_LOI_VUOT_KIEM). Trả câu lỗi hoặc null.
+const soNguyenTrong = (v) => String(v ?? '').trim() === '' || /^\d+$/.test(String(v).trim());
+export const loiSlTraVe = (slLoi, slKiem) => {
+  if (!soNguyenTrong(slLoi) || !soNguyenTrong(slKiem)) return 'SL lỗi / SL kiểm phải là số nguyên ≥ 0';
+  const l = String(slLoi ?? '').trim(); const k = String(slKiem ?? '').trim();
+  if (l !== '' && k !== '' && Number(l) > Number(k)) return 'SL lỗi không được lớn hơn SL kiểm';
+  return null;
+};
+const soHoacNull = (v) => (String(v ?? '').trim() === '' ? null : Number(v));
 // 1 NÚT "Xác nhận": không đạt BẮT BUỘC owner + ÍT NHẤT 1 LỖI CHO GIAO (Danh mục lỗi, chọn nhiều) + lý do (BE 422 NO_OWNER /
 //   NO_LOI_CHO_GIAO / NO_LY_DO); không cho giao thì "Trả về KCS / Sửa". Gửi khách hàng kiểm tra ⇒ chỉ cần lỗi. Trả lý do nút đang
 //   khóa (null = bấm được).
@@ -32,6 +42,7 @@ export const lyDoKhoa = (f) => {
   if (khongDat && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
   if (f.ghiNhanTraVe && !(f.loaiLoiTraVeIds || []).length) return 'Ghi nhận trả về: chọn lỗi OQC trả về';
   if (f.ghiNhanTraVe && !(Number(f.soLanTraVe) >= 1 && Number(f.soLanTraVe) <= 10)) return 'Ghi nhận trả về: số lần 1–10';
+  if (f.ghiNhanTraVe && loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe)) return `Ghi nhận trả về: ${loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe)}`;
   return null;
 };
 // Body gửi BE: đạt thì bỏ owner / lỗi / lý do (các ô luôn hiện, lỡ chọn rồi đổi sang Đạt) và SL đạt = SL bốc mẫu ("Đạt" = đạt
@@ -50,7 +61,9 @@ export const bodyOqc = (f, idNguoi) => ({
     ...(f.ketQua === 'DAT' ? { loaiLoiChoGiaoIds: [] } : {}),
   } : {}),
   guiKhKiemTra: !!f.guiKhKiemTra,
-  ...(f.ghiNhanTraVe ? { soLanTraVe: Number(f.soLanTraVe) || 1 } : { ghiNhanTraVe: false, loaiLoiTraVeIds: [], lyDoTraVe: '' }),
+  ...(f.ghiNhanTraVe
+    ? { soLanTraVe: Number(f.soLanTraVe) || 1, slLoiTraVe: soHoacNull(f.slLoiTraVe), slKiemTraVe: soHoacNull(f.slKiemTraVe) }
+    : { ghiNhanTraVe: false, loaiLoiTraVeIds: [], lyDoTraVe: '', slLoiTraVe: null, slKiemTraVe: null }),
 });
 // Ô chọn lỗi (Danh mục lỗi đang dùng — `GET /quality/oqc/loai-loi`): nhãn "MÃ — Tên lỗi", tìm theo mã · tên · nhóm.
 export const nhanLoi = (l) => (l ? `${l.ma_loi} — ${l.ten_loi}` : '');

@@ -260,7 +260,7 @@ export default function TestRunCnspPage() {
       <HistoryPanel open={histOpen} onClose={() => setHistOpen(false)}
         title="Lịch sử Test Run" fetcher={testRunHistory} />
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
-        title="Lệnh đã CNSP xác nhận" maHeader="Lệnh" fetcher={testCnspDone} timMoiNgay
+        title="Lệnh đã CNSP xác nhận" maHeader="Lệnh" fetcher={testCnspDone} timMoiNgay slHeader="SL release"
         extraColumns={COT_SL_TEST} extraExcelColumns={COT_SL_TEST_EXCEL} />
 
       <Toast toast={toast} />

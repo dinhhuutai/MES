@@ -11,7 +11,7 @@ import { Input, Select, Field, Textarea } from '../../../components/common/contr
 import Modal from '../../../components/common/Modal';
 import TimeSelect from '../../../components/common/TimeSelect';
 import ChuyenPicker from '../../../components/common/ChuyenPicker';
-import { listChuyen, getVaiTem, suaTem, reprintTem, getTemLabel, listToIn, datKhoaTem, huyLaiErpTem } from '../../../services/productionService';
+import { listChuyen, getVaiTem, suaTem, reprintTem, getTemLabel, listToIn, datKhoaTem, huyLaiErpTem, moLaiKcsCongDoan } from '../../../services/productionService';
 import { listUserOptions } from '../../../services/userService';
 import SearchableSelect from '../../../components/common/SearchableSelect';
 import NhieuNguoiSelect, { tenMsnv } from '../../../components/common/NhieuNguoiSelect';
@@ -31,6 +31,7 @@ import HuyLyDoModal from '../../../components/common/HuyLyDoModal';
 import TemInPreview from './TemInPreview';
 import printTemLabel, { toTemSanXuat, toTemGiaCongVe, moSanCuaSoIn, dongCuaSoIn } from '../utils/printTemLabel';
 import CodePhanCongDoan from '../../../components/common/CodePhanCongDoan';
+import { laKieng, chuanGd, GD_IN } from '../../../utils/luongSanXuat';
 
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 // DANH SÁCH TEM ĐÃ IN — view DÙNG CHUNG cho 2 trang (nhiệm vụ #8, phiên 04-05/09/2026):
@@ -117,6 +118,12 @@ function DauKhoa({ r }) {
 // HỦY NHIỀU TEM (21/10/2026, người dùng yêu cầu): tối đa mỗi lượt — mỗi tem 1 lần gọi route hủy (transaction riêng +
 //   báo ERP riêng), chạy tuần tự.
 const TOI_DA_HUY = 100;
+// Tiêu đề nút "Mở lại KCS": vì sao tem bị ẩn (lý do gần nhất từ BE `an_kcs_ly_do`).
+const tieuDeAnKcs = (r) => {
+  const l = r.an_kcs_ly_do || {};
+  const boi = l.boi_ma_tem ? ` — tem ${l.boi_ma_tem}${l.cong_doan_boi ? ` (${l.cong_doan_boi === 'EP_UI' ? 'công đoạn ép' : 'công đoạn in'})` : ''} đã KCS cùng đợt vải` : '';
+  return `Tem đang ẩn khỏi KCS${boi}. Bấm để mở lại cho tem vào KCS.`;
+};
 const MA_HIEN_TOI_DA = 12; // số mã tem liệt kê trong hộp xác nhận, dư thì "… và N tem khác"
 
 // Trạng thái tem: IN → DANG_PHOI → DA_KHO → CHO_SUA/CHO_OQC/LOAI → OQC_DAT → DA_GIAO; HUY.
@@ -125,8 +132,8 @@ export const TT = {
   IN: ['Đã in', 'default'],
   DANG_PHOI: ['Đang phơi', 'info'],
   DA_KHO: ['Đã khô', 'info'],
-  // Mig 126: tem công đoạn đầu (in kiếng / in trước khi ép) khô xong — không vào KCS, chờ công đoạn sau.
-  CHO_CD_SAU: ['Chờ công đoạn sau', 'info'],
+  // Phần in 2 công đoạn (06/12/2026): tem khô xong mà cùng đợt vải đã được KCS ở công đoạn kia ⇒ ẩn khỏi KCS (admin mở lại được).
+  CHO_CD_SAU: ['Ẩn — kiểm ở công đoạn kia', 'info'],
   CHO_SUA: ['Chờ sửa', 'warning'],
   CHO_OQC: ['Chờ OQC', 'warning'],
   LOAI: ['Loại', 'danger'],
@@ -209,6 +216,46 @@ const HaiDong = ({ tren, duoi }) => (
     <div className="truncate text-xs text-ink-soft">{chu(duoi)}</div>
   </div>
 );
+
+// KIẾNG CỦA TEM (06/12/2026, người dùng: "badge In kiếng ở Danh sách tem in hiện tên + hệ số kiếng") — tem công đoạn IN của
+//   phần in kiếng (kiếng ủi `IN_KIENG` · in kiếng 1 công đoạn `KIENG_KHONG_EP`) hoặc tem đã mang loại kiếng: 3 ô thư ký nhập lúc
+//   in (BE `listTemDaIn`: `ma_kieng` · `ten_kieng` · `he_so_kieng` · `so_luong_kieng`). Rê chuột ⇒ title, bấm ⇒ mở/đóng khung.
+const laTemKieng = (r) => !!r && (r.loai_kieng_id || (laKieng(r.luong_sx) && chuanGd(r.giai_doan) === GD_IN));
+const coSo = (v) => v != null && v !== '';
+const dongKieng = (r) => (r.loai_kieng_id || coSo(r.he_so_kieng) || coSo(r.so_luong_kieng)
+  ? [
+    ['Loại kiếng', r.ma_kieng ? `${r.ma_kieng}${r.ten_kieng ? ` — ${r.ten_kieng}` : ''}` : '—'],
+    ['SL kiếng', coSo(r.so_luong_kieng) ? fmtNum(r.so_luong_kieng) : '—'],
+    ['Hệ số kiếng', coSo(r.he_so_kieng) ? fmtNum(r.he_so_kieng) : '—'],
+  ]
+  : null);
+const tieuDeKieng = (r) => {
+  const ds = dongKieng(r);
+  return ds ? ds.map(([k, v]) => `${k}: ${v}`).join('\n') : 'Chưa nhập kiếng';
+};
+function KiengTemBadge({ r }) {
+  const [mo, setMo] = useState(false);
+  if (!laTemKieng(r)) return null;
+  const ds = dongKieng(r);
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <button type="button" title={tieuDeKieng(r)}
+        onClick={(e) => { e.stopPropagation(); setMo((x) => !x); }}
+        className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100 dark:bg-violet-950/50 dark:text-violet-300 dark:ring-violet-900">
+        In kiếng{ds && ds[0][1] !== '—' ? ` · ${r.ma_kieng}` : ''}
+        {!ds && <span className="font-normal text-warning">· chưa nhập</span>}
+      </button>
+      {mo && (
+        <span className="rounded-control border border-violet-200 bg-white px-2 py-1 text-[11px] leading-5 text-ink shadow-sm dark:border-violet-900 dark:bg-surface"
+          onClick={(e) => e.stopPropagation()} role="presentation">
+          {ds ? ds.map(([k, v]) => (
+            <span key={k} className="block whitespace-nowrap"><span className="text-ink-soft">{k}:</span> <span className="font-medium">{v}</span></span>
+          )) : <span className="text-warning">Chưa nhập kiếng</span>}
+        </span>
+      )}
+    </span>
+  );
+}
 
 // Một ô thông tin trong SidePanel.
 // `xuongDong` (03/12/2026, người dùng: "chỗ tên cho nó xuống dòng coi cho rõ tất cả danh sách") ⇒ không cắt "…", chữ dài tự xuống dòng.
@@ -389,6 +436,20 @@ export default function DanhSachTemView({
       nhanLyDo: 'Lý do gửi ERP (tùy chọn)', batBuoc: false, goiY: 'Để trống = lý do lúc hủy tem', ghiChuErp: '',
     },
   });
+  // MỞ LẠI KCS (06/12/2026): tem phần in 2 công đoạn bị ẩn khỏi KCS vì đợt đã kiểm ở công đoạn kia (`an_kcs`) ⇒ admin mở lại
+  //   cho tem vào KCS (lý do bắt buộc). Tem đã mở lại không bị ẩn lại.
+  const moLaiKcs = useHuyLichSu({
+    goiHuy: (t, ly) => moLaiKcsCongDoan(t.id, ly),
+    show,
+    coQuyen: laAdmin,
+    tieuDe: 'Mở lại tem vào KCS',
+    moTa: (t) => <>Tem <b>{t.ma_tem}</b> · {fmtNum(t.so_luong)} pcs · {t.ma_lenh_san_xuat || ''}</>,
+    hauQua: 'Tem đang ẩn vì cùng đợt vải đã được kiểm ở công đoạn kia. Mở lại ⇒ tem (đã khô) lên màn KCS để kiểm riêng, và không bị ẩn lại nữa.',
+    nhanNut: 'Mở lại KCS',
+    baoXong: (t) => `Đã mở lại tem ${t.ma_tem} vào KCS`,
+    sauKhiHuy: () => load(),
+    modalProps: { nhanLyDo: 'Lý do mở lại', kieuNut: 'primary', goiY: 'Vì sao cần kiểm riêng tem này...', ghiChuErp: '' },
+  });
   const coNutHuy = !laGiaCong && !!huyTem && coQuyenHuy;
 
   // ─── HỦY NHIỀU TEM (21/10/2026) ─────────────────────────────────────────────
@@ -551,7 +612,10 @@ export default function DanhSachTemView({
         { key: 'ma_chuyen', header: 'Chuyền', render: (r) => <HaiDong tren={r.ten_chuyen} duoi={r.ma_chuyen} /> },
       ]),
     // 01/12/2026 (người dùng): đổi chỗ "Mã đợt SX" ↔ "Code phần". Badge công đoạn (phần in 2 công đoạn) DƯỚI code phần.
-    { key: 'ma_phan', header: 'Code phần', render: (r) => <CodePhanCongDoan ma={chu(r.ma_phan)} luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} muiTen={false} /> },
+    // Tem in kiếng (06/12/2026): badge "In kiếng" thay bằng `KiengTemBadge` (rê / bấm ⇒ loại · SL · hệ số kiếng của tem).
+    { key: 'ma_phan', header: 'Code phần', render: (r) => (laTemKieng(r)
+      ? <CodePhanCongDoan ma={chu(r.ma_phan)} luong={null} muiTen={false}><KiengTemBadge r={r} /></CodePhanCongDoan>
+      : <CodePhanCongDoan ma={chu(r.ma_phan)} luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} muiTen={false} />) },
     { key: 'ten_khach_hang', header: 'Khách · Đơn', render: (r) => <HaiDong tren={r.ten_khach_hang} duoi={r.ma_don_hang} /> },
     { key: 'ma_hang', header: 'Mã hàng', render: (r) => chu(r.ma_hang) },
     { key: 'ma_lenh_san_xuat', header: 'Mã đợt SX', render: (r) => chu(r.ma_lenh_san_xuat) },
@@ -596,6 +660,10 @@ export default function DanhSachTemView({
             )}
             <Button variant="secondary" className="px-2.5 py-1 text-xs" title="In lại tờ tem (giữ nguyên mã)"
               onClick={(e) => { e.stopPropagation(); setInLaiDong(r); }}>In lại</Button>
+            {laAdmin && r.an_kcs && (
+              <Button className="px-2.5 py-1 text-xs" title={tieuDeAnKcs(r)}
+                onClick={(e) => { e.stopPropagation(); moLaiKcs.moHuy(r); }}>Mở lại KCS</Button>
+            )}
             {huyDuoc(r) && (
               <Button variant="danger" className="px-2.5 py-1 text-xs" title="Hủy tem (nhập lý do) — báo ERP hủy phiếu in tem"
                 onClick={(e) => { e.stopPropagation(); huy.moHuy(r); }}>Hủy</Button>
@@ -708,6 +776,7 @@ export default function DanhSachTemView({
       {huy.modal}
       {moLai.modal}
       {huyLai.modal}
+      {moLaiKcs.modal}
       <SuaTemModal tem={suaTemDong} onClose={() => setSuaTemDong(null)} onDaLuu={() => { setTem(null); load(); }} show={show} />
       <InLaiTemModal tem={inLaiDong} onClose={() => setInLaiDong(null)} onDaIn={load} show={show} />
       <HuyLyDoModal muc={hopHuyNhieu} onClose={() => { if (!dangHuyNhieu) setHopHuyNhieu(null); }} onXacNhan={huyNhieu}
@@ -844,6 +913,9 @@ function TemPanel({ tem, onClose, laGiaCong, layNhan, laAdmin = false, show }) {
               <O nhan="Mã lô">{chu(t.ma_lo)}</O>
               <O nhan="Giờ sản xuất">{t.gio_sx_bd || t.gio_sx_kt ? `${chu(t.gio_sx_bd)} → ${chu(t.gio_sx_kt)}` : '—'}</O>
               <O nhan="GC màu vải">{chu(t.gc_mau_vai)}</O>
+              {laTemKieng(t) && (dongKieng(t)
+                ? dongKieng(t).map(([k, v]) => <O key={k} nhan={k} xuongDong>{v}</O>)
+                : <O nhan="Kiếng"><span className="text-warning">Chưa nhập kiếng</span></O>)}
               {/* Vải hủy / thiếu ĐI KÈM TEM (21/10/2026) — số đã gửi ERP cùng tem. Trang Sản xuất có khối nhập riêng bên dưới. */}
               {!layNhan && (
                 <>

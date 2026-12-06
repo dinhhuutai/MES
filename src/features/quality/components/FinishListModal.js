@@ -89,7 +89,7 @@ const GIAI_THICH_CHUA = {
 };
 
 // `nguon` 'SX' = mở từ Xác nhận chạy (finish 7 điều kiện + toggle Chưa finish); không truyền = chế độ OQC cũ.
-export default function FinishListModal({ open, onClose, nguon }) {
+export default function FinishListModal({ open, onClose, nguon, trang = false }) {
   const laSx = nguon === 'SX';
   const { toast, show } = useToast();
   const { can } = usePermissions();
@@ -190,8 +190,8 @@ export default function FinishListModal({ open, onClose, nguon }) {
     </span>
   ) : `Danh sách finish ngày ${fmtDMY(ngayTieuDe)}`;
 
-  return (
-    <Modal open={open} onClose={onClose} size="full" lapDay title={tieuDe}>
+  const noiDung = (
+    <>
       <div className="shrink-0">
         {/* HÀNG 1 — khoảng ngày · ô tích · Xuất Excel */}
         <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -373,6 +373,20 @@ export default function FinishListModal({ open, onClose, nguon }) {
         hauQua="Phần in vào Danh sách finish ngày hôm nay. Admin hủy được ở trang Hệ thống › Mở điều kiện finish." />
 
       <Toast toast={toast} />
+    </>
+  );
+  // `trang` = vẽ thẳng trong trang (mục "Danh sách finish" ở sidebar module Sản xuất) thay vì modal.
+  if (trang) {
+    return (
+      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-3 py-3 sm:px-5 sm:py-4">
+        <div className="mb-3 shrink-0 text-base font-semibold text-ink">{tieuDe}</div>
+        {noiDung}
+      </div>
+    );
+  }
+  return (
+    <Modal open={open} onClose={onClose} size="full" lapDay title={tieuDe}>
+      {noiDung}
     </Modal>
   );
 }

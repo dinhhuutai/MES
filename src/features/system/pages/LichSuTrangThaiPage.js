@@ -23,7 +23,8 @@ import { listNgungChoHuy, huyNgungChuyen, listCancelableTem, cancelPrintTem, lis
   dsGopCuaLenh, tachLenhGop } from '../../../services/productionService';
 import { listCancelKcs, cancelKcs, listCancelSua, cancelSua, listCancelOqc, cancelOqc,
   listTemSuaCancelable, listTemSuaDeleted, huyTemSua, moTemSua,
-  listMoLaiKcs, moLaiKcs, listMoLaiSua, moLaiSua } from '../../../services/qualityService';
+  listMoLaiKcs, moLaiKcs, listMoLaiSua, moLaiSua,
+  xemDonDenGiao, donDenGiao, listLuotDonDenGiao, hoanTacDonDenGiao } from '../../../services/qualityService';
 import { listPhanLoaiLoi, huyPhanLoaiLoi, listMoLaiPhanLoai, moLaiPhanLoai } from '../../../services/phanLoaiLoiService';
 import LuotNhanSuaBang from '../../quality/components/LuotNhanSuaBang';
 import { listPhieuGiaoCancelable, huyPhieuGiao, listTemChoTich, boTichTemGiao } from '../../../services/deliveryService';
@@ -669,7 +670,7 @@ const TEM_TT = {
   IN: { tone: 'info', label: 'Đã in (chờ phơi)' },
   DANG_PHOI: { tone: 'warning', label: 'Đang phơi' },
   DA_KHO: { tone: 'success', label: 'Đã khô (chờ kiểm)' },
-  CHO_CD_SAU: { tone: 'success', label: 'Đã khô (chờ công đoạn sau)' },
+  CHO_CD_SAU: { tone: 'success', label: 'Đã khô (ẩn — kiểm ở công đoạn kia)' },
 };
 
 function TemCancelSection({ show }) {
@@ -2955,12 +2956,286 @@ function NhanSuaHuyMoSection({ show, cheDo }) {
   );
 }
 
+// ─── Tab: DỌN TEM ĐẾN GIAO — KHÔNG GỬI ERP (03/12/2026, chỉ admin) ───────────────────────────────────────────────
+// Đẩy cả họ tem (tem gốc + tem 17) từ trạm hiện tại tới ĐÃ GIAO: KCS đạt → phiếu phân loại → sửa đạt → OQC đạt → tích
+// → phiếu `HT-GH-…` DA_GIAO; mọi lượt mang dấu `[HỆ THỐNG · don_den_giao_…]` (báo cáo / finish nhận như script dọn).
+// BE `quality/donDenGiao.js`. Xem trước chia lô ≤ 40 mã / request, dọn gửi TỪNG họ tem (mạng xưởng rớt gói lớn).
+const tachMaDon = (s) => [...new Set(String(s || '').split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))];
+const LO_XEM = 40;
+const TOI_DA_MA = 200;
+
+const nhanSeLam = (s) => {
+  if (!s) return '—';
+  const ds = [
+    s.kcs_dat > 0 && `KCS đạt ${fmtNum(s.kcs_dat)}`,
+    s.phieu_phan_loai > 0 && `${fmtNum(s.phieu_phan_loai)} phiếu phân loại`,
+    s.sua_dat > 0 && `Sửa đạt ${fmtNum(s.sua_dat)}`,
+    s.oqc_dat > 0 && `OQC ${fmtNum(s.oqc_dat)}`,
+    s.giao > 0 && `Giao ${fmtNum(s.giao)}`,
+  ].filter(Boolean);
+  return ds.length ? ds.join(' · ') : '—';
+};
+
+function DonDenGiaoSection({ show }) {
+  const [nhap, setNhap] = useState('');
+  const [rows, setRows] = useState([]);
+  const [dangXem, setDangXem] = useState(false);
+  const [sel, setSel] = useState(() => new Set());
+  const [ketQua, setKetQua] = useState({});        // tem_goc_id → { ok, text }
+  const [lyDo, setLyDo] = useState('');
+  const [hoi, setHoi] = useState(false);
+  const [chay, setChay] = useState(null);          // { xong, tong } khi đang dọn
+
+  const xem = async () => {
+    const ds = tachMaDon(nhap);
+    if (!ds.length) { show('Nhập / quét ít nhất 1 mã tem', 'error'); return; }
+    if (ds.length > TOI_DA_MA) { show(`Tối đa ${TOI_DA_MA} mã mỗi lượt (đang có ${ds.length})`, 'error'); return; }
+    setDangXem(true);
+    try {
+      const gop = [];
+      const daCo = new Set();
+      for (let i = 0; i < ds.length; i += LO_XEM) {
+        // eslint-disable-next-line no-await-in-loop
+        const res = await xemDonDenGiao(ds.slice(i, i + LO_XEM).join(' '));
+        (res.data || []).forEach((r) => {
+          if (r.tem_goc_id && daCo.has(r.tem_goc_id)) return;
+          if (r.tem_goc_id) daCo.add(r.tem_goc_id);
+          gop.push({ ...r, _key: r.tem_goc_id || `x-${r.ma_nhap}` });
+        });
+      }
+      setRows(gop);
+      setKetQua({});
+      setSel(new Set(gop.filter((r) => r.tem_goc_id && !r.chan).map((r) => r.tem_goc_id)));
+    } catch (e) {
+      show(e.message || 'Xem trước thất bại', 'error');
+    } finally {
+      setDangXem(false);
+    }
+  };
+
+  const chonDuoc = rows.filter((r) => r.tem_goc_id && !r.chan && !ketQua[r.tem_goc_id]?.ok);
+  const allChecked = chonDuoc.length > 0 && chonDuoc.every((r) => sel.has(r.tem_goc_id));
+  const toggleAll = () => setSel(allChecked ? new Set() : new Set(chonDuoc.map((r) => r.tem_goc_id)));
+  const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  const batDau = () => {
+    if (!sel.size) return;
+    if (!lyDo.trim()) { show('Nhập lý do dọn tem', 'error'); return; }
+    setHoi(true);
+  };
+
+  const don = async () => {
+    setHoi(false);
+    const ds = rows.filter((r) => sel.has(r.tem_goc_id));
+    let ok = 0;
+    let loi = 0;
+    setChay({ xong: 0, tong: ds.length });
+    for (let i = 0; i < ds.length; i += 1) {
+      const r = ds[i];
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const res = await donDenGiao(r.tem_goc_id, lyDo.trim());
+        const d = res.data || {};
+        ok += 1;
+        setKetQua((m) => ({ ...m, [r.tem_goc_id]: { ok: true, text: `Đã giao ${fmtNum(d.giao)}${d.phieu_giao?.length ? ` · ${d.phieu_giao.join(', ')}` : ''}` } }));
+        setSel((s) => { const n = new Set(s); n.delete(r.tem_goc_id); return n; });
+      } catch (e) {
+        loi += 1;
+        setKetQua((m) => ({ ...m, [r.tem_goc_id]: { ok: false, text: e.message || 'Lỗi' } }));
+      }
+      setChay({ xong: i + 1, tong: ds.length });
+    }
+    setChay(null);
+    show(loi ? `Dọn xong ${ok} họ tem, ${loi} họ lỗi — xem cột Kết quả` : `Đã dọn ${ok} họ tem đến giao (không gửi ERP)`, loi ? 'error' : 'success');
+  };
+
+  const columns = [
+    { key: 'sel', header: (
+      <input type="checkbox" checked={allChecked} onChange={toggleAll} disabled={!chonDuoc.length || !!chay}
+        className="h-4 w-4 rounded border-line text-primary focus:ring-primary" />
+    ), className: 'w-10', selection: true, render: (r) => (r.tem_goc_id && !r.chan && !ketQua[r.tem_goc_id]?.ok ? (
+      <input type="checkbox" checked={sel.has(r.tem_goc_id)} onChange={() => toggle(r.tem_goc_id)} disabled={!!chay}
+        className="h-4 w-4 rounded border-line text-primary focus:ring-primary" />
+    ) : null) },
+    { key: 'ma_tem', header: 'Mã tem', render: (r) => (
+      <div className="leading-tight">
+        <Badge tone={r.khong_thay ? 'danger' : 'info'}>{r.ma_tem || r.ma_nhap}</Badge>
+        {r.tem_con?.length ? <div className="mt-0.5 text-[11px] text-ink-soft">+ {r.tem_con.length} tem 17</div> : null}
+        {r.ma_nhap && r.ma_tem && r.ma_nhap !== r.ma_tem ? <div className="mt-0.5 text-[11px] text-ink-soft">quét {r.ma_nhap}</div> : null}
+      </div>
+    ) },
+    { key: 'ten_khach_hang', header: 'Khách · Đơn', render: (r) => (
+      <div className="leading-tight"><div className="font-medium text-ink">{r.ten_khach_hang || '—'}</div>
+        <div className="text-[11px] text-ink-soft">{r.ma_don_hang || ''}</div></div>
+    ) },
+    { key: 'ma_phan', header: 'Code phần', render: (r) => (
+      <div className="leading-tight"><div>{r.ma_phan || '—'}</div>
+        <div className="text-[11px] text-ink-soft">{[r.ma_hang, r.mau_vai].filter(Boolean).join(' · ')}</div></div>
+    ) },
+    { key: 'gio_in', header: 'In lúc', className: 'whitespace-nowrap tabular-nums', render: (r) => r.gio_in || '—' },
+    { key: 'dang_o', header: 'Đang ở', render: (r) => (r.dang_o?.length
+      ? <div className="leading-tight">{r.dang_o.map((d) => <div key={d.ten}>{d.ten} <b className="tabular-nums">{fmtNum(d.sl)}</b></div>)}</div>
+      : '—') },
+    { key: 'se_lam', header: 'Sẽ làm', render: (r) => (r.chan ? <span className="text-ink-soft">—</span> : nhanSeLam(r.se_lam)) },
+    { key: 'ket_qua', header: 'Kết quả', render: (r) => {
+      const k = r.tem_goc_id ? ketQua[r.tem_goc_id] : null;
+      if (k) return <span className={k.ok ? 'text-emerald-700' : 'text-red-600'}>{k.ok ? '✓ ' : '✗ '}{k.text}</span>;
+      return r.chan ? <span className="text-red-600">{r.chan}</span> : <span className="text-ink-soft">Sẵn sàng</span>;
+    } },
+  ];
+
+  return (
+    <div>
+      <Toolbar title="Dọn tem đến giao (không gửi ERP)" />
+      <div className="mb-3 rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        Đẩy cả họ tem (tem gốc + tem 17) từ trạm hiện tại tới <b>Đã giao</b>: KCS đạt → phân loại lỗi (phần hư tính sửa)
+        → sửa đạt → OQC đạt → tích → phiếu <b>HT-GH-…</b> đã giao. <b>KHÔNG gửi bất kỳ API ERP nào</b> — ERP không biết các
+        lượt này. Mọi lượt mang dấu "[HỆ THỐNG …]" như script dọn; hoàn tác ở tab "Hoàn tác dọn tem".
+      </div>
+
+      <Field label={`Mã tem (quét / dán, mỗi mã 1 dòng hoặc cách nhau dấu phẩy — tối đa ${TOI_DA_MA})`}>
+        <Textarea rows={3} value={nhap} onChange={(e) => setNhap(e.target.value)}
+          placeholder="Quét hoặc dán mã tem (15 · 16 · 17)…" />
+      </Field>
+      <div className="mb-3 mt-2 flex flex-wrap items-center gap-2">
+        <Button chiXemOk icon="search" onClick={xem} loading={dangXem} disabled={!!chay}>Xem trước</Button>
+        {rows.length > 0 && (
+          <Badge tone="info">{rows.length} họ tem · {chonDuoc.length} dọn được</Badge>
+        )}
+      </div>
+
+      {rows.length > 0 && (
+        <DataTable columns={columns} rows={rows} rowKey="_key"
+          emptyText="Không có tem" />
+      )}
+
+      {sel.size > 0 && (
+        <div className="sticky bottom-4 mt-4 flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface px-5 py-3 shadow-card-hover">
+          <div className="min-w-[240px] flex-1">
+            <Field label="Lý do (bắt buộc)">
+              <Textarea rows={1} value={lyDo} onChange={(e) => setLyDo(e.target.value)}
+                placeholder="Vd: hàng đã giao thực tế, dọn tồn trên MES" />
+            </Field>
+          </div>
+          <div className="flex gap-2">
+            <Button chiXemOk variant="ghost" onClick={() => setSel(new Set())} disabled={!!chay}>Bỏ chọn</Button>
+            <Button variant="danger" onClick={batDau} loading={!!chay}>
+              {chay ? `Đang dọn ${chay.xong}/${chay.tong}` : `Dọn đến giao (${sel.size})`}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog open={hoi} onClose={() => setHoi(false)} onConfirm={don} variant="danger"
+        title="Dọn tem đến giao" confirmText={`Dọn ${sel.size} họ tem`}
+        message={`${sel.size} họ tem sẽ được ghi KCS / phân loại / sửa / OQC / giao bằng tài khoản hệ thống và lập phiếu HT-GH đã giao.`}>
+        <div className="rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Không gửi ERP. Lý do: <b>{lyDo.trim()}</b>
+        </div>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+// ─── Tab: HOÀN TÁC DỌN TEM (03/12/2026) — mỗi lượt = 1 họ tem đã dọn; đối tượng bị đụng sau lượt dọn ⇒ BE 409 ───
+function DonDenGiaoHoanTacSection({ show }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [soNgay, setSoNgay] = useState('30');
+  const [target, setTarget] = useState(null);
+  const [lyDo, setLyDo] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await listLuotDonDenGiao({ tim: search || undefined, soNgay });
+      setRows(res.data || []);
+    } catch (e) {
+      show(e.message || 'Lỗi tải', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [search, soNgay, show]);
+
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+
+  const doHoanTac = async () => {
+    if (!lyDo.trim()) { show('Nhập lý do hoàn tác', 'error'); return; }
+    setBusy(true);
+    try {
+      const res = await hoanTacDonDenGiao(target.nguon, lyDo.trim());
+      const d = res.data || {};
+      show(`Đã hoàn tác ${fmtNum(d.so_tem)} tem${d.phieu_giao_huy?.length ? ` · hủy phiếu ${d.phieu_giao_huy.join(', ')}` : ''}`);
+      setTarget(null); setLyDo('');
+      load();
+    } catch (e) {
+      show(e.message || 'Hoàn tác thất bại', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const columns = [
+    cotNgayXacNhan((r) => r.thoi_gian, (r) => `Dọn · ${r.nguoi || '—'}${r.ly_do ? ` · ${r.ly_do}` : ''}`),
+    { key: 'ma_tem', header: 'Tem', render: (r) => (
+      <div className="leading-tight"><Badge tone="info">{r.ma_tem || '—'}</Badge>
+        {r.so_tem > 1 ? <div className="mt-0.5 max-w-[260px] truncate text-[11px] text-ink-soft" title={r.ma_cac_tem}>{r.ma_cac_tem}</div> : null}</div>
+    ) },
+    { key: 'kcs_dat', header: 'KCS đạt', className: 'text-right tabular-nums', render: (r) => fmtNum(r.kcs_dat) },
+    { key: 'sua_dat', header: 'Sửa đạt', className: 'text-right tabular-nums', render: (r) => fmtNum(r.sua_dat) },
+    { key: 'oqc_dat', header: 'OQC', className: 'text-right tabular-nums', render: (r) => fmtNum(r.oqc_dat) },
+    { key: 'giao', header: 'Giao', className: 'text-right tabular-nums font-medium text-primary', render: (r) => fmtNum(r.giao) },
+    { key: 'phieu_giao', header: 'Phiếu giao', render: (r) => r.phieu_giao || '—' },
+    { key: 'actions', header: '', className: 'text-right whitespace-nowrap', render: (r) =>
+      <Button variant="danger" className="px-2.5 py-1 text-xs" onClick={() => { setTarget(r); setLyDo(''); }}>Hoàn tác</Button> },
+  ];
+
+  return (
+    <div>
+      <Toolbar title="Hoàn tác dọn tem" search={search} onSearch={setSearch}
+        searchPlaceholder="Tìm mã tem, lý do, người dọn...">
+        <div className="w-36">
+          <Select value={soNgay} onChange={(e) => setSoNgay(e.target.value)} aria-label="Khoảng ngày">
+            <option value="7">7 ngày</option>
+            <option value="30">30 ngày</option>
+            <option value="90">90 ngày</option>
+            <option value="365">365 ngày</option>
+          </Select>
+        </div>
+        <Badge tone="info">{rows.length} lượt</Badge>
+      </Toolbar>
+      <div className="mb-3 rounded-control border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700">
+        Hoàn tác trả họ tem về đúng trạm trước lượt dọn: hủy xác nhận KCS / Sửa / OQC của lượt, xóa phiếu phân loại do lượt
+        tạo, bỏ tích, hủy phiếu HT-GH, trả xe phơi. Tem đã có thao tác khác sau lượt dọn thì không hoàn tác được.
+      </div>
+      <DataTable columns={columns} rows={rows} loading={loading} rowKey="nguon" emptyText="Không có lượt dọn nào" />
+
+      <Modal open={!!target} onClose={() => setTarget(null)} title={`Hoàn tác dọn tem ${target?.ma_tem || ''}`}
+        footer={(
+          <>
+            <Button chiXemOk variant="ghost" onClick={() => setTarget(null)}>Đóng</Button>
+            <Button variant="danger" onClick={doHoanTac} loading={busy}>Xác nhận hoàn tác</Button>
+          </>
+        )}>
+        <div className="mb-3 rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          {fmtNum(target?.so_tem)} tem · giao <b>{fmtNum(target?.giao)}</b>{target?.phieu_giao ? ` · phiếu ${target.phieu_giao}` : ''} sẽ quay về trạm cũ.
+        </div>
+        <Field label="Lý do (bắt buộc)">
+          <Textarea rows={2} value={lyDo} onChange={(e) => setLyDo(e.target.value)} placeholder="Vd: dọn nhầm tem" />
+        </Field>
+      </Modal>
+    </div>
+  );
+}
+
 const NHOM_TAB_HUY = [
   { ten: 'Kỹ thuật', keys: ['ready', 'moready', 'huyphanin', 'mophanin', 'huydotvai', 'modotvai'] },
   { ten: 'Kế hoạch', keys: ['lenh', 'huykht', 'huytest', 'huytemgiacong'] },
   { ten: 'Sản xuất', keys: ['tem', 'motem', 'dong', 'huychay', 'huyngung'] },
   { ten: 'Chất lượng', keys: ['huykcs', 'molaikcs', 'huypll', 'molaipll', 'huynhansua', 'molainhansua', 'huysua', 'molaisua', 'huytemsua', 'motemsua', 'huyoqc'] },
-  { ten: 'Giao hàng', keys: ['huyphieugiao', 'huytich'] },
+  { ten: 'Giao hàng', keys: ['huyphieugiao', 'huytich', 'dondengiao', 'hoantacdon'] },
 ];
 
 export default function LichSuTrangThaiPage() {
@@ -3006,6 +3281,9 @@ export default function LichSuTrangThaiPage() {
     // Hủy tích tem — gỡ cờ `da_tich_giao`, tem về lại hàng đợi *Chờ GN tích*. Cùng bộ quyền với
     // trang tích tem (bán hàng có `TICH_GIAO` nhưng thường KHÔNG có `DELIVERY_MANAGE`).
     (can('TICH_GIAO') || can('DELIVERY_MANAGE')) && { key: 'huytich', label: 'Hủy tích tem giao' },
+    // Dọn tem đến giao KHÔNG gửi ERP (03/12/2026) — mã quyền giả `DON_TEM_DEN_GIAO` ⇒ chỉ admin ('*') làm được.
+    can('DON_TEM_DEN_GIAO') && { key: 'dondengiao', label: 'Dọn tem đến giao' },
+    can('DON_TEM_DEN_GIAO') && { key: 'hoantacdon', label: 'Hoàn tác dọn tem' },
   ].filter(Boolean);
 
   const [tab, setTab] = useState(tabs[0]?.key);
@@ -3074,6 +3352,8 @@ export default function LichSuTrangThaiPage() {
       {tab === 'huyoqc' && <QcCancelSection show={show} kind="oqc" />}
       {tab === 'huyphieugiao' && <PhieuGiaoCancelSection show={show} />}
       {tab === 'huytich' && <TichGiaoCancelSection show={show} />}
+      {tab === 'dondengiao' && <DonDenGiaoSection show={show} />}
+      {tab === 'hoantacdon' && <DonDenGiaoHoanTacSection show={show} />}
 
       <Toast toast={toast} />
     </div>

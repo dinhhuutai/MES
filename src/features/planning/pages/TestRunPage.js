@@ -427,7 +427,7 @@ export default function TestRunPage() {
       <HistoryPanel open={histOpen} onClose={() => setHistOpen(false)}
         title="Lịch sử Test Run" fetcher={testRunHistory} />
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
-        title="Lệnh đã QA xác nhận" maHeader="Lệnh" fetcher={testQaDone} showChuyen timMoiNgay
+        title="Lệnh đã QA xác nhận" maHeader="Lệnh" fetcher={testQaDone} showChuyen timMoiNgay slHeader="SL release"
         extraColumns={(rs) => [...COT_SL_TEST, ...testRunColumns(rs)]}
         extraExcelColumns={(rs) => [...COT_SL_TEST_EXCEL, ...testRunExcelColumns(rs)]} />
 

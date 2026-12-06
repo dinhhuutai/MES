@@ -11,13 +11,14 @@ import Button from '../../../components/common/Button';
 import Modal from '../../../components/common/Modal';
 import { Field, Textarea } from '../../../components/common/controls';
 import { getPhanIn } from '../../../services/orderService';
-import { getReplanDetail, suaKeHoachTuDsRelease, listChuyen, huyKeHoachGop } from '../../../services/planningService';
+import { getReplanDetail, suaKeHoachTuDsRelease, listChuyen, huyKeHoachGop, huyKeHoachDsRelease } from '../../../services/planningService';
 import { listUserOptions } from '../../../services/userService';
 import usePermissions from '../../../hooks/usePermissions';
 import { KeHoachModal } from '../../system/components/QuanTriToanCanh';
-import { fmtNum, fmtDate, fmtDateTime } from '../../../utils/format';
+import { fmtNum, fmtDate, fmtDateTime, ngayLocalISO } from '../../../utils/format';
 import { hienDsMa } from '../../../utils/maPhanIn';
 import { nhanChayChung } from '../utils/gopDongRelease';
+import SuaKeHoachGocModal from './SuaKeHoachGocModal';
 
 // Hàm MỨC MODULE (ổn định) cho `KeHoachModal` — nằm trong deps effect của modal.
 const xemKeHoachDs = (lenhId) => getReplanDetail(lenhId);
@@ -37,6 +38,10 @@ const suaKeHoachDs = (lenhId, body) => suaKeHoachTuDsRelease(lenhId, body);
 // ─────────────────────────────────────────────────────────────────────────────
 
 const fmtDt = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '—');
+// Luật ngày Danh sách release (06/12/2026, gương BE `planning.service kiemChuaQuaNgayKh`): Sửa kế hoạch gốc · Hủy kế hoạch chỉ khi
+//   hôm nay CHƯA QUA ngày kế hoạch của dòng.
+const quaNgayKh = (ngayKh) => !!ngayKh && ngayLocalISO(new Date()) > ngayLocalISO(ngayKh);
+const LENH_CHUA_CHAY = ['RELEASE_1', 'RELEASE_2', 'GIA_CONG'];
 
 function Dong({ label, children }) {
   return (
@@ -98,14 +103,24 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
   // HỦY KẾ HOẠCH GIỮ SẢN XUẤT (02/12/2026, người dùng: "vẫn giữ đợt sản xuất, chỉ hủy kế hoạch thôi"): dòng kế hoạch gốc đã gộp vào
   //   lệnh đang chạy ⇒ hủy dòng kế hoạch của ngày này; lệnh đang chạy giữ nguyên SL / tem / tiến độ (BE `huyKeHoachGop`).
   const coHuyKhGop = !!show && laKhGop && can('RELEASE1', 'RELEASE2') && !!row?.lenh_id;
-  const [huyKh, setHuyKh] = useState(null); // { lyDo } | null
+  // HỦY KẾ HOẠCH dòng thường (06/12/2026): lệnh chưa vào sản xuất ⇒ về Release 1 (BE `huyKeHoachDsRelease`, báo ERP hủy kế hoạch).
+  const coHuyKhThuong = coSuaKh && LENH_CHUA_CHAY.includes(row?.lenh_trang_thai);
+  const quaNgay = quaNgayKh(row?.ngay_ke_hoach);
+  const lyDoQuaNgay = `Đã qua ngày kế hoạch ${fmtDate(row?.ngay_ke_hoach)} — chỉ sửa / hủy kế hoạch khi chưa qua ngày kế hoạch`;
+  const [suaGoc, setSuaGoc] = useState(false);
+  const [huyKh, setHuyKh] = useState(null); // { lyDo, kieu: 'GOP' | 'THUONG' } | null
   const [dangHuy, setDangHuy] = useState(false);
   const doHuyKhGop = async () => {
     if (!huyKh || !huyKh.lyDo.trim()) return;
     setDangHuy(true);
     try {
-      await huyKeHoachGop(row.lenh_id, huyKh.lyDo.trim());
-      show(`Đã hủy kế hoạch ${row.ma_lenh_san_xuat} (${fmtDate(row.ngay_ke_hoach)}) — lệnh ${row.ma_lenh_chay} vẫn chạy nguyên số`);
+      if (huyKh.kieu === 'THUONG') {
+        await huyKeHoachDsRelease(row.lenh_id, huyKh.lyDo.trim());
+        show(`Đã hủy kế hoạch ${row.ma_lenh_san_xuat} (${fmtDate(row.ngay_ke_hoach)}) — đợt vải về Release 1`);
+      } else {
+        await huyKeHoachGop(row.lenh_id, huyKh.lyDo.trim());
+        show(`Đã hủy kế hoạch ${row.ma_lenh_san_xuat} (${fmtDate(row.ngay_ke_hoach)}) — lệnh ${row.ma_lenh_chay} vẫn chạy nguyên số`);
+      }
       setHuyKh(null);
       if (onDaSuaKeHoach) onDaSuaKeHoach();
     } catch (e) {
@@ -116,9 +131,12 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
   const [keHoachMuc, setKeHoachMuc] = useState(null);
   const [dsChuyen, setDsChuyen] = useState([]);
   const [users, setUsers] = useState([]);
-  const moSuaKeHoach = () => {
+  const taiDanhMuc = () => {
     if (!dsChuyen.length) listChuyen().then((r) => setDsChuyen(r.data || [])).catch(() => setDsChuyen([]));
     if (!users.length) listUserOptions({ limit: 500 }).then((r) => setUsers(r.data || [])).catch(() => {});
+  };
+  const moSuaKeHoach = () => {
+    taiDanhMuc();
     setKeHoachMuc({ kieu: 'LENH', lenh: { id: row.lenh_id, ma_lenh_san_xuat: row.ma_lenh_san_xuat } });
   };
 
@@ -185,25 +203,39 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
             <p className="rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
               {chayChung}.
               {laKhGop
-                ? ` Đây là kế hoạch gốc của ${row.ma_lenh_san_xuat} — muốn sửa thì mở dòng của lệnh ${row.ma_lenh_chay}.`
+                ? ` Đây là kế hoạch gốc của ${row.ma_lenh_san_xuat} — sửa ở đây chỉ đổi ngày / giờ / chuyền / thợ in / định mức của dòng này; SL và lệnh đang chạy sửa ở dòng của lệnh ${row.ma_lenh_chay}.`
                 : ' Sửa kế hoạch ở đây là sửa CẢ lệnh (SL release trong ô = tổng các phần chạy chung).'}
             </p>
           )}
           {coHuyKhGop && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line px-3 py-2">
               <span className="text-xs text-ink-soft">
-                Hủy kế hoạch ngày {fmtDate(row.ngay_ke_hoach)} của {row.ma_lenh_san_xuat} ({fmtNum(row.sl_release_phan)}) — lệnh
-                {' '}{row.ma_lenh_chay} vẫn chạy giữ nguyên số lượng, tem, tiến độ; số này tính vào kế hoạch của lệnh nó đã gộp vào.
+                Kế hoạch gốc ngày {fmtDate(row.ngay_ke_hoach)} của {row.ma_lenh_san_xuat} ({fmtNum(row.sl_release_phan)}) — lệnh
+                {' '}{row.ma_lenh_chay} vẫn chạy giữ nguyên số lượng, tem, tiến độ.
+                {quaNgay && <span className="block text-warning">{lyDoQuaNgay}</span>}
               </span>
-              <Button variant="secondary" icon="x" onClick={() => setHuyKh({ lyDo: '' })}>Hủy kế hoạch (giữ sản xuất)</Button>
+              <span className="inline-flex flex-wrap gap-2">
+                <Button variant="secondary" icon="edit" disabled={quaNgay} title={quaNgay ? lyDoQuaNgay : undefined}
+                  onClick={() => { taiDanhMuc(); setSuaGoc(true); }}>Sửa kế hoạch gốc</Button>
+                <Button variant="secondary" icon="x" disabled={quaNgay} title={quaNgay ? lyDoQuaNgay : undefined}
+                  onClick={() => setHuyKh({ lyDo: '', kieu: 'GOP' })}>Hủy kế hoạch (giữ sản xuất)</Button>
+              </span>
             </div>
           )}
           {coSuaKh && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line px-3 py-2">
               <span className="text-xs text-ink-soft">
                 Sửa chuyền · ngày · giờ · SL release · thợ in kế hoạch của lệnh {row.ma_lenh_san_xuat} — lưu xong hệ thống hủy kế hoạch cũ bên ERP rồi gửi kế hoạch mới.
+                {coHuyKhThuong && ' Hủy kế hoạch = lệnh chưa chạy bị hủy, đợt vải về Release 1.'}
+                {coHuyKhThuong && quaNgay && <span className="block text-warning">{lyDoQuaNgay}</span>}
               </span>
-              <Button variant="secondary" icon="edit" onClick={moSuaKeHoach}>Sửa kế hoạch</Button>
+              <span className="inline-flex flex-wrap gap-2">
+                <Button variant="secondary" icon="edit" onClick={moSuaKeHoach}>Sửa kế hoạch</Button>
+                {coHuyKhThuong && (
+                  <Button variant="danger" icon="x" disabled={quaNgay} title={quaNgay ? lyDoQuaNgay : undefined}
+                    onClick={() => setHuyKh({ lyDo: '', kieu: 'THUONG' })}>Hủy kế hoạch</Button>
+                )}
+              </span>
             </div>
           )}
 
@@ -293,18 +325,28 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
           onClose={() => setKeHoachMuc(null)}
           onDone={() => { setKeHoachMuc(null); if (onDaSuaKeHoach) onDaSuaKeHoach(); }} />
       )}
+      <SuaKeHoachGocModal open={suaGoc} lenhId={row?.lenh_id} chuyen={dsChuyen} users={users} show={show}
+        onClose={() => setSuaGoc(false)}
+        onDone={() => { setSuaGoc(false); if (onDaSuaKeHoach) onDaSuaKeHoach(); }} />
       <Modal open={!!huyKh} onClose={() => (dangHuy ? null : setHuyKh(null))} size="sm"
-        title={`Hủy kế hoạch ${row?.ma_lenh_san_xuat || ''} — giữ sản xuất`}
+        title={huyKh?.kieu === 'THUONG' ? `Hủy kế hoạch ${row?.ma_lenh_san_xuat || ''}` : `Hủy kế hoạch ${row?.ma_lenh_san_xuat || ''} — giữ sản xuất`}
         footer={(
           <>
             <Button chiXemOk variant="ghost" onClick={() => setHuyKh(null)} disabled={dangHuy}>Đóng</Button>
             <Button variant="danger" onClick={doHuyKhGop} loading={dangHuy} disabled={!huyKh?.lyDo.trim()}>Hủy kế hoạch</Button>
           </>
         )}>
-        <p className="mb-3 text-sm text-ink-soft">
-          Dòng kế hoạch ngày <b>{fmtDate(row?.ngay_ke_hoach)}</b> ({fmtNum(row?.sl_release_phan)}) biến khỏi Danh sách release. Lệnh
-          {' '}<b>{row?.ma_lenh_chay}</b> đang chạy <b>không đổi</b> (SL release, tem, tiến độ giữ nguyên), không gửi ERP.
-        </p>
+        {huyKh?.kieu === 'THUONG' ? (
+          <p className="mb-3 text-sm text-ink-soft">
+            Lệnh <b>{row?.ma_lenh_san_xuat}</b> (kế hoạch ngày <b>{fmtDate(row?.ngay_ke_hoach)}</b>, chưa vào sản xuất) bị <b>hủy</b>: đợt vải
+            {' '}về Release 1 để lập lại, hệ thống báo ERP hủy kế hoạch này.
+          </p>
+        ) : (
+          <p className="mb-3 text-sm text-ink-soft">
+            Dòng kế hoạch ngày <b>{fmtDate(row?.ngay_ke_hoach)}</b> ({fmtNum(row?.sl_release_phan)}) biến khỏi Danh sách release. Lệnh
+            {' '}<b>{row?.ma_lenh_chay}</b> đang chạy <b>không đổi</b> (SL release, tem, tiến độ giữ nguyên), không gửi ERP.
+          </p>
+        )}
         <Field label="Lý do hủy kế hoạch" required>
           <Textarea rows={2} autoFocus value={huyKh?.lyDo || ''} placeholder="vd: đã chạy luôn trong lệnh đang chạy, bỏ kế hoạch ngày này..."
             onChange={(e) => setHuyKh((s) => (s ? { ...s, lyDo: e.target.value } : s))} />
