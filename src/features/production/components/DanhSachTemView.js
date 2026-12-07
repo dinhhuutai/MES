@@ -121,7 +121,9 @@ const TOI_DA_HUY = 100;
 // Tiêu đề nút "Mở lại KCS": vì sao tem bị ẩn (lý do gần nhất từ BE `an_kcs_ly_do`).
 const tieuDeAnKcs = (r) => {
   const l = r.an_kcs_ly_do || {};
-  const boi = l.boi_ma_tem ? ` — tem ${l.boi_ma_tem}${l.cong_doan_boi ? ` (${l.cong_doan_boi === 'EP_UI' ? 'công đoạn ép' : 'công đoạn in'})` : ''} đã KCS cùng đợt vải` : '';
+  // 07/12/2026: phần in 2 công đoạn chỉ KCS tem công đoạn cuối — vết `nguon` CONG_DOAN_DAU (lúc in) / script dọn tồn.
+  const boi = l.nguon === 'CONG_DOAN_DAU' || /cong_doan_dau/.test(l.nguon || '') ? ' — tem công đoạn đầu, chỉ tem công đoạn cuối đi KCS'
+    : l.boi_ma_tem ? ` — tem ${l.boi_ma_tem}${l.cong_doan_boi ? ` (${l.cong_doan_boi === 'EP_UI' ? 'công đoạn ép' : 'công đoạn in'})` : ''} đã KCS cùng đợt vải` : '';
   return `Tem đang ẩn khỏi KCS${boi}. Bấm để mở lại cho tem vào KCS.`;
 };
 const MA_HIEN_TOI_DA = 12; // số mã tem liệt kê trong hộp xác nhận, dư thì "… và N tem khác"
