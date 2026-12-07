@@ -245,9 +245,16 @@ function KiengTemBadge({ r }) {
       <button type="button" title={tieuDeKieng(r)}
         onClick={(e) => { e.stopPropagation(); setMo((x) => !x); }}
         className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100 dark:bg-violet-950/50 dark:text-violet-300 dark:ring-violet-900">
-        In kiếng{ds && ds[0][1] !== '—' ? ` · ${r.ma_kieng}` : ''}
+        In kiếng
         {!ds && coDuLieuKieng(r) && <span className="font-normal text-warning">· chưa nhập</span>}
       </button>
+      {/* Tên + hệ số kiếng hiện THẲNG trên bảng (07/12/2026, người dùng: "chỗ in kiếng vẫn chưa thấy tên với hệ số kiếng"). */}
+      {ds && !mo && (
+        <span className="max-w-[220px] truncate text-[11px] leading-4 text-ink-soft" title={tieuDeKieng(r)}>
+          <span className="font-medium text-ink">{r.ten_kieng || r.ma_kieng || '—'}</span>
+          {coSo(r.he_so_kieng) && <> · HS <span className="font-medium text-ink">{fmtNum(r.he_so_kieng)}</span></>}
+        </span>
+      )}
       {mo && (
         <span className="rounded-control border border-violet-200 bg-white px-2 py-1 text-[11px] leading-5 text-ink shadow-sm dark:border-violet-900 dark:bg-surface"
           onClick={(e) => e.stopPropagation()} role="presentation">
@@ -918,7 +925,7 @@ function TemPanel({ tem, onClose, laGiaCong, layNhan, laAdmin = false, show }) {
               <O nhan="GC màu vải">{chu(t.gc_mau_vai)}</O>
               {laTemKieng(t) && (dongKieng(t)
                 ? dongKieng(t).map(([k, v]) => <O key={k} nhan={k} xuongDong>{v}</O>)
-                : <O nhan="Kiếng"><span className="text-warning">Chưa nhập kiếng</span></O>)}
+                : <O nhan="Kiếng"><span className="text-warning">{tieuDeKieng(t)}</span></O>)}
               {/* Vải hủy / thiếu ĐI KÈM TEM (21/10/2026) — số đã gửi ERP cùng tem. Trang Sản xuất có khối nhập riêng bên dưới. */}
               {!layNhan && (
                 <>
