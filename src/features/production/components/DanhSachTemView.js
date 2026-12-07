@@ -229,8 +229,11 @@ const dongKieng = (r) => (r.loai_kieng_id || coSo(r.he_so_kieng) || coSo(r.so_lu
     ['Hệ số kiếng', coSo(r.he_so_kieng) ? fmtNum(r.he_so_kieng) : '—'],
   ]
   : null);
+// BE bản cũ (trước 06/12) không trả 3 trường kiếng ⇒ KHÔNG được kết luận "chưa nhập" (tem thật đã có kiếng) — chỉ hiện badge.
+const coDuLieuKieng = (r) => 'loai_kieng_id' in r || 'he_so_kieng' in r || 'so_luong_kieng' in r;
 const tieuDeKieng = (r) => {
   const ds = dongKieng(r);
+  if (!ds && !coDuLieuKieng(r)) return 'In kiếng (máy chủ chưa trả thông tin kiếng)';
   return ds ? ds.map(([k, v]) => `${k}: ${v}`).join('\n') : 'Chưa nhập kiếng';
 };
 function KiengTemBadge({ r }) {
@@ -243,14 +246,14 @@ function KiengTemBadge({ r }) {
         onClick={(e) => { e.stopPropagation(); setMo((x) => !x); }}
         className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100 dark:bg-violet-950/50 dark:text-violet-300 dark:ring-violet-900">
         In kiếng{ds && ds[0][1] !== '—' ? ` · ${r.ma_kieng}` : ''}
-        {!ds && <span className="font-normal text-warning">· chưa nhập</span>}
+        {!ds && coDuLieuKieng(r) && <span className="font-normal text-warning">· chưa nhập</span>}
       </button>
       {mo && (
         <span className="rounded-control border border-violet-200 bg-white px-2 py-1 text-[11px] leading-5 text-ink shadow-sm dark:border-violet-900 dark:bg-surface"
           onClick={(e) => e.stopPropagation()} role="presentation">
           {ds ? ds.map(([k, v]) => (
             <span key={k} className="block whitespace-nowrap"><span className="text-ink-soft">{k}:</span> <span className="font-medium">{v}</span></span>
-          )) : <span className="text-warning">Chưa nhập kiếng</span>}
+          )) : <span className="text-warning">{tieuDeKieng(r)}</span>}
         </span>
       )}
     </span>
