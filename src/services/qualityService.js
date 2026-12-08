@@ -32,7 +32,8 @@ export const returnOqcToKcs = (temId, body) => client.post(`/quality/oqc/${temId
 // Ghi nhận trả về cho 1 lượt OQC đã xác nhận (03/12/2026): { loaiLoiTraVeIds, soLanTraVe, lyDoTraVe }.
 export const ghiNhanTraVeOqc = (oqcId, body) => client.post(`/quality/oqc/luot/${oqcId}/ghi-nhan-tra-ve`, body);
 export const oqcHistory = (date, q) => client.get('/quality/oqc/history', { params: { date, q } });
-export const oqcDone = (date, q) => client.get('/quality/oqc/done', { params: { date, q } });
+// `den` (08/12/2026): ngày cuối của khoảng — sidebar Đã hoàn thành OQC chọn nhiều ngày (BE `lichSuTim` ≤ 62 ngày).
+export const oqcDone = (date, q, den) => client.get('/quality/oqc/done', { params: { date, q, den } });
 // Danh sách finish (03/10/2026): 1 dòng / (ngày OQC × phần in) + tập MỤC TIÊU (hạn giao = denNgay).
 // `nguon` 'SX' (29/10/2026, Xác nhận chạy) = finish khi đã in + vải hư/thiếu ≥ SLNV; mặc định theo OQC cho qua giao.
 // 18/11/2026: `nguon='SX'` = finish theo 7 điều kiện (BE `utils/dieuKienFinish.js`); `cheDo='CHUA'` = phần in chưa finish

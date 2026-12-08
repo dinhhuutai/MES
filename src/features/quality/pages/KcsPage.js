@@ -813,6 +813,8 @@ export default function KcsPage() {
         )}
         excelColumns={[
           { header: 'Tem', value: (r) => r.ma || '' },
+          // Dòng tem 17 (lượt kiểm một phần / chốt sau giao trước) ⇒ mã TEM 15 gốc của nó (BE `kcsDone` `ma_tem_goc`); tem 15 ⇒ trống.
+          { header: 'Tem 15', value: (r) => r.ma_tem_goc || '' },
           { header: 'Khách hàng', value: (r) => r.ten_khach_hang || '' },
           { header: 'Đơn hàng', value: (r) => r.ma_don_hang || '' },
           { header: 'Mã hàng', value: (r) => r.ma_hang || '' },

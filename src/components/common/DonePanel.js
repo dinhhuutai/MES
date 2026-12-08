@@ -94,9 +94,13 @@ export default function DonePanel({
   chonNhieu = false, toiDaChon = 0, chonDuoc, footerChon, xuatExcel, timMoiNgay = false,
   lamMoi = 0, // số đổi ⇒ tải lại danh sách (vd OQC vừa ghi nhận trả về cho 1 lượt — 03/12/2026)
   slHeader = 'SL', // nhãn cột số lượng (`so_luong`) — vd Test Run: "SL release"
+  // KHOẢNG NGÀY (08/12/2026 — OQC): thêm ô "Đến" sau ô ngày ⇒ fetcher(date, undefined, den) (BE `lichSuTim` `?den`, ≤ 62 ngày).
+  //   `columns` được là HÀM ({ nhieuNgay }) => cột — để cột giờ hiện cả ngày khi xem nhiều ngày. xuatExcel nhận thêm `den`.
+  khoangNgay = false,
 }) {
   const { toast, show } = useToast();
   const [date, setDate] = useState(todayStr);
+  const [den, setDen] = useState('');        // ngày cuối của khoảng (chỉ khi `khoangNgay`); trống = 1 ngày
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -119,13 +123,18 @@ export default function DonePanel({
   const qServer = timMoiNgay && qTre.length >= TU_KHOA_TOI_THIEU && (!date || laMaTemTim(qTre)) ? qTre : '';
   const moiNgay = !!qServer;
   const choTuKhoa = timMoiNgay && !date && !qServer;
+  // Khoảng ngày đang dùng (đã đảo nếu chọn ngược) — chỉ khi có cả 2 ngày khác nhau.
+  const denHieuLuc = khoangNgay && date && den && den !== date ? den : '';
+  const [tuNgay, denNgay] = denHieuLuc && denHieuLuc < date ? [denHieuLuc, date] : [date, denHieuLuc];
+  const nhieuNgay = !!denNgay || moiNgay;
 
   const load = useCallback(async () => {
     if (!open || !fetcherRef.current) return;
-    if (!date && !qServer) { setRows([]); return; }
+    if (!tuNgay && !qServer) { setRows([]); return; }
     setLoading(true);
     try {
-      const res = qServer ? await fetcherRef.current('', qServer) : await fetcherRef.current(date);
+      const res = qServer ? await fetcherRef.current('', qServer)
+        : denNgay ? await fetcherRef.current(tuNgay, undefined, denNgay) : await fetcherRef.current(tuNgay);
       setRows((res.data || []).map((r, i) => ({ ...r, _k: i })));
       setChon(new Set()); // dữ liệu đổi → bỏ tích cũ (đừng in theo lựa chọn của danh sách trước)
     } catch (e) {
@@ -134,7 +143,7 @@ export default function DonePanel({
     } finally {
       setLoading(false);
     }
-  }, [open, date, qServer, show]);
+  }, [open, tuNgay, denNgay, qServer, show]);
 
   useEffect(() => { load(); }, [load, lamMoi]);
 
@@ -186,8 +195,8 @@ export default function DonePanel({
     { key: 'so_luong', header: slHeader, className: 'text-right tabular-nums', merge: true, render: (r) => (r.so_luong != null ? fmtNum(r.so_luong) : '—') },
     { key: 'han_giao_hang', header: 'Hạn giao', merge: true, render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
     ...(showGioLenMes ? [{ key: 'tg_len_mes', header: 'Giờ lên MES', className: 'whitespace-nowrap tabular-nums', merge: true, render: (r) => fmtNgayGio(r.tg_len_mes) || '—' }] : []),
-    { key: 'tg', header: moiNgay ? 'Ngày giờ HT' : 'Giờ HT', className: 'whitespace-nowrap tabular-nums', merge: true,
-      render: (r) => (moiNgay ? fmtNgayGioDai(r.tg) : fmtTime(r.tg)) },
+    { key: 'tg', header: nhieuNgay ? 'Ngày giờ HT' : 'Giờ HT', className: 'whitespace-nowrap tabular-nums', merge: true,
+      render: (r) => (nhieuNgay ? fmtNgayGioDai(r.tg) : fmtTime(r.tg)) },
     { key: 'nguoi', header: 'Người', merge: true, render: (r) => r.nguoi || '—' },
   ];
 
@@ -211,12 +220,13 @@ export default function DonePanel({
     { header: slHeader, value: (r) => (r.so_luong != null ? Number(r.so_luong) : ''), num: true },
     { header: 'Hạn giao', value: (r) => r.han_giao_hang || '', type: 'date' },
     ...(showGioLenMes ? [{ header: 'Giờ lên MES', value: (r) => fmtNgayGio(r.tg_len_mes), center: true, width: 18 }] : []),
-    moiNgay ? { header: 'Ngày giờ HT', value: (r) => fmtNgayGioDai(r.tg), center: true, width: 20 } : COT_EXCEL_GIO_HT,
+    nhieuNgay ? { header: 'Ngày giờ HT', value: (r) => fmtNgayGioDai(r.tg), center: true, width: 20 } : COT_EXCEL_GIO_HT,
     { header: 'Người', value: (r) => r.nguoi || '' },
   ];
 
   const resolveExtra = (x) => (typeof x === 'function' ? x(rows) : x) || [];
-  const baseCols = columns || [...defaultColumns, ...resolveExtra(extraColumns)];
+  const baseCols = (typeof columns === 'function' ? columns({ nhieuNgay }) : columns)
+    || [...defaultColumns, ...resolveExtra(extraColumns)];
   const xlsCols = excelColumns || [...defaultExcelCols, ...resolveExtra(extraExcelColumns)];
 
   // ── CHỌN NHIỀU DÒNG (tùy chọn) ────────────────────────────────────────────
@@ -271,7 +281,7 @@ export default function DonePanel({
   const doExport = async () => {
     setExporting(true);
     try {
-      if (xuatExcel) { await xuatExcel({ rows: viewRows, date }); return; }
+      if (xuatExcel) { await xuatExcel({ rows: viewRows, date: tuNgay, den: denNgay }); return; }
       // Xuất ĐÚNG danh sách đang lọc (không phải toàn bộ ngày) + ghi bộ lọc vào phụ đề để biết file lọc gì.
       const moTa = [
         q.trim() ? `tìm "${q.trim()}"` : '',
@@ -282,7 +292,7 @@ export default function DonePanel({
         cols: xlsCols,
         rows: viewRows,
         title: title.toUpperCase(),
-        subtitle: `${moiNgay ? `Mọi ngày · tìm "${qServer}"` : `Ngày ${date}`} · ${viewRows.length} dòng${moTa ? ` · Lọc: ${moTa}` : ''}`,
+        subtitle: `${moiNgay ? `Mọi ngày · tìm "${qServer}"` : denNgay ? `Từ ${tuNgay} đến ${denNgay}` : `Ngày ${date}`} · ${viewRows.length} dòng${moTa ? ` · Lọc: ${moTa}` : ''}`,
         fileName: 'da-hoan-thanh',
       });
     } catch (e) {
@@ -298,8 +308,8 @@ export default function DonePanel({
         ? `${viewRows.length} lượt ở mọi ngày khớp "${qServer}"${rows.length >= 500 ? ' (500 lượt mới nhất)' : ''}`
         : choTuKhoa ? 'Mọi ngày — nhập mã tem / code phần để tìm'
           : soLoc
-            ? `${viewRows.length}/${rows.length} đã hoàn thành trong ngày (đang lọc)`
-            : `${rows.length} đã hoàn thành trong ngày`}`
+            ? `${viewRows.length}/${rows.length} đã hoàn thành ${denNgay ? 'trong khoảng ngày' : 'trong ngày'} (đang lọc)`
+            : `${rows.length} đã hoàn thành ${denNgay ? 'trong khoảng ngày' : 'trong ngày'}`}`
         // Chỉ thêm vế phần in khi KHÁC số dòng (lệnh gom set) — panel theo phần in/tem thì 2 số bằng
         // nhau, hiện thêm chỉ tổ rối.
         + (soPhanIn && soPhanIn !== viewRows.length ? ` · ${soPhanIn} phần in` : '')}
@@ -308,7 +318,7 @@ export default function DonePanel({
         ? footerChon({ rows: dsChon, clear: () => setChon(new Set()) })
         : undefined}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="text-sm font-medium text-ink">Ngày</label>
+        <label className="text-sm font-medium text-ink">{khoangNgay && date ? 'Từ' : 'Ngày'}</label>
         <div className="relative">
           <NgayInput value={date}
             onChange={(e) => setDate(e.target.value)}
@@ -321,6 +331,23 @@ export default function DonePanel({
             </button>
           )}
         </div>
+        {/* Ô "Đến" (khoảng ngày) — chỉ khi đang chọn ngày; trống = xem 1 ngày. */}
+        {khoangNgay && date && (
+          <>
+            <label className="text-sm font-medium text-ink">Đến</label>
+            <div className="relative">
+              <NgayInput value={den} onChange={(e) => setDen(e.target.value)}
+                className="h-10 rounded-input border border-line px-3 pr-8 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              />
+              {den && (
+                <button onClick={() => setDen('')} aria-label="Bỏ ngày cuối — xem 1 ngày" title="Bỏ ngày cuối — chỉ xem 1 ngày"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-soft hover:text-danger">
+                  <Icon name="x" size={14} />
+                </button>
+              )}
+            </div>
+          </>
+        )}
         {/* 1 ô tìm: code phần · khách hàng · đơn hàng · mã hàng · màu vải · kích vải · kích phim (+ cột mã) */}
         <div className="relative min-w-[13rem] flex-1">
           <Icon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
@@ -370,7 +397,7 @@ export default function DonePanel({
         subRows={(r) => (r.phan_in_list && r.phan_in_list.length > 1 ? r.phan_in_list : null)}
         emptyText={choTuKhoa ? `Chưa chọn ngày — nhập mã tem / code phần (từ ${TU_KHOA_TOI_THIEU} ký tự) để tìm ở mọi ngày`
           : moiNgay ? `Không có lượt nào khớp "${qServer}" ở mọi ngày`
-            : soLoc ? 'Không có dòng nào khớp bộ lọc' : 'Chưa có mục nào hoàn thành trong ngày'} />
+            : soLoc ? 'Không có dòng nào khớp bộ lọc' : `Chưa có mục nào hoàn thành ${denNgay ? 'trong khoảng ngày' : 'trong ngày'}`} />
       <Toast toast={toast} />
     </SidePanel>
   );

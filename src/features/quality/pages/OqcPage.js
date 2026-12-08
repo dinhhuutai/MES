@@ -653,8 +653,8 @@ export default function OqcPage() {
         ]} />
       {huyLs.modal}
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
-        title="Tem đã OQC" maHeader="Tem" fetcher={oqcDone} timMoiNgay lamMoi={doneLamMoi}
-        columns={[
+        title="Tem đã OQC" maHeader="Tem" fetcher={oqcDone} timMoiNgay khoangNgay lamMoi={doneLamMoi}
+        columns={({ nhieuNgay }) => [
           // Ghi nhận trả về cho lượt đã xác nhận (03/12/2026) — hàng đã kiểm lại ngoài xưởng, chỉ ghi lại lần trả về + lỗi.
           ...(canOqc ? [{ key: 'ghi_nhan_tv', header: 'Trả về', render: (r) => (r.luot_id ? (
             <button type="button" onClick={() => moGhiNhan(r)} title="Ghi nhận lần OQC trả về của tem này (lỗi gì)"
@@ -678,10 +678,13 @@ export default function OqcPage() {
           { key: 'kich_phim', header: 'Kích phim', render: (r) => r.kich_phim || '—' },
           { key: 'tinh_chat_in', header: 'Tính chất in', render: (r) => <TinhChatInCell value={r.tinh_chat_in} /> },
           { key: 'ten_chuyen', header: 'Chuyền', render: (r) => r.ten_chuyen || r.ma_chuyen || '—' },
+          { key: 'nha_gia_cong', header: 'Nhà gia công', render: (r) => r.nha_gia_cong || '—' },
           { key: 'so_luong', header: 'SL đạt', className: 'text-right tabular-nums', render: (r) => fmtNum(r.so_luong) },
           { key: 'sl_qua_giao', header: 'SL qua giao', className: 'text-right tabular-nums font-medium text-primary', render: (r) => fmtNum(r.sl_qua_giao) },
           { key: 'han_giao_hang', header: 'Hạn giao', render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
-          { key: 'tg', header: 'Giờ HT', className: 'whitespace-nowrap tabular-nums', render: (r) => (r.tg ? new Date(r.tg).toLocaleTimeString('vi-VN') : '') },
+          // Xem nhiều ngày (khoảng ngày / tìm mọi ngày) ⇒ hiện cả NGÀY + giờ.
+          { key: 'tg', header: nhieuNgay ? 'Ngày giờ HT' : 'Giờ HT', className: 'whitespace-nowrap tabular-nums',
+            render: (r) => (r.tg ? (nhieuNgay ? fmtNgayGio(r.tg) : new Date(r.tg).toLocaleTimeString('vi-VN')) : '') },
           // Người kiểm · owner + lý do cho giao (01/12/2026) — lượt cũ chưa nhập người kiểm ⇒ "—".
           { key: 'nguoi_kiem', header: 'Người kiểm', render: (r) => r.nguoi_kiem || '—' },
           { key: 'owner_cho_giao', header: 'Owner cho giao', render: (r) => (r.owner_cho_giao
@@ -702,7 +705,7 @@ export default function OqcPage() {
           { key: 'nguoi', header: 'Người xác nhận', render: (r) => r.nguoi || '—' },
         ]}
         // Excel theo ĐÚNG khuôn tờ "DANH SÁCH KIỂM TRA CHẤT LƯỢNG ĐẦU RA QCO" (14/10/2026) — `utils/exportDanhSachOqc.js`.
-        xuatExcel={({ rows: ds, date }) => exportDanhSachOqc(ds, { tuNgay: date, maTem: maHienDone })} />
+        xuatExcel={({ rows: ds, date, den }) => exportDanhSachOqc(ds, { tuNgay: date, denNgay: den, maTem: maHienDone })} />
 
       <Modal open={!!ghiNhan} onClose={() => (saving ? null : setGhiNhan(null))} size="md"
         title={ghiNhan ? `Ghi nhận trả về — ${maHienDone(ghiNhan.r)}` : 'Ghi nhận trả về'}

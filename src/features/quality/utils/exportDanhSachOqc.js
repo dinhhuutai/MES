@@ -13,7 +13,7 @@
 //     lỗi nhẹ · hủy)" MES CHƯA GHI NHẬN ở màn OQC ⇒ để trống (ghi tay được). "Chi tiết lỗi" = lỗi cho giao (lượt Không đạt).
 //   · Đánh giá = Đạt / NG (mọi lượt Không đạt, kể cả giao ngoại lệ — 03/12/2026).
 //   · Owner cho giao · Lỗi cho giao (tên lỗi) = 2 cột riêng của lượt Không đạt (02/12/2026).
-//   · Thông tin hàng in: Tổ (tổ in phiếu) · Chuyền in (mã ERP) · Dây chuyền (MTD/Banin/RB/MT/LG/MEP) · Ngày in (ngày ca
+//   · Thông tin hàng in: Tổ (tổ in phiếu) · Chuyền in (mã ERP) · Dây chuyền (MTD/Banin/RB/MT/LG/MEP) · Nhà gia công · Ngày in (ngày ca
 //     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = "LẦN n" · ghi chú
 //     OQC (02/12/2026 bỏ giờ OQC + bỏ lỗi cho giao — lỗi đã có cột riêng).
 // Lazy import exceljs để không phình bundle chính.
@@ -83,6 +83,8 @@ const COT = [
   { h: 'Tổ', w: 6, v: (r) => r.ma_to, nhom: 'Thông tin hàng in' },
   { h: 'Chuyền in', w: 8, v: (r) => (r.ma_chuyen ? chuanMaChuyen(r.ma_chuyen) : ''), nhom: 'Thông tin hàng in' },
   { h: 'Dây chuyền', w: 8, v: (r) => r.day_chuyen, nhom: 'Thông tin hàng in' },
+  // Nhà gia công của lệnh (gộp mọi đợt của lệnh — BE `TEM_INFO_LATERAL`), lệnh in tại xưởng ⇒ trống.
+  { h: 'Nhà gia công', w: 16, v: (r) => r.nha_gia_cong, nhom: 'Thông tin hàng in' },
   { h: 'Ngày in', w: 11, v: (r) => ngayExcel(r.ngay_ca || r.ngay_in_tem), ngay: true, nhom: 'Thông tin hàng in' },
   { h: 'Loại ca', w: 6, v: (r) => loaiCa(r.ma_ngay_ca), nhom: 'Thông tin hàng in' },
   { h: 'Chuyền trưởng', w: 16, v: (r) => r.chuyen_truong, nhom: 'Thông tin hàng in' },
@@ -181,7 +183,8 @@ export default async function exportDanhSachOqc(rows, { tuNgay, denNgay, maTem }
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `${fileName}-${String(tuNgay || '').replace(/-/g, '')}.xlsx`;
+  const ngayFile = [tuNgay, denNgay && denNgay !== tuNgay ? denNgay : ''].filter(Boolean).map((d) => String(d).replace(/-/g, '')).join('-');
+  a.href = url; a.download = `${fileName}-${ngayFile}.xlsx`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
 }
