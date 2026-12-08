@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import NghenListModal, { NghenButton } from '../../../components/common/NghenListModal';
+import NghenListModal, { NghenButton, COT_MAC_DINH as COT_NGHEN_CHUNG } from '../../../components/common/NghenListModal';
 import TraVeListModal, { TraVeListButton, TRA_VE_THEO_MAN } from '../../../components/common/TraVeListModal';
 import useSiSoLoc from '../../../hooks/useSiSoLoc';
 import taiHetTrang, { LIMIT_TAI_LON } from '../../../utils/taiHetTrang';
@@ -48,6 +48,12 @@ import CodePhanCongDoan from '../../../components/common/CodePhanCongDoan';
 
 // Màn này TÁCH ROBOT RIÊNG (chip Robot, robot không nằm trong Bàn khu A/B) — chốt 2026-09-14.
 const TACH_ROBOT = { tachRobot: true };
+// Cột modal Danh sách nghẽn (08/12/2026, người dùng: "cho thêm cột số lượng release") — bộ cột chung + SL release trước Chuyền.
+const COT_NGHEN = [
+  ...COT_NGHEN_CHUNG.filter((c) => c.key !== 'ten_chuyen' && c.key !== 'han_giao_hang'),
+  { key: 'so_luong_release', header: 'SL release', kieu: 'so' },
+  ...COT_NGHEN_CHUNG.filter((c) => c.key === 'ten_chuyen' || c.key === 'han_giao_hang'),
+];
 
 const FILTER_FIELDS = [
   { key: 'codePhan', label: 'Code phần', col: 'ma_phan' }, { key: 'khach', label: 'Khách hàng', col: 'ten_khach_hang' },
@@ -434,7 +440,7 @@ export default function TestRunPage() {
       <TraVeListModal open={traVeOpen} onClose={() => setTraVeOpen(false)}
         tenMan="Test Run - QA" loais={TRA_VE_THEO_MAN.CL_TEST_RUN} tenFile="tra-ve-test-run" />
       <NghenListModal open={nghenOpen} onClose={() => setNghenOpen(false)}
-        tenMan="Test Run - QA" rows={rows} trangThai={(r) => statusLenh(r.id)} tenFile="nghen-test-run"
+        tenMan="Test Run - QA" rows={rows} trangThai={(r) => statusLenh(r.id)} tenFile="nghen-test-run" cols={COT_NGHEN}
         maTrang="CL_TEST_RUN" khoa={KHOA_LENH} thoiGian={(r) => tgLenh(r.id)}
         chipTabs={LOAI_TABS_TACH_ROBOT} chipMacDinh={loai} hopChip={(r, v) => hopChip(r, v, TACH_ROBOT)} />
       {lyDoNghenModal}

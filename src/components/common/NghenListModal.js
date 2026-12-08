@@ -15,7 +15,7 @@ import useNow from '../../hooks/useNow';
 import exportPanelExcel from './exportPanelExcel';
 import { fmtDur } from '../../utils/sla';
 import { khop } from '../../utils/timKiem';
-import { fmtDate, fmtDateTime, ngayLocalISO } from '../../utils/format';
+import { fmtDate, fmtDateTime, fmtNum, ngayLocalISO } from '../../utils/format';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // "DANH SÁCH NGHẼN" — modal dùng chung cho 12 màn xác nhận (màn nào có dải "Theo dõi" thì có nút).
@@ -37,8 +37,8 @@ import { fmtDate, fmtDateTime, ngayLocalISO } from '../../utils/format';
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Bộ cột mặc định — đọc theo tên trường CHUNG của 12 màn, thiếu thì để '—'.
-// ⚠ Trang nào có tên trường khác (vd bảng theo tem) thì truyền `cols` riêng.
-const COT_MAC_DINH = [
+// ⚠ Trang nào có tên trường khác (vd bảng theo tem) thì truyền `cols` riêng. `kieu`: 'ngay' · 'so' (số, canh phải, Excel số).
+export const COT_MAC_DINH = [
   { key: 'ten_khach_hang', header: 'Khách hàng' },
   { key: 'ma_don_hang', header: 'Đơn hàng' },
   { key: 'ma_hang', header: 'Mã hàng' },
@@ -80,8 +80,10 @@ const LOAI = {
 const oGiaTri = (r, c) => {
   const v = typeof c.value === 'function' ? c.value(r) : r[c.key];
   if (v === undefined || v === null || v === '') return '';
+  if (c.kieu === 'so') return fmtNum(v);
   return c.kieu === 'ngay' ? fmtDate(v) : String(v);
 };
+const canhPhai = (c) => (c.kieu === 'so' ? 'text-right tabular-nums' : 'text-left');
 
 export default function NghenListModal({
   open, onClose, tenMan = '', rows = [], trangThai, cols = COT_MAC_DINH, tenFile = 'danh-sach-nghen', loai = 'NGHEN',
@@ -212,7 +214,7 @@ export default function NghenListModal({
       className={`border-t border-line align-top ${L.nen}`}>
       <td className="px-2 py-1.5 tabular-nums text-ink-soft">{i + 1}</td>
       {cotHien.map((c) => (
-        <td key={c.key || c.header} className="px-2 py-1.5">
+        <td key={c.key || c.header} className={`px-2 py-1.5 ${c.kieu === 'so' ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>
           {oGiaTri(r, c) || <span className="text-ink-soft">—</span>}
         </td>
       ))}
@@ -294,11 +296,13 @@ export default function NghenListModal({
         //   KHÔNG báo lỗi gì (lỗi thật 25/09/2026: Excel của cả 12 màn nghẽn đều rỗng).
         rows: ds,
         cols: [
-          ...cols.map((c) => ({
-            header: c.header,
-            type: c.kieu === 'ngay' ? 'date' : undefined,
-            value: (r) => (c.kieu === 'ngay' ? r[c.key] : oGiaTri(r, c)),
-          })),
+          ...cols.map((c) => (c.kieu === 'so'
+            ? { header: c.header, num: true, value: (r) => (r[c.key] == null || r[c.key] === '' ? null : Number(r[c.key])) }
+            : {
+              header: c.header,
+              type: c.kieu === 'ngay' ? 'date' : undefined,
+              value: (r) => (c.kieu === 'ngay' ? r[c.key] : oGiaTri(r, c)),
+            })),
           ...(coThoiGian ? [
             { header: 'Đã ở (phút)', num: true, value: (r) => r._phut },
             { header: 'SLA (phút)', num: true, value: (r) => r._sla || null },
@@ -378,7 +382,7 @@ export default function NghenListModal({
                   <th className="whitespace-nowrap px-2 py-2 text-left text-xs font-semibold text-ink-soft">STT</th>
                   {cotHien.map((c) => (
                     <th key={c.key || c.header}
-                      className="whitespace-nowrap px-2 py-2 text-left text-xs font-semibold text-ink-soft">{c.header}</th>
+                      className={`whitespace-nowrap px-2 py-2 ${canhPhai(c)} text-xs font-semibold text-ink-soft`}>{c.header}</th>
                   ))}
                   {laLichSu && (
                     <>
