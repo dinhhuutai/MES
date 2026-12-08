@@ -87,7 +87,8 @@ export default function ThemDotVaiModal({ phanInId, mo, onClose, onDone, show, c
         if (!song) return;
         const d = r.data;
         setKe(d);
-        const md = (d.cong_doan_chon || []).find((c) => c.ma === d.cong_doan_mac_dinh) || (d.cong_doan_chon || [])[0];
+        const md = (d.cong_doan_chon || []).find((c) => (d.nut_mac_dinh ? c.nut === d.nut_mac_dinh : c.ma === d.cong_doan_mac_dinh))
+          || (d.cong_doan_chon || [])[0];
         setNutCd(md ? md.nut : '');
         setLoaiDot((md && md.loai_goi_y) || (d.nhanh && d.nhanh[0] && d.nhanh[0].ma) || 'SO_LUONG');
         apNguon((d.dot || []).find((x) => x.id === d.goi_y_nguon) || null);
@@ -114,11 +115,14 @@ export default function ThemDotVaiModal({ phanInId, mo, onClose, onDone, show, c
   const CD_LAP = [{ v: 'CA_HAI', ten: 'Cả 2 công đoạn' }, { v: 'IN', ten: `Chỉ ${tenGd('IN')}` }, { v: 'EP_UI', ten: `Chỉ ${tenGd('EP_UI')}` }];
   const chonCd = (c) => {
     setNutCd(c.nut);
-    if (LOAI_TU_DONG.has(loaiDot) && c.loai_goi_y) setLoaiDot(c.loai_goi_y);
+    // Kiếng ủi + In thường: In kiếng bắt buộc loại 4I; In / In + Ép không được là 4I (loại đợt quyết định kiếng hay thường).
+    if (c.loai_bat_buoc) setLoaiDot(c.loai_bat_buoc);
+    else if ((c.loai_cam && loaiDot === c.loai_cam) || (LOAI_TU_DONG.has(loaiDot) && c.loai_goi_y)) setLoaiDot(c.loai_goi_y);
   };
+  const loaiSai = !!cd && ((cd.loai_bat_buoc && loaiDot !== cd.loai_bat_buoc) || (cd.loai_cam && loaiDot === cd.loai_cam));
   // Test Run chỉ có nghĩa khi có công đoạn In được lập (Ép/Logo không qua Test Run).
   const coIn = gdChon.includes('IN') && (!lapHaiCd || cdLap !== 'EP_UI') && quaTestRun;
-  const thieu = !ke || !loai || (tuDo && !cd) || !lyDo.trim() || !Number.isInteger(slSo) || slSo <= 0
+  const thieu = !ke || !loai || (tuDo && !cd) || loaiSai || !lyDo.trim() || !Number.isInteger(slSo) || slSo <= 0
     || (lapLenh && (!f.chuyenId || !f.ngay)) || (dich === 'TEST_RUN' && !coIn);
 
   const lam = async () => {
@@ -126,7 +130,7 @@ export default function ThemDotVaiModal({ phanInId, mo, onClose, onDone, show, c
     try {
       const r = await themDotVaiQt(phanInId, {
         loaiDot, dotNguonId: nguon || null, soLuong: slSo, hanGiao: hanGiao || null, barcode: barcode.trim(), dich, lyDo: lyDo.trim(),
-        ...(tuDo && haiCd && cd ? { congDoanDot: cd.ma } : {}),
+        ...(tuDo && haiCd && cd ? { congDoanDot: cd.ma, nutCd: cd.nut } : {}),
         ...(lapLenh ? {
           congDoanLap: cdLap, chuyenId: f.chuyenId, ngayKeHoach: f.ngay, tgBdKh: mkTs(f.ngay, f.gioBd), tgKtKh: mkTs(f.ngay, f.gioKt), thoIn: f.thoIn,
         } : {}),
@@ -180,7 +184,8 @@ export default function ThemDotVaiModal({ phanInId, mo, onClose, onDone, show, c
                   })}
                 </div>
               </Field>
-              <Field label="Loại đợt vải" hint="Số lượng / bổ sung / mẫu… — không đổi công đoạn">
+              <Field label="Loại đợt vải" error={loaiSai ? (cd.loai_bat_buoc ? 'Đợt In kiếng phải là loại In kiếng (4I)' : 'Loại In kiếng (4I) là công đoạn In kiếng — chọn loại khác') : undefined}
+                hint="Số lượng / bổ sung / mẫu… — không đổi công đoạn">
                 <select className="h-10 w-full rounded-input border border-line bg-surface px-2 text-sm" value={loaiDot}
                   onChange={(e) => setLoaiDot(e.target.value)} aria-label="Loại đợt vải">
                   {ke.loai_dot.map((l) => <option key={l.ma} value={l.ma}>{l.ten}</option>)}

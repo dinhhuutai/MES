@@ -17,14 +17,17 @@ import { useEffect, useState } from 'react';
 import Badge from '../../../components/common/Badge';
 import Button from '../../../components/common/Button';
 import { Field, Textarea } from '../../../components/common/controls';
-import { LUONG_SX, laHaiCongDoan, tenLuong, GD_IN, GD_EP, luongSauKhiThem } from '../../../utils/luongSanXuat';
+import { LUONG_SX, laHaiCongDoan, tenLuong, GD_IN, GD_EP, luongSauKhiThem, LUONG_3CD } from '../../../utils/luongSanXuat';
 import { fmtDate } from '../../../utils/format';
 import BoCongDoanModal from './BoCongDoanModal';
 import ThemCongDoanModal from './ThemCongDoanModal';
 import ThemDotVaiModal from './ThemDotVaiModal';
 
 // Nhãn nút Thêm công đoạn theo luồng hiện tại (luật `luongSauKhiThem`).
-const NUT_THEM = { THUONG: 'Thêm công đoạn Ép/Logo (sau In)', KIENG_KHONG_EP: 'Thêm công đoạn Ép (kiếng ủi)', LOGO: 'Thêm công đoạn In' };
+const NUT_THEM = {
+  THUONG: 'Thêm công đoạn Ép/Logo (sau In)', KIENG_KHONG_EP: 'Thêm công đoạn Ép (kiếng ủi)', LOGO: 'Thêm công đoạn In',
+  IN_KIENG: 'Thêm công đoạn In thường (In kiếng + Ép + In)',
+};
 
 const MO_TA = {
   THUONG: 'Luồng hiện tại: Kỹ thuật → IQC → Release 1 → Test Run → Release 2 → In → KCS → OQC → Giao.',
@@ -32,6 +35,8 @@ const MO_TA = {
   IN_EP: '2 công đoạn: in + ép ủi — 2 tờ kế hoạch (2 lệnh), tem công đoạn đầu không vào KCS.',
   LOGO: '1 công đoạn Ép/Logo: qua Kỹ thuật + QA READY rồi mới vào Kế hoạch; release xong vào thẳng Chờ chạy (không Test Run).',
   KIENG_KHONG_EP: '1 công đoạn in kiếng (đã bỏ ép ủi) — như In thường nhưng tem in vẫn nhập loại / SL / hệ số kiếng.',
+  KIENG_EP_IN: '3 công đoạn: in kiếng + ép ủi + in thường — 3 lệnh riêng, thứ tự không cố định. Đợt 4I = In kiếng (tem nhập kiếng, không KCS); '
+    + 'đợt khác (3I) = In thường + Ép (tem cả 2 đi KCS).',
 };
 
 export default function KhoiLuongSanXuat({ pin, dangLuu, onLuu, show, onXong, chuyen, users }) {
@@ -104,7 +109,7 @@ export default function KhoiLuongSanXuat({ pin, dangLuu, onLuu, show, onXong, ch
           </div>
         </div>
       )}
-      {laHaiCongDoan(pin.luong_sx) && (
+      {laHaiCongDoan(pin.luong_sx) && pin.luong_sx !== LUONG_3CD && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Bỏ 1 công đoạn</span>
           <Button variant="secondary" onClick={() => setBo(GD_IN)}>
@@ -117,7 +122,7 @@ export default function KhoiLuongSanXuat({ pin, dangLuu, onLuu, show, onXong, ch
         <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">ERP thiếu đợt vải</span>
         <Button variant="secondary" icon="plus" onClick={() => setThemDot(true)}>Thêm đợt vải tay</Button>
         <span className="text-xs text-ink-soft">
-          Tạo đợt cho công đoạn chọn ({pin.luong_sx === 'IN_KIENG' ? 'In kiếng / Ép / Cả 2' : tenLuong(pin.luong_sx)}) và đặt vào READY · Release 1 · Test Run · Chờ chạy
+          Tạo đợt cho công đoạn chọn ({pin.luong_sx === 'IN_KIENG' ? 'In kiếng / Ép / Cả 2' : pin.luong_sx === LUONG_3CD ? 'In kiếng / In / Ép / In + Ép' : tenLuong(pin.luong_sx)}) và đặt vào READY · Release 1 · Test Run · Chờ chạy
         </span>
       </div>
       {coThem && (

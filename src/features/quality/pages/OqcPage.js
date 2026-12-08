@@ -39,7 +39,7 @@ import { listChuyen } from '../../../services/productionService';
 import { fmtNum, timTheoMaTem, maTemNhan, trongKhoangNgay } from '../../../utils/format';
 // Badge công đoạn của tem (phần in 2 công đoạn) dưới mã tem — 14/11/2026.
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
-import { laHaiCongDoan } from '../../../utils/luongSanXuat';
+import { laHaiCongDoan, kiengCuaDong } from '../../../utils/luongSanXuat';
 import useDsNguoi, { tenNguoi, timNguoi, nhoTen } from '../../../hooks/useDsNguoi';
 import { laMaTemTim } from '../../../components/common/HistoryPanel';
 // Luật form OQC (người kiểm bắt buộc · 1 nút Xác nhận · không đạt bắt buộc owner + lý do · bốc mẫu) ở 1 chỗ, dùng chung form lẻ
@@ -487,7 +487,7 @@ export default function OqcPage() {
         <span className="text-[11px] text-ink-soft">{loaiTem(r)}</span>
         <XacNhanLaiBadge r={r} />
       </div>
-      {laHaiCongDoan(r.luong_sx) && <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} /></div>}
+      {laHaiCongDoan(r.luong_sx) && <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} kieng={kiengCuaDong(r)} /></div>}
     </>) },
     { key: 'khach_don', header: 'Khách hàng · Đơn hàng', render: (r) => (
       <div className="leading-tight">

@@ -47,7 +47,7 @@ import TichTemNhapModal from '../../../components/common/TichTemNhapModal';
 import useDsNguoi, { nhoTen, KHOA_NGUOI_SUA } from '../../../hooks/useDsNguoi';
 // Badge công đoạn của tem (phần in 2 công đoạn) dưới mã tem — 14/11/2026.
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
-import { laHaiCongDoan } from '../../../utils/luongSanXuat';
+import { laHaiCongDoan, kiengCuaDong } from '../../../utils/luongSanXuat';
 import NhanSuaModal from '../components/NhanSuaModal';
 import LuotNhanSuaBang from '../components/LuotNhanSuaBang';
 
@@ -472,7 +472,7 @@ export default function SuaPage() {
     { key: 'ma_tem', header: 'Tem', render: (r) => (
       <div>
         <Badge tone="info">{ma16(r.ma_tem)}</Badge>
-        {laHaiCongDoan(r.luong_sx) && <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} /></div>}
+        {laHaiCongDoan(r.luong_sx) && <div className="mt-1"><CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} kieng={kiengCuaDong(r)} /></div>}
         {(r.tra_ve || r.tra_ve_ly_do) && (
           <div className="mt-1">
             <TraVeBadge data={r.tra_ve || r.tra_ve_ly_do} label="Bị OQC trả về" nguon="OQC" />

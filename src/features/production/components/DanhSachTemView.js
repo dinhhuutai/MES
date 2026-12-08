@@ -31,7 +31,7 @@ import HuyLyDoModal from '../../../components/common/HuyLyDoModal';
 import TemInPreview from './TemInPreview';
 import printTemLabel, { toTemSanXuat, toTemGiaCongVe, moSanCuaSoIn, dongCuaSoIn } from '../utils/printTemLabel';
 import CodePhanCongDoan from '../../../components/common/CodePhanCongDoan';
-import { laKieng, chuanGd, GD_IN } from '../../../utils/luongSanXuat';
+import { laKieng, chuanGd, GD_IN, LUONG_3CD } from '../../../utils/luongSanXuat';
 
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 // DANH SÁCH TEM ĐÃ IN — view DÙNG CHUNG cho 2 trang (nhiệm vụ #8, phiên 04-05/09/2026):
@@ -222,7 +222,9 @@ const HaiDong = ({ tren, duoi }) => (
 // KIẾNG CỦA TEM (06/12/2026, người dùng: "badge In kiếng ở Danh sách tem in hiện tên + hệ số kiếng") — tem công đoạn IN của
 //   phần in kiếng (kiếng ủi `IN_KIENG` · in kiếng 1 công đoạn `KIENG_KHONG_EP`) hoặc tem đã mang loại kiếng: 3 ô thư ký nhập lúc
 //   in (BE `listTemDaIn`: `ma_kieng` · `ten_kieng` · `he_so_kieng` · `so_luong_kieng`). Rê chuột ⇒ title, bấm ⇒ mở/đóng khung.
-const laTemKieng = (r) => !!r && (r.loai_kieng_id || (laKieng(r.luong_sx) && chuanGd(r.giai_doan) === GD_IN));
+//   Kiếng ủi + In thường (`KIENG_EP_IN`): tem In thường KHÔNG phải tem kiếng — chỉ tem đã mang loại kiếng / dòng `in_kieng`.
+const laTemKieng = (r) => !!r && (r.loai_kieng_id || (laKieng(r.luong_sx) && chuanGd(r.giai_doan) === GD_IN
+  && (r.luong_sx !== LUONG_3CD || r.in_kieng === true)));
 const coSo = (v) => v != null && v !== '';
 const dongKieng = (r) => (r.loai_kieng_id || coSo(r.he_so_kieng) || coSo(r.so_luong_kieng)
   ? [

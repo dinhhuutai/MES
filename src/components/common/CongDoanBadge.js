@@ -14,7 +14,7 @@ const TONE = {
 const BADGE = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold';
 const toneCd = (c) => (c.gd === GD_IN ? TONE.IN : c.ten === 'Logo' ? TONE.LOGO : TONE.EP);
 
-export default function CongDoanBadge({ luong, gd, pa, hienLogo = false, className = '', title }) {
+export default function CongDoanBadge({ luong, gd, pa, hienLogo = false, className = '', title, kieng }) {
   if (hienLogo && laLogo(luong)) {
     const ten = tenCdEp(pa);
     return (
@@ -32,7 +32,7 @@ export default function CongDoanBadge({ luong, gd, pa, hienLogo = false, classNa
       </span>
     );
   }
-  const nhan = nhanCongDoan(luong, gd, pa);
+  const nhan = nhanCongDoan(luong, gd, pa, kieng);
   if (!nhan) return null;
   const ep = chuanGd(gd) === GD_EP;
   const tone = !ep ? TONE.IN : nhan === 'Logo' ? TONE.LOGO : TONE.EP;
@@ -47,17 +47,17 @@ export default function CongDoanBadge({ luong, gd, pa, hienLogo = false, classNa
 //   của KT với QA và Danh sách phần in vải về"): dòng mức ĐỢT trước Release 1 / mức PHẦN IN vẽ hết badge theo luồng — In + Logo
 //   ⇒ "In + Logo", kiếng ủi ⇒ "In kiếng + Ép", 1 công đoạn LOGO / In kiếng ⇒ 1 badge, phần in thường ⇒ không vẽ gì.
 //   Tham số như `dsCongDoan` (`pa` PA dòng · `paEp` PA công đoạn ép · `epTruoc`).
-export function CongDoanPhanInBadges({ luong, pa, paEp, epTruoc = false, className = '', title }) {
-  const ds = dsCongDoan(luong, { pa, paEp, epTruoc });
+export function CongDoanPhanInBadges({ luong, pa, paEp, epTruoc = false, className = '', title, kiengDot }) {
+  const ds = dsCongDoan(luong, { pa, paEp, epTruoc, kiengDot });
   if (!ds.length) return null;
   const ten = ds.map((c) => c.ten).join(' + ');
   const tt = title || (ds.length > 1
-    ? `Phần in 2 công đoạn: ${ten} — mỗi công đoạn 1 lệnh riêng (Release 1 tách 2 dòng)`
+    ? `Phần in ${ds.length} công đoạn: ${ten} — mỗi công đoạn 1 lệnh riêng`
     : `Chỉ công đoạn ${ten}`);
   return (
     <span title={tt} className={`inline-flex flex-wrap items-center gap-1 ${className}`}>
       {ds.map((c, i) => (
-        <Fragment key={c.gd}>
+        <Fragment key={`${c.gd}|${c.ten}`}>
           {i > 0 && <span className="text-[11px] font-semibold text-ink-soft">+</span>}
           <span className={`${BADGE} ${toneCd(c)}`}>{c.ten}</span>
         </Fragment>

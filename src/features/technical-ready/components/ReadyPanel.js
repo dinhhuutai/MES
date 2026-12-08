@@ -13,7 +13,7 @@ import { getReadyDetail, confirmReadyItem, confirmReadyItemsBatch } from '../../
 import GhiChuPhanIn from './GhiChuPhanIn';
 import TraVeGnModal from '../../../components/common/TraVeGnModal';
 import CongDoanBadge, { CongDoanPhanInBadges } from '../../../components/common/CongDoanBadge';
-import { dotCaHaiCongDoan } from '../../../utils/luongSanXuat';
+import { dotCaHaiCongDoan, kiengCuaDong, LUONG_3CD } from '../../../utils/luongSanXuat';
 import { NHAN_KT_YC } from '../constants';
 
 // 3 mục kỹ thuật + quyền tương ứng. Thứ tự hiển thị: FILM → KHUÔN → MỰC (HSKT đã bỏ).
@@ -213,12 +213,12 @@ export default function ReadyPanel({ phanInId, dotVaiIds, loaiDotVai, giaiDoan, 
               kiếng ủi mỗi đợt 1 công đoạn (4I In kiếng, đợt khác Ép) ⇒ công đoạn kia ở đợt vải khác. */}
           {dotCaHaiCongDoan(luongSx, caHaiDot) && giaiDoan !== 'EP_UI' ? (
             <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface-muted px-3 py-2 text-xs text-ink-soft">
-              <CongDoanPhanInBadges luong={luongSx} paEp={paEp} epTruoc={epTruoc} />
+              <CongDoanPhanInBadges luong={luongSx} paEp={paEp} epTruoc={epTruoc} kiengDot={luongSx === LUONG_3CD ? !!kiengCuaDong(detail) : undefined} />
               <span>Đợt này có 2 công đoạn — READY xác nhận 1 lần cho cả đợt; Release 1 tách 2 dòng, mỗi công đoạn 1 lệnh riêng.</span>
             </div>
-          ) : (giaiDoan === 'EP_UI' || luongSx === 'IN_KIENG' || (luongSx === 'IN_EP' && caHaiDot === false)) && (
+          ) : (giaiDoan === 'EP_UI' || luongSx === 'IN_KIENG' || luongSx === LUONG_3CD || (luongSx === 'IN_EP' && caHaiDot === false)) && (
             <div className="flex items-center gap-2 rounded-control border border-line bg-surface-muted px-3 py-2 text-xs text-ink-soft">
-              <CongDoanBadge luong={luongSx || 'IN_EP'} gd={giaiDoan} />
+              <CongDoanBadge luong={luongSx || 'IN_EP'} gd={giaiDoan} kieng={kiengCuaDong(detail)} />
               <span>Đợt này chỉ là 1 công đoạn — công đoạn kia ở đợt vải khác (ERP gửi riêng, hoặc thêm ở Quản trị phần in).</span>
             </div>
           )}

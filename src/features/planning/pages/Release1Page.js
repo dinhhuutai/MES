@@ -55,7 +55,7 @@ import { gomDotCungCodePhan, dotIdsCuaDong, slaCuaDong, rowKey } from '../utils/
 // Luồng theo tính chất in (mig 126): phần in 2 công đoạn có dòng ÉP ỦI riêng nằm ngay dưới dòng in · Logo bỏ Test Run.
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
 import CodePhanCongDoan from '../../../components/common/CodePhanCongDoan';
-import { laEp, laLogo, nhanCongDoan, epChoLapSau, tenCdEp } from '../../../utils/luongSanXuat';
+import { laEp, laLogo, nhanCongDoan, epChoLapSau, tenCdEp, kiengCuaDong, LUONG_3CD } from '../../../utils/luongSanXuat';
 
 // Dòng ép ủi chưa Ready: có Kế hoạch tạm theo công đoạn (mig 128, BE gắn `ep_tam_duoc`) ⇒ lưu KH tạm như dòng in — lập
 //   phần nào trước cũng được; chưa chạy mig ⇒ khóa ô tích như cũ.
@@ -164,7 +164,7 @@ function DataCells({ r, pa }) {
       <td className={TD}>
         <div className="leading-tight">
           <div>{r.ma_hang || '—'}</div>
-          <CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} hienLogo className="mt-1" />
+          <CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} kieng={kiengCuaDong(r)} hienLogo className="mt-1" />
         </div>
       </td>
       <td className={TD}>
@@ -402,7 +402,7 @@ export default function Release1Page() {
   // "hết mọi trang"). Cột "Gom set" giữ lại để vẫn biết đợt nào vốn định in chung. Excel giữ 1 dòng / ĐỢT VẢI.
   const doExcel = () => exportCheckpointExcel({
     cols: [{ header: 'Gom set', width: 12, value: (r) => r.ma_set || '' },
-      { header: 'Công đoạn', width: 11, value: (r) => nhanCongDoan(r.luong_sx, r.giai_doan, r.phuong_an_in) || (laLogo(r.luong_sx) ? tenCdEp(r.phuong_an_in) : r.luong_sx === 'KIENG_KHONG_EP' ? 'In kiếng' : '') },
+      { header: 'Công đoạn', width: 11, value: (r) => nhanCongDoan(r.luong_sx, r.giai_doan, r.phuong_an_in, kiengCuaDong(r)) || (laLogo(r.luong_sx) ? tenCdEp(r.phuong_an_in) : r.luong_sx === 'KIENG_KHONG_EP' ? 'In kiếng' : '') },
       ...COT_DOT_VAI],
     rows: viewRowsGom.flatMap((g) => g._dots || [g]),
     title: 'Release 1 — chờ release',
@@ -879,11 +879,12 @@ export default function Release1Page() {
               <div className={`rounded-control border px-3 py-2 text-sm ${laEp(detail)
                 ? 'border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-300'
                 : 'border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300'}`}>
-                <div className="mb-0.5 flex items-center gap-2"><CongDoanBadge luong={detail.luong_sx} gd={detail.giai_doan} pa={detail.phuong_an_in} />
-                  <b>{detail.luong_sx === 'IN_KIENG' ? 'Phần in kiếng ủi' : 'Phần in + ép'} — 2 công đoạn, 2 lệnh</b></div>
+                <div className="mb-0.5 flex items-center gap-2"><CongDoanBadge luong={detail.luong_sx} gd={detail.giai_doan} pa={detail.phuong_an_in} kieng={kiengCuaDong(detail)} />
+                  <b>{detail.luong_sx === LUONG_3CD ? 'Phần in kiếng ủi có In thường — 3 công đoạn, 3 lệnh (đợt 4I: In kiếng · đợt khác: In + Ép)'
+                    : `${detail.luong_sx === 'IN_KIENG' ? 'Phần in kiếng ủi' : 'Phần in + ép'} — 2 công đoạn, 2 lệnh`}</b></div>
                 {detail.cong_doan_dot && (
                   <div className="mb-1">Đợt này chỉ là 1 công đoạn (kiếng ủi: đợt <b>4I</b> là <b>In kiếng</b>, đợt khác là <b>Ép</b> — trừ đợt đã đánh dấu
-                    công đoạn ở Quản trị phần in) ⇒ chỉ lập kế hoạch công đoạn <b>{nhanCongDoan(detail.luong_sx, detail.giai_doan, detail.phuong_an_in)}</b>.</div>
+                    công đoạn ở Quản trị phần in) ⇒ chỉ lập kế hoạch công đoạn <b>{nhanCongDoan(detail.luong_sx, detail.giai_doan, detail.phuong_an_in, kiengCuaDong(detail))}</b>.</div>
                 )}
                 {laEp(detail)
                   ? <>Đây là phần <b>ép ủi</b>: ra lệnh ép riêng (số lượng release riêng, tối đa = SL vải), lập trước hay sau phần in đều được.
@@ -891,7 +892,7 @@ export default function Release1Page() {
                     {!detail.qc_done && (epChoLapSau(detail)
                       ? <> Đợt <b>chưa Ready</b> ⇒ chưa lập được (ép ủi không lưu Kế hoạch tạm).</>
                       : <> Đợt <b>chưa Ready</b> ⇒ lưu <b>Kế hoạch tạm</b> phần ép, xác nhận ở màn Kế hoạch tạm khi Ready xong.</>)}</>
-                  : <>Đây là phần <b>{nhanCongDoan(detail.luong_sx, detail.giai_doan, detail.phuong_an_in).toLowerCase()}</b>.{detail.cong_doan_dot ? '' : ' Phần ép ủi nằm ở dòng ngay dưới — lập kế hoạch riêng.'}</>}
+                  : <>Đây là phần <b>{nhanCongDoan(detail.luong_sx, detail.giai_doan, detail.phuong_an_in, kiengCuaDong(detail)).toLowerCase()}</b>.{detail.cong_doan_dot ? '' : ' Phần ép ủi nằm ở dòng ngay dưới — lập kế hoạch riêng.'}</>}
                 {detail.ep_truoc && <div className="mt-1 text-xs">Phần in này đánh dấu <b>ép trước, in sau</b>.</div>}
               </div>
             )}

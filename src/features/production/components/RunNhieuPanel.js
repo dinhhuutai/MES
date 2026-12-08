@@ -20,6 +20,7 @@ import { fmtNum } from '../../../utils/format';
 import { TemMetaFields, PhanCongInline, META_MAC_DINH, metaGuiDi, lamMoiMeta, thieuNgayCaCt, CHUA_THO_IN, chuaPhanCongThoIn, useTaiNgamKhiLenhDoi, KiengDong, thieuKieng, laDotCoSlBoSung } from './RunPanel';
 import TraVeKeHoachModal from './TraVeKeHoachModal';
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
+import { kiengCuaDong } from '../../../utils/luongSanXuat';
 import {
   gomPhan, thuTuIn, conDuocIn, conDuocInNhom, tongNhom, daIn, daInTheoTran, slRelease, duHoanTatNhom, toiThieuHoanTatNhom, daXuLyHoanTat,
 } from '../utils/gomPhanSanXuat';
@@ -57,7 +58,7 @@ const fmtDt = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '');
 const dangChay = (run) => run?.phieu?.trang_thai === 'DANG_CHAY';
 const tenLenh = (run) => run?.lenh?.phan_list || run?.lenh?.ma_lenh_san_xuat || '';
 // Badge CÔNG ĐOẠN cạnh tên phần (phần in 2 công đoạn — "In kiếng" / "Ép ủi") — chống bấm nhầm lệnh ép khi định in kiếng.
-const BadgeCd = ({ run }) => <CongDoanBadge luong={run?.lenh?.luong_sx} gd={run?.lenh?.giai_doan} className="ml-1 align-middle" />;
+const BadgeCd = ({ run }) => <CongDoanBadge luong={run?.lenh?.luong_sx} gd={run?.lenh?.giai_doan} kieng={kiengCuaDong(run?.lenh)} className="ml-1 align-middle" />;
 const khoaPc = (pc) => [pc?.ca_truong_id || '', pc?.chuyen_truong || '', pc?.tho_in || '', pc?.to_in_id || ''].join('|');
 
 // Dòng in tem: lệnh thường ⇒ 1 dòng (không gửi đợt vải, như ô "Số lượng in" của RunPanel); lệnh gom set cũ ⇒

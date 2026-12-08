@@ -20,7 +20,7 @@ import { listUserOptions } from '../../../services/userService';
 import printTemLabel, { printTemLabelNhieu, moSanCuaSoIn, dongCuaSoIn } from '../utils/printTemLabel';
 import { fmtNum, fmtDate } from '../../../utils/format';
 import { getSocket } from '../../../services/socket';
-import { GD_EP, chuanGd } from '../../../utils/luongSanXuat';
+import { GD_EP, chuanGd, LUONG_3CD } from '../../../utils/luongSanXuat';
 
 // Ô "Số tem" (07/10/2026): in N tem cùng SL trong 1 lần bấm — mỗi tem 1 tờ (15 trái · 16 phải), mọi tờ trong
 // 1 cửa sổ in. Trần khớp backend `printTemBatch TOI_DA_TEM_MOT_LUOT`.
@@ -284,7 +284,9 @@ export function KhungCongDoan({ data }) {
   const dau = !!data.lenh?.la_cong_doan_dau;
   const kieng = !!data.kieng?.can;
   const khac = data.cong_doan_khac || [];
-  const tenKhac = ep ? (data.lenh?.luong_sx === 'IN_KIENG' ? 'In kiếng' : 'In') : 'Logo';
+  const luongLenh = data.lenh?.luong_sx;
+  const tenKhac = ep ? (luongLenh === 'IN_KIENG' ? 'In kiếng' : luongLenh === LUONG_3CD ? 'In kiếng / In' : 'In')
+    : (luongLenh === LUONG_3CD ? 'Ép / In khác' : luongLenh === 'IN_KIENG' ? 'Ép' : 'Logo');
   const mau = ep
     ? 'border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200'
     : 'border-violet-300 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200';

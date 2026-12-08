@@ -79,7 +79,7 @@ const CHE_DO_READY = [];
 const gocTu = (items) => Object.fromEntries(items.map((r) => [r.ma_chuan, r]));
 
 // Tên luồng sản xuất tạm của tổ hợp chưa có luồng riêng (`luong[].sx` — `phan_in.luong_sx`).
-const TEN_SX = { THUONG: 'In thường', KIENG_KHONG_EP: 'In kiếng', LOGO: '1 công đoạn Logo/Ép', IN_EP: 'In + Ép', IN_KIENG: 'In kiếng + Ép' };
+const TEN_SX = { THUONG: 'In thường', KIENG_KHONG_EP: 'In kiếng', LOGO: '1 công đoạn Logo/Ép', IN_EP: 'In + Ép', IN_KIENG: 'In kiếng + Ép', KIENG_EP_IN: 'In kiếng + Ép + In' };
 
 // Tính chất này hiện đang đi đâu trong MES — đọc `da_lam` / `tam` của tổ hợp công đoạn.
 function hienTai(r, dsLuong) {

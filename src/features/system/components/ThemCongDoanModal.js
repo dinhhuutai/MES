@@ -169,6 +169,12 @@ export default function ThemCongDoanModal({ phanInId, mo, onClose, onDone, show,
           <KhoiBao ds={chan} loai="chan" />
           <KhoiBao ds={ke.canh_bao} loai="canh_bao" />
 
+          {ke.in_thuong ? (
+            <p className="rounded-control border border-line px-3 py-2 text-xs text-ink-soft">
+              Thêm công đoạn <b>In thường</b>: lệnh In kiếng / Ép đang có giữ nguyên, thứ tự 3 công đoạn không cố định. Đợt <b>4I</b> là In kiếng;
+              đợt khác (<b>3I</b>) mang <b>In thường + Ép</b> — tem In thường đi KCS → OQC → giao.
+            </p>
+          ) : (
           <Field label="Thứ tự công đoạn" hint="Tem công đoạn đầu không vào KCS — chỉ tem công đoạn sau đi KCS → OQC → giao">
             <div className="grid gap-2 sm:grid-cols-2">
               {[false, true].map((v) => (
@@ -178,6 +184,7 @@ export default function ThemCongDoanModal({ phanInId, mo, onClose, onDone, show,
               ))}
             </div>
           </Field>
+          )}
 
           <Field label={`Đặt công đoạn ${ke.nhan_them} vào màn`} required>
             <div className="grid gap-2 sm:grid-cols-2">

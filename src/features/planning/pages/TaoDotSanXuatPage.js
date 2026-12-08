@@ -22,7 +22,7 @@ import { listRelease1Candidates, createDotSanXuat, listChuyen } from '../../../s
 import { listUserOptions } from '../../../services/userService';
 import { fmtNum, fmtDate } from '../../../utils/format';
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
-import { GD_IN, GD_EP, chuanGd, laEp, epChoLapSau } from '../../../utils/luongSanXuat';
+import { GD_IN, GD_EP, chuanGd, laEp, epChoLapSau, kiengCuaDong } from '../../../utils/luongSanXuat';
 
 // Ngày mai (giờ máy) dạng YYYY-MM-DD — mặc định cho ô "Ngày kế hoạch".
 const tomorrowStr = () => {
@@ -196,7 +196,7 @@ export default function TaoDotSanXuatPage() {
                         {r.ma_phan} · <span className="font-normal text-ink-soft">{r.ten_khach_hang}</span> · <span className="font-normal text-ink-soft">{r.ma_don_hang}</span>
                       </div>
                       {/* Badge công đoạn DƯỚI code phần (14/11/2026) */}
-                      <CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} hienLogo />
+                      <CongDoanBadge luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} kieng={kiengCuaDong(r)} hienLogo />
                       {/* Hàng 2: mã hàng · tính chất in */}
                       <div className="truncate text-xs text-ink-soft">
                         {r.ma_hang}{r.tinh_chat_in ? <> · <span className="text-ink">{r.tinh_chat_in}</span></> : null}

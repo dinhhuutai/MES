@@ -15,13 +15,18 @@ export const LUONG_SX = [
   { ma: 'IN_EP', ten: 'In + Logo' },
   { ma: 'LOGO', ten: 'Logo' },
   { ma: 'KIENG_KHONG_EP', ten: 'In kiếng' },
+  { ma: 'KIENG_EP_IN', ten: 'In kiếng + Ép + In' },
 ];
 
-export const laHaiCongDoan = (luong) => luong === 'IN_KIENG' || luong === 'IN_EP';
+// ⚠ KIẾNG ỦI CÓ IN THƯỜNG `KIENG_EP_IN` (08/12/2026 — gương BE): 3 công đoạn In kiếng · Ép · In nhưng 2 `giai_doan`; công
+//   đoạn In của đợt là In kiếng hay In thường theo LOẠI ĐỢT (`inKiengDot`: 4I ⇒ In kiếng; đợt khác ⇒ In thường + Ép).
+export const LUONG_3CD = 'KIENG_EP_IN';
+export const laHaiCongDoan = (luong) => luong === 'IN_KIENG' || luong === 'IN_EP' || luong === LUONG_3CD;
 export const laLogo = (luong) => luong === 'LOGO';
-export const laKieng = (luong) => luong === 'IN_KIENG' || luong === 'KIENG_KHONG_EP';
+export const laKieng = (luong) => luong === 'IN_KIENG' || luong === 'KIENG_KHONG_EP' || luong === LUONG_3CD;
+export const inKiengDot = (luong, maLoaiDot) => (luong === LUONG_3CD ? maLoaiDot === 'IN_KIENG' : luong === 'IN_KIENG' || luong === 'KIENG_KHONG_EP');
 export function luongSauKhiBo(luong, bo) {
-  if (!laHaiCongDoan(luong)) return null;
+  if (!laHaiCongDoan(luong) || luong === LUONG_3CD) return null;
   if (bo !== GD_EP) return 'LOGO';
   return luong === 'IN_KIENG' ? 'KIENG_KHONG_EP' : 'THUONG';
 }
@@ -30,6 +35,7 @@ const THEM_CONG_DOAN = {
   THUONG: { luong: 'IN_EP', them: GD_EP },
   KIENG_KHONG_EP: { luong: 'IN_KIENG', them: GD_EP },
   LOGO: { luong: 'IN_EP', them: GD_IN },
+  IN_KIENG: { luong: LUONG_3CD, them: GD_IN, inThuong: true },
 };
 export const luongSauKhiThem = (luong) => THEM_CONG_DOAN[luong || 'THUONG'] || null;
 export const chuanGd = (gd) => (gd === GD_EP ? GD_EP : GD_IN);
@@ -46,9 +52,11 @@ export const PAIN_EP = 4;
 export const tenCdEp = (pa) => (Number(pa) === PAIN_EP ? 'Ép' : 'Logo');
 // Nhãn công đoạn — null với phần in 1 công đoạn (không vẽ badge). Kiếng ủi (IN_KIENG) ⇒ "In kiếng" / "Ép" (16/11/2026 —
 //   công tắc Logo tách khỏi Ép; ERP gửi kiếng ủi 2 lần: 4I In kiếng, đợt khác Ép); In + Logo ⇒ "In" / "Logo" (`tenCdEp(pa)`).
-export function nhanCongDoan(luong, gd, pa) {
+//   KIENG_EP_IN: công đoạn In ⇒ `kiengDot` true "In kiếng" · false "In" · không biết ⇒ "In / In kiếng".
+export function nhanCongDoan(luong, gd, pa, kiengDot) {
   if (!laHaiCongDoan(luong)) return null;
-  if (chuanGd(gd) === GD_EP) return luong === 'IN_KIENG' ? 'Ép' : tenCdEp(pa);
+  if (chuanGd(gd) === GD_EP) return luong === 'IN_KIENG' || luong === LUONG_3CD ? 'Ép' : tenCdEp(pa);
+  if (luong === LUONG_3CD) return kiengDot === true ? 'In kiếng' : kiengDot === false ? 'In' : 'In / In kiếng';
   return luong === 'IN_KIENG' ? 'In kiếng' : 'In';
 }
 
@@ -60,7 +68,8 @@ export const CD_CA_HAI = 'CA_HAI';
 export function dotGd(luong, maLoaiDot, cdDot = null) {
   if (!laHaiCongDoan(luong)) return null;
   if (cdDot === GD_IN || cdDot === GD_EP) return cdDot;
-  if (cdDot === CD_CA_HAI || luong !== 'IN_KIENG') return null;
+  if (cdDot === CD_CA_HAI || (luong !== 'IN_KIENG' && luong !== LUONG_3CD)) return null;
+  if (luong === LUONG_3CD) return maLoaiDot === 'IN_KIENG' ? GD_IN : null;
   return maLoaiDot === 'IN_KIENG' ? GD_IN : GD_EP;
 }
 
@@ -73,10 +82,19 @@ export const dotCaHaiCongDoan = (luong, caHaiDot) => laHaiCongDoan(luong)
 // MỌI công đoạn của PHẦN IN theo luồng, công đoạn đầu trước (`epTruoc` ⇒ ép trước): [{ gd, ten }] — phần in thường ⇒ [].
 //   `pa` = PA của dòng (phần in 1 công đoạn LOGO: 4 ⇒ "Ép", còn lại "Logo" — như `CongDoanBadge hienLogo`);
 //   `paEp` = PA công đoạn ép của phần in 2 công đoạn (BE `pa_cd_ep` = `paCongDoanEp(tính chất in)`; thiếu ⇒ "Logo").
-export function dsCongDoan(luong, { pa, paEp, epTruoc = false } = {}) {
+//   `kiengDot` (boolean) = vẽ cho 1 ĐỢT của KIENG_EP_IN mang cả 2 công đoạn ⇒ [In kiếng | In, Ép].
+export function dsCongDoan(luong, { pa, paEp, epTruoc = false, kiengDot } = {}) {
   if (luong === 'LOGO') return [{ gd: GD_EP, ten: tenCdEp(pa) }];
   if (luong === 'KIENG_KHONG_EP') return [{ gd: GD_IN, ten: 'In kiếng' }];
   if (!laHaiCongDoan(luong)) return [];
+  if (luong === LUONG_3CD && typeof kiengDot === 'boolean') {
+    const ds2 = [{ gd: GD_IN, ten: kiengDot ? 'In kiếng' : 'In' }, { gd: GD_EP, ten: 'Ép' }];
+    return epTruoc ? ds2.reverse() : ds2;
+  }
+  if (luong === LUONG_3CD) {
+    const ds3 = [{ gd: GD_IN, ten: 'In kiếng' }, { gd: GD_EP, ten: 'Ép' }, { gd: GD_IN, ten: 'In', inThuong: true }];
+    return epTruoc ? [ds3[1], ds3[0], ds3[2]] : ds3;
+  }
   const ds = [{ gd: GD_IN, ten: nhanCongDoan(luong, GD_IN) }, { gd: GD_EP, ten: nhanCongDoan(luong, GD_EP, paEp) }];
   return epTruoc ? ds.reverse() : ds;
 }
@@ -84,4 +102,9 @@ export function dsCongDoan(luong, { pa, paEp, epTruoc = false } = {}) {
 export const tenLuong = (luong) => (LUONG_SX.find((l) => l.ma === luong) || LUONG_SX[0]).ten;
 
 // Khóa so sánh "cùng công đoạn" khi gom dòng / gộp lệnh — lệnh in và lệnh ép ủi KHÔNG BAO GIỜ gom chung.
-export const khoaCongDoan = (r) => chuanGd(r && r.giai_doan);
+//   KIENG_EP_IN: lệnh In kiếng (`in_kieng`) và lệnh In thường cũng không gom chung.
+const kiengDong = (r) => (typeof r.in_kieng === 'boolean' ? r.in_kieng : inKiengDot(r.luong_sx, r.ma_loai_dot_vai || r.ma_loai));
+// Công đoạn In của DÒNG là In kiếng? — chỉ trả boolean khi dòng mang đủ dữ liệu (`in_kieng` BE hoặc mã loại đợt); không ⇒ undefined.
+export const kiengCuaDong = (r) => (!r ? undefined : typeof r.in_kieng === 'boolean' ? r.in_kieng
+  : (r.ma_loai_dot_vai || r.ma_loai) ? kiengDong(r) : undefined);
+export const khoaCongDoan = (r) => `${chuanGd(r && r.giai_doan)}${r && r.luong_sx === LUONG_3CD && chuanGd(r.giai_doan) === GD_IN ? (kiengDong(r) ? '|K' : '|T') : ''}`;
