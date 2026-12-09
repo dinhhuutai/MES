@@ -314,9 +314,9 @@ export default function DsReleaseSxModal({ open, onClose }) {
                 <span title="Chỉ đếm đơn / mã / phần có SL IN thực tế > 0 trong kỳ đang xem (theo lệnh)">
                   Có in: Đơn <b className="text-ink">{fmtNum(tong.don_co_in)}</b> · Mã <b className="text-ink">{fmtNum(tong.ma_co_in)}</b> · Phần <b className="text-ink">{fmtNum(tong.phan_co_in)}</b>
                 </span>
-                <span title="Release SL = đợt thường · Release BS = đợt loại Bổ sung">
-                  SL release <b className="text-ink">{fmtNum(tong.sl_release)}</b>
-                  <span className="ml-1">(SL {fmtNum(tong.release_sl)} · BS {fmtNum(tong.release_bs)})</span>
+                {/* SL release = Σ cột SL RELEASE = SL in của lệnh trong kỳ; SL release CẢ LỆNH để ở tooltip. */}
+                <span title={`SL release theo ngày = SL in trong kỳ. SL release cả lệnh: ${fmtNum(tong.sl_release)} (đợt thường ${fmtNum(tong.release_sl)} · đợt Bổ sung ${fmtNum(tong.release_bs)})`}>
+                  SL release <b className="text-ink">{fmtNum(tong.sl_release_ngay)}</b>
                 </span>
                 {/* Ô vàng như mẫu Excel (25/11/2026): In BS = Σ SL bổ sung (công ty + khách) của tem in trong kỳ; In SL = phần còn lại. */}
                 <span className={vang}>Tổng SL in <b className="text-ink">{fmtNum(tong.sl_in)}</b></span>

@@ -63,19 +63,30 @@ export function dungTheoDoiTo(data) {
         ten_khach_hang: l.ten_khach_hang, ma_don_hang: l.ma_don_hang, ma_hang: l.ma_hang,
         ma_phan: l.phan_list || l.ma_phan, mau_vai: l.mau_vai, kich_vai: l.kich_vai, kich_phim: l.kich_phim,
         tg_bd_kh: l.tg_bd_kh, tg_kt_kh: l.tg_kt_kh, ngay_kh: l.ngay_kh,
-        la_ke_hoach: false, kh: 0, tt: 0, khGio: null, ttGio: {},
+        la_ke_hoach: false, kh: 0, tt: 0, khGio: null, ttGio: {}, kh_goc: [],
       });
     }
     return c.lenhMap.get(l.lenh_id);
   };
+  // Phần kế hoạch của lệnh (`kh_phan`, BE — kế hoạch gốc khi Sản xuất gộp lệnh: phần riêng + phần của lệnh nguồn ngày này gộp vào,
+  //   mỗi phần theo chuyền / giờ KH của nó). BE cũ không có ⇒ cả SL release của lệnh kế hoạch ngày này.
+  const phanKh = (l) => (Array.isArray(l.kh_phan) ? l.kh_phan
+    : (l.la_ke_hoach ? [{ ma_lenh: l.ma_lenh_san_xuat, chuyen_kh_id: l.chuyen_kh_id, sl: l.so_luong_release, tg_bd_kh: l.tg_bd_kh, tg_kt_kh: l.tg_kt_kh }] : []));
   for (const l of d.lenh || []) {
-    if (l.la_ke_hoach && chuyen.has(l.chuyen_kh_id)) {
-      const c = chuyen.get(l.chuyen_kh_id);
+    for (const p of phanKh(l)) {
+      const c = chuyen.get(p.chuyen_kh_id);
+      if (!c) continue;
       const x = dongLenh(c, l);
+      const sl = so(p.sl);
       x.la_ke_hoach = true;
-      x.kh = so(l.so_luong_release);
-      x.khGio = chiaGioKeHoach(x.kh, l.tg_bd_kh, l.tg_kt_kh);
-      c.kh += x.kh;
+      x.kh += sl;
+      const gio = chiaGioKeHoach(sl, p.tg_bd_kh, p.tg_kt_kh);
+      if (gio) {
+        x.khGio = x.khGio || {};
+        Object.entries(gio).forEach(([g, v]) => { x.khGio[g] = (x.khGio[g] || 0) + v; });
+      }
+      if (p.ma_lenh && p.ma_lenh !== l.ma_lenh_san_xuat) x.kh_goc.push(p.ma_lenh);
+      c.kh += sl;
     }
     for (const t of l.tt || []) {
       const c = chuyen.get(t.chuyen_id);

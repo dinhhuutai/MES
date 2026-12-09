@@ -104,6 +104,11 @@ function BangChuyen({ c }) {
               <th key={l.lenh_id} className={th}>
                 <div>Lệnh {i + 1}</div>
                 <div className="font-mono text-[11px] font-medium normal-case text-ink-soft">{l.ma_lenh_san_xuat}</div>
+                {l.kh_goc && l.kh_goc.length > 0 && (
+                  <div className="text-[10px] font-medium normal-case text-ink-soft" title="Kế hoạch của lệnh này hôm nay gồm kế hoạch gốc của lệnh đã gộp vào khi chạy">
+                    + KH gốc {l.kh_goc.join(', ')}
+                  </div>
+                )}
                 {!l.la_ke_hoach && (
                   <div className="mt-0.5 normal-case"><Badge tone="warning">KH ngày {ngayVn(l.ngay_kh)}</Badge></div>
                 )}

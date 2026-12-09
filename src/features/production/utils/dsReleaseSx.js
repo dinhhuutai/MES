@@ -14,6 +14,12 @@ const so = (v) => (v == null || v === '' ? 0 : Number(v) || 0);
 export const tongDong = (r) => so(r.sl_in) + so(r.vai_hu) + so(r.vai_thieu) + so(r.dm_test);
 export const clDong = (r) => tongDong(r) + so(r.sl_in_truoc_lenh) - slReleaseDong(r);
 
+// CỘT "SL RELEASE" = SL ĐÃ IN CỦA LỆNH TRONG KỲ đang xem (người dùng chốt: danh sách theo ngày thì SL release là số in của
+//   ngày, không phải SL release cả lệnh — lệnh in nhiều ngày cứ hiện nguyên SL release mỗi ngày). Mức LỆNH như `sl_in` (tem không
+//   lưu phần in) ⇒ chỉ ở dòng đầu của lệnh, dòng sau trống. SL release CẢ LỆNH (`slReleaseDong`) vẫn dùng cho CL (còn thiếu / dư
+//   của lệnh) + sheet Tổng theo chuyền (Release SL / BS theo đợt) + tooltip ô.
+export const slReleaseNgayDong = (r) => (r.sl_in == null ? null : so(r.sl_in));
+
 // `nhom` = tiêu đề nhóm (dòng trên). `nhap` = ô nhập tay (DM+TEST / Ghi chú).
 export const COT_DS_RELEASE_SX = [
   { key: 'stt', header: 'STT', width: 5, num: true, value: (r) => r._stt },
@@ -41,7 +47,8 @@ export const COT_DS_RELEASE_SX = [
   // "Đã in" = tem của phần in in TRƯỚC kỳ đang xem (mọi lệnh) — backend `dsReleaseSx`.
   { key: 'sl_da_in', header: 'SL ĐÃ IN', width: 8, num: true, value: (r) => so(r.sl_da_in_truoc), ht: (r) => so(r.sl_da_in_ht) },
   { key: 'sl_da_giao', header: 'SL ĐÃ GIAO', width: 8, num: true, value: (r) => so(r.sl_da_giao_pin), ht: (r) => so(r.sl_da_giao_ht) },
-  { key: 'sl_release', header: 'SL RELEASE', width: 9, num: true, value: slReleaseDong },
+  { key: 'sl_release', header: 'SL RELEASE', width: 9, num: true, value: (r) => slReleaseNgayDong(r) ?? '',
+    tip: (r) => `SL in của lệnh trong kỳ · SL release cả lệnh (phần in này): ${slReleaseDong(r)}` },
   { key: 'gio_bd', header: 'GIỜ BD', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_bd') },
   { key: 'gio_kt', header: 'GIỜ KT', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_kt') },
   { key: 'tho_in', header: 'THỢ IN', width: 14, value: tuChecklist('tho_in') },
@@ -187,6 +194,7 @@ const congSo = (rows) => {
   const ds = rows || [];
   const t = {
     sl_release: ds.reduce((a, r) => a + slReleaseDong(r), 0),
+    sl_release_ngay: ds.reduce((a, r) => a + so(slReleaseNgayDong(r)), 0), // Σ cột SL RELEASE (= SL in trong kỳ)
     release_bs: ds.reduce((a, r) => a + releaseBsDong(r), 0),
     sl_in: ds.reduce((a, r) => a + so(r.sl_in), 0),
     bs_cty: ds.reduce((a, r) => a + so(r.sl_in_bs_cty), 0),

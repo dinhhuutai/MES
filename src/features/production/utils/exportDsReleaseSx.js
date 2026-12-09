@@ -56,7 +56,7 @@ export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, c
       ['ĐƠN CÓ IN', tong.don_co_in, iCot('kich_phim'), null],
       ['MÃ CÓ IN', tong.ma_co_in, iCot('sldh'), null],
       ['PHẦN CÓ IN', tong.phan_co_in, iCot('slnv'), null],
-      ['SL RELEASE', tong.sl_release, iCot('sl_release'), 'FFD9D9D9'],
+      ['SL RELEASE', tong.sl_release_ngay, iCot('sl_release'), 'FFD9D9D9'], // = Σ cột SL RELEASE (SL in trong kỳ)
       ['TỔNG SL IN', tong.sl_in, iCot('sl_in'), VANG],
       ['IN SL', tong.in_sl, iCot('vai_hu'), VANG],
       ['IN BS', tong.in_bs, iCot('vai_thieu'), VANG],
