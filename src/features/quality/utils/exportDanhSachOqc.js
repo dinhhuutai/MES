@@ -79,6 +79,8 @@ const COT = [
   //   không cần ghi trong ghi chú nữa"). Lỗi = TÊN lỗi (nhiều lỗi nối ", "), thiếu tên ⇒ mã. Lượt Đạt / lượt cũ ⇒ trống.
   { h: 'Owner cho giao', w: 18, v: (r) => r.owner_cho_giao || '' },
   { h: 'Lỗi cho giao', w: 22, v: (r) => r.ten_loi_cho_giao || r.ma_loi_cho_giao || '' },
+  // SL lỗi cho giao (09/12/2026) — nhập ở OQC Không đạt, không bắt buộc; trống ⇒ ô trống.
+  { h: 'SL lỗi cho giao', w: 10, v: (r) => (r.sl_loi_cho_giao == null || r.sl_loi_cho_giao === '' ? null : Number(r.sl_loi_cho_giao)), so: true },
   { h: 'Nhân viên kiểm', w: 20, v: (r) => r.nguoi_kiem || r.nguoi }, // người kiểm nhập lúc xác nhận (01/12/2026), lượt cũ = người bấm
   { h: 'Tổ', w: 6, v: (r) => r.ma_to, nhom: 'Thông tin hàng in' },
   { h: 'Chuyền in', w: 8, v: (r) => (r.ma_chuyen ? chuanMaChuyen(r.ma_chuyen) : ''), nhom: 'Thông tin hàng in' },

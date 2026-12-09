@@ -242,7 +242,8 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
           {data && (
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 sm:grid-cols-3">
               <Dong label="Tính chất in"><TinhChatInCell value={data.tinh_chat_in} /></Dong>
-              <Dong label="Phương án in"><PhuongAnInBadge value={data.phuong_an_in} /></Dong>
+              {/* PA theo CÔNG ĐOẠN của lệnh dòng này (BE `docDongRelease` — lệnh ép ủi ⇒ Ép / Logo); BE cũ ⇒ PA HSKT phần in. */}
+              <Dong label="Phương án in"><PhuongAnInBadge value={row.phuong_an_in ?? data.phuong_an_in} /></Dong>
               <Dong label="Barcode TDTHĐH">{hienDsMa(data.barcode_phan_in, '')}</Dong>
             </div>
           )}

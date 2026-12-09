@@ -15,7 +15,7 @@ export const KHOA_NGUOI_KIEM_OQC = 'oqc.nguoiKiem';
 // 03/12/2026: `guiKhKiemTra` (Không đạt — gửi khách hàng kiểm tra: owner + lý do không bắt buộc) · `ghiNhanTraVe` + `loaiLoiTraVeIds`
 //   + `soLanTraVe` + `lyDoTraVe` (ghi lại lần OQC trả về đã xử lý ngoài xưởng — lỗi bắt buộc khi tích).
 export const FORM_MOI = () => ({
-  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '',
+  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], slLoiChoGiao: '', lyDoChoGiao: '',
   nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
   guiKhKiemTra: false, ghiNhanTraVe: false, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '', slLoiTraVe: '', slKiemTraVe: '',
 });
@@ -39,6 +39,7 @@ export const lyDoKhoa = (f) => {
   const khongDat = f.ketQua === 'KHONG_DAT' && !f.guiKhKiemTra;
   if (khongDat && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
   if (khongDat && !(f.loaiLoiChoGiaoIds || []).length) return 'Không đạt: chọn lỗi cho giao';
+  if (f.ketQua === 'KHONG_DAT' && !soNguyenTrong(f.slLoiChoGiao)) return 'SL lỗi cho giao phải là số nguyên ≥ 0';
   if (khongDat && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
   if (f.ghiNhanTraVe && !(f.loaiLoiTraVeIds || []).length) return 'Ghi nhận trả về: chọn lỗi OQC trả về';
   if (f.ghiNhanTraVe && !(Number(f.soLanTraVe) >= 1 && Number(f.soLanTraVe) <= 10)) return 'Ghi nhận trả về: số lần 1–10';
@@ -53,6 +54,8 @@ export const bodyOqc = (f, idNguoi) => ({
   loaiLoiChoGiaoId: (f.loaiLoiChoGiaoIds || [])[0] || '',
   nguoiKiem: String(f.nguoiKiem || '').trim(),
   nguoiKiemId: idNguoi(f.nguoiKiem),
+  // SL LỖI CHO GIAO (09/12/2026, không bắt buộc): số pcs lỗi trong lô được cho giao — chỉ gửi khi đang ở Không đạt.
+  slLoiChoGiao: f.ketQua === 'KHONG_DAT' ? soHoacNull(f.slLoiChoGiao) : null,
   ...(f.ketQua === 'DAT' && !f.guiKhKiemTra ? { ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
   // Gửi KH kiểm tra = ĐẠT: giữ SL đạt nhập (mẫu lỗi vẫn ghi), trống ⇒ = mẫu; bỏ owner + lý do; lỗi chọn thì vẫn gửi.
   //   (Khung lỗi chỉ hiện khi chọn Không đạt ⇒ đang chọn Đạt thì bỏ lỗi còn sót từ lúc chọn Không đạt.)
@@ -91,6 +94,7 @@ export function danhGiaOqc(r, f) {
   if (lo && mau > lo) return { ok: false, chu: `Mẫu vượt lô chờ OQC (${fmtNum(lo)})` };
   if (f.soLuongDat !== '' && Number(f.soLuongDat) > mau) return { ok: false, chu: 'SL đạt vượt SL bốc mẫu' };
   if (f.ketQua === 'KHONG_DAT' && f.soLuongDat === '') return { ok: false, chu: 'Không đạt: nhập SL đạt trong mẫu' };
+  if (f.ketQua === 'KHONG_DAT' && lo && soHoacNull(f.slLoiChoGiao) > lo) return { ok: false, chu: `SL lỗi cho giao vượt lô chờ OQC (${fmtNum(lo)})` };
   const khoa = lyDoKhoa(f);
   if (khoa) return { ok: false, chu: khoa };
   return f.ketQua === 'DAT'
@@ -106,7 +110,7 @@ const TOI_DA_DONG = 100;
 // 1 DÒNG của modal — bọc `memo` (01/12/2026, người dùng: "modal xác nhận nhiều tem bị lag"): gõ ở 1 dòng chỉ vẽ lại dòng đó
 //   (bản đầu vẽ lại MỌI dòng + 1–3 ô chọn Combobox mỗi dòng ở từng phím, và cả mỗi giây theo đồng hồ của trang). Hàm đi qua REF
 //   ổn định `h` (`doiForm` · `boDong` · `phim` · `sangSau`); `f` / `kq` là object của riêng dòng — đổi dòng khác không đổi tham chiếu.
-// Ô đặt được con trỏ mang `data-oqc-o` = `${i}-0` (mẫu) · `${i}-1` (đạt) · `${i}-owner` · `${i}-loi` · `${i}-lydo` · `${i}-nk`.
+// Ô đặt được con trỏ mang `data-oqc-o` = `${i}-0` (mẫu) · `${i}-1` (đạt) · `${i}-owner` · `${i}-loi` · `${i}-slloi` · `${i}-lydo` · `${i}-nk`.
 const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen, users, dsLoi, h }) {
   const k = r._key;
   const dg = danhGiaOqc(r, f);
@@ -163,6 +167,7 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
             <div className="px-1 text-xs leading-snug text-ink">
               <div>{(users || []).find((u) => u.id === f.ownerChoGiaoId)?.ho_ten || '—'}</div>
               <div className="text-danger">{nhanDsLoi(dsLoi, f.loaiLoiChoGiaoIds) || '—'}</div>
+              {String(f.slLoiChoGiao ?? '').trim() !== '' && <div className="text-danger">SL lỗi cho giao {fmtNum(f.slLoiChoGiao)}</div>}
               <div className="text-ink-soft">{f.lyDoChoGiao || '—'}</div>
             </div>
           ) : (
@@ -181,6 +186,12 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
                   options={dsLoi || []} getValue={idLoi} getLabel={nhanLoi} getSearch={timLoi}
                   placeholder="Chọn lỗi (nhiều)…" />
               </div>
+              {/* SL lỗi cho giao (09/12/2026) — không bắt buộc. */}
+              <input type="number" min="0" inputMode="numeric" value={f.slLoiChoGiao ?? ''} placeholder="SL lỗi cho giao"
+                data-oqc-o={`${i}-slloi`} title="Số lượng lỗi cho giao (không bắt buộc)"
+                onKeyDown={(e) => h.current.phim(e, i, 'slloi')}
+                onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => ({ ...x, slLoiChoGiao: v })); }}
+                className={`${O_INPUT} !text-left`} />
               <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…" data-oqc-o={`${i}-lydo`}
                 onKeyDown={(e) => h.current.phim(e, i, 'lydo')}
                 onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => ({ ...x, lyDoChoGiao: v })); }}
@@ -286,13 +297,13 @@ export default function OqcNhieuModal({
     if (i + 1 < dsRef.current.length) datConTro(`${i + 1}-0`);
     else if (cheDoQuet) datConTro('quet');
   };
-  // Sau ô `tu` của dòng i: Đạt ⇒ (Không đạt: Owner) ⇒ Lỗi ⇒ Lý do ⇒ (thiếu người kiểm: Người kiểm) ⇒ dòng kế.
+  // Sau ô `tu` của dòng i: Đạt ⇒ (Không đạt: Owner) ⇒ Lỗi ⇒ SL lỗi ⇒ Lý do ⇒ (thiếu người kiểm: Người kiểm) ⇒ dòng kế.
   const sangSau = (i, tu) => {
     const r = dsRef.current[i];
     if (!r) return;
     const f = formsRef.current[r._key] || FORM_MOI();
     const khongDat = f.ketQua === 'KHONG_DAT';
-    const thuTu = ['1', ...(khongDat ? ['owner', 'loi', 'lydo'] : []), 'nk'];
+    const thuTu = ['1', ...(khongDat ? ['owner', 'loi', 'slloi', 'lydo'] : []), 'nk'];
     const j = thuTu.indexOf(tu);
     for (let x = j + 1; x < thuTu.length; x += 1) {
       const o = thuTu[x];
@@ -308,7 +319,7 @@ export default function OqcNhieuModal({
     if (Date.now() - lucGoMa.current < 250 && ['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); return; }
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (o === '0') datConTro(`${i}-1`); else sangSau(i, o === 'lydo' ? 'lydo' : '1');
+      if (o === '0') datConTro(`${i}-1`); else sangSau(i, o === 'lydo' || o === 'slloi' ? o : '1');
     } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && o !== 'lydo') {
       e.preventDefault();
       const j = e.key === 'ArrowDown' ? i + 1 : i - 1;

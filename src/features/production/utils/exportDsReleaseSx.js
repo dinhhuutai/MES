@@ -7,13 +7,13 @@
 //     Vải hư · Vải thiếu · DM+TEST · TỔNG) + sheet thứ 2 "Tổng theo chuyền" (`tongTheoChuyen` — Tổng SL Release · Release SL ·
 //     Release BS · Tổng in · In SL · Tổng in BS · BS do cty · BS do KH, dòng Tổng cộng).
 import {
-  COT_DS_RELEASE_SX, COT_NHAT_KY_IN, COT_TONG_CHUYEN, tieuDeNhom, tongDsRelease, dongTongNhatKy, tongTheoChuyen, kiemTraInBs,
+  COT_DS_RELEASE_SX, COT_NHAT_KY_IN, COT_TONG_CHUYEN, tieuDeNhom, tongDsRelease, dongTongNhatKy, dongTongDsRelease, tongTheoChuyen, kiemTraInBs,
 } from './dsReleaseSx';
 
 const XANH = 'FFE2EFDA';
 const VANG = 'FFFFE699';
 const TIM = 'FFD9E1F2';
-const GIUA = ['chuyen', 'cong_doan', 'gio_bd', 'gio_kt', 'trang_thai', 'tho_in', 'to', 'ca', 'ngay', 'gio', 'gio_sx', 'btp', 'btp2', 'ngay_giao', 'ngay_xn_kiem', 'day_chuyen'];
+const GIUA = ['chuyen', 'cong_doan', 'gio_bd', 'gio_kt', 'han_ht', 'loai', 'trang_thai', 'tho_in', 'to', 'ca', 'ngay', 'gio', 'gio_sx', 'btp', 'btp2', 'ngay_giao', 'ngay_xn_kiem', 'day_chuyen'];
 const ngayHien = (iso) => String(iso || '').split('-').reverse().join('/');
 
 // `nguon` (02/12/2026) = mọi dòng đã tải của modal ⇒ đếm Đơn / Mã / Phần "có in" theo lệnh (xem `tongDsRelease`).
@@ -110,9 +110,10 @@ export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, c
     });
   });
 
-  // Dòng TỔNG cuối bảng Nhật ký in (19/11/2026) — cùng hàm với bảng trên màn (`dongTongNhatKy`), Σ các dòng đang xuất.
-  if (nhatKy) {
-    const tong = dongTongNhatKy(rows);
+  // Dòng TỔNG cuối bảng — Nhật ký in (19/11/2026, `dongTongNhatKy`) · Danh sách release (09/12/2026, `dongTongDsRelease`) —
+  //   cùng hàm với bảng trên màn, Σ các dòng đang xuất.
+  {
+    const tong = nhatKy ? dongTongNhatKy(rows) : dongTongDsRelease(rows);
     const row = ws.addRow(cols.map((c) => (tong[c.key] === undefined ? '' : tong[c.key])));
     row.eachCell({ includeEmpty: true }, (cell, ci) => {
       const c = cols[ci - 1];

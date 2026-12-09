@@ -19,7 +19,7 @@ import {
   getDsReleaseSx, getNhatKyIn, luuDongDsReleaseSx, getChuyenThemDsRelease, luuChuyenThemDsRelease, listChuyen,
 } from '../../../services/productionService';
 import {
-  COT_DS_RELEASE_SX, COT_NHAT_KY_IN, LOC_DS_RELEASE, tieuDeNhom, locDsRelease, tongDsRelease, tongNhatKy, dongTongNhatKy, tongDong, clDong,
+  COT_DS_RELEASE_SX, COT_NHAT_KY_IN, LOC_DS_RELEASE, tieuDeNhom, locDsRelease, tongDsRelease, tongNhatKy, dongTongNhatKy, dongTongDsRelease, tongDong, clDong,
   ganTruongLoc, chuoiTim, COT_TONG_CHUYEN, tongTheoChuyen, maChuyenKhDong, kiemTraInBs,
 } from '../utils/dsReleaseSx';
 import { LOAI_TABS, demChip, hopChipChuyen, nhanChip } from '../../../utils/khuChuyen';
@@ -158,8 +158,8 @@ export default function DsReleaseSxModal({ open, onClose }) {
   // `items` = mọi dòng đã tải ⇒ đếm "có in" theo lệnh kể cả khi dòng đầu của lệnh (mang SL IN) bị chip / lọc giấu.
   const tong = useMemo(() => tongDsRelease(rows, items), [rows, items]);
   const tongNk = useMemo(() => tongNhatKy(rows), [rows]);
-  // Dòng TỔNG cuối bảng Nhật ký in (19/11/2026) — cùng hàm với Excel.
-  const dongTong = useMemo(() => (nhatKy ? dongTongNhatKy(rows) : null), [nhatKy, rows]);
+  // Dòng TỔNG cuối bảng — Nhật ký in (19/11/2026) · Danh sách release (09/12/2026); cùng hàm với Excel.
+  const dongTong = useMemo(() => (nhatKy ? dongTongNhatKy(rows) : dongTongDsRelease(rows)), [nhatKy, rows]);
   // Bảng Tổng theo chuyền — cùng hàm với sheet 2 của Excel.
   const bangChuyen = useMemo(() => (theoChuyen ? tongTheoChuyen(rows) : null), [theoChuyen, rows]);
   const counts = useMemo(() => demChip(daLoc), [daLoc]);

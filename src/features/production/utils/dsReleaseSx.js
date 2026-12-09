@@ -2,7 +2,7 @@
 // cho bảng trong modal (`DsReleaseSxModal`) và file Excel (`exportDsReleaseSx`). Dữ liệu: `GET /production/ds-release`
 // (backend `production/dsReleaseSx.js`). Cách hiện chuyền · PO · tên hàng · giờ · thợ in dùng lại bộ cột Danh sách
 // release của Kế hoạch (`cotChecklistRelease`) — không chép luật.
-import { COT_CHECKLIST, maChuyenIn, slReleaseDong } from '../../planning/utils/cotChecklistRelease';
+import { COT_CHECKLIST, maChuyenIn, slReleaseDong, ngayDMY } from '../../planning/utils/cotChecklistRelease';
 import { hopChipChuyen } from '../../../utils/khuChuyen';
 
 const tuChecklist = (key) => (COT_CHECKLIST.find((c) => c.key === key) || { value: () => '' }).value;
@@ -51,6 +51,11 @@ export const COT_DS_RELEASE_SX = [
     tip: (r) => `SL in của lệnh trong kỳ · SL release cả lệnh (phần in này): ${slReleaseDong(r)}` },
   { key: 'gio_bd', header: 'GIỜ BD', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_bd') },
   { key: 'gio_kt', header: 'GIỜ KT', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_kt') },
+  // Hạn hoàn thành = NGÀY IN TEM THỰC TẾ (ngày SX theo mã ngày ca của tem cuối lệnh in trong kỳ — BE `ngay_in_xong`), KHÁC cột
+  //   cùng tên của Kế hoạch (hạn giao). LOẠI để trống cho xưởng ghi tay. CA = các ca của tem trong kỳ (BE `ca_in`).
+  { key: 'han_ht', header: 'Hạn hoàn thành', nhom: 'HẠN HOÀN THÀNH', width: 11, value: (r) => ngayDMY(r.ngay_in_xong) },
+  { key: 'loai', header: 'LOẠI', nhom: 'HẠN HOÀN THÀNH', width: 8, value: () => '' },
+  { key: 'ca', header: 'CA', width: 8, value: (r) => r.ca_in || '' },
   { key: 'tho_in', header: 'THỢ IN', width: 14, value: tuChecklist('tho_in') },
   { key: 'trang_thai', header: 'TRẠNG THÁI', width: 13, value: (r) => r.giai_doan_ten || '' },
   { key: 'sl_in', header: 'SL IN', nhom: 'SL IN', width: 8, num: true, value: (r) => (r.sl_in == null ? '' : so(r.sl_in)) },
@@ -61,6 +66,21 @@ export const COT_DS_RELEASE_SX = [
   { key: 'cl', header: 'CL', nhom: 'SL IN', width: 7, num: true, value: (r) => clDong(r) || '-' },
   { key: 'ghi_chu', header: 'GHI CHÚ', width: 30, nhap: true, value: (r) => r.ghi_chu_sx || '' },
 ];
+
+// DÒNG TỔNG CUỐI BẢNG Danh sách release (09/12/2026, người dùng: "thêm dòng tổng ở cuối, cả modal và Excel") — NGUỒN DUY NHẤT
+//   cho bảng (`DsReleaseSxModal`) và Excel (`exportDsReleaseSx`): { key cột: giá trị } — mọi cột số = Σ giá trị ĐANG HIỆN của
+//   các dòng (như SUM cột trong Excel; CL cộng số thật `clDong`, không cộng dấu "-"); STT = "TỔNG", cột Mã = số dòng.
+export function dongTongDsRelease(rows) {
+  const ds = rows || [];
+  const out = { stt: 'TỔNG', ma: `${ds.length} dòng` };
+  COT_DS_RELEASE_SX.filter((c) => c.num && c.key !== 'stt').forEach((c) => {
+    out[c.key] = ds.reduce((a, r) => {
+      const v = c.key === 'cl' ? clDong(r) : c.value(r);
+      return a + (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    }, 0);
+  });
+  return out;
+}
 
 // 2 dòng tiêu đề: [{ nhan, tuCot, colSpan, rowSpan }].
 export function tieuDeNhom(cols = COT_DS_RELEASE_SX) {

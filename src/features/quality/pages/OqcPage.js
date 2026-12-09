@@ -443,6 +443,9 @@ export default function OqcPage() {
     }
     const khoa = lyDoKhoa(form);
     if (khoa) { show(khoa, 'error'); return; }
+    if (form.ketQua === 'KHONG_DAT' && lo && Number(form.slLoiChoGiao) > lo) {
+      show(`SL lỗi cho giao (${form.slLoiChoGiao}) vượt SL chờ OQC của lô (${lo})`, 'error'); return;
+    }
     if (!(await hoiLyDoNghen([editing]))) return; // tem quá SLA ⇒ nhập lý do nghẽn (mig 106)
     setSaving(true);
     try {
@@ -700,6 +703,7 @@ export default function OqcPage() {
               <div className="min-w-[140px] leading-tight">
                 <div className="font-medium text-danger">{r.ma_loi_cho_giao}</div>
                 {r.ten_loi_cho_giao && <div className="text-xs text-ink-soft">{r.ten_loi_cho_giao}</div>}
+                {r.sl_loi_cho_giao != null && r.sl_loi_cho_giao !== '' && <div className="text-xs font-medium text-danger">SL lỗi {fmtNum(r.sl_loi_cho_giao)}</div>}
               </div>
             ) : '—') },
           { key: 'nguoi', header: 'Người xác nhận', render: (r) => r.nguoi || '—' },
@@ -789,6 +793,11 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
             onChange={(v) => setF((x) => ({ ...x, loaiLoiChoGiaoIds: v }))}
             options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
             placeholder="Gõ mã hoặc tên lỗi để tìm..." />
+        </Field>
+        {/* SL LỖI CHO GIAO (09/12/2026) — số pcs lỗi trong lô được cho giao; không bắt buộc, ≤ SL chờ OQC của lô (BE 422). */}
+        <Field label="Số lượng lỗi cho giao">
+          <Input type="number" min="0" inputMode="numeric" value={f.slLoiChoGiao ?? ''} placeholder="Tùy chọn"
+            onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, slLoiChoGiao: v })); }} />
         </Field>
         <Field label="Lý do cho giao" required={khongDat}>
           <Textarea rows={2} value={f.lyDoChoGiao} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoChoGiao: v })); }}
