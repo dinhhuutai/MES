@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_GOC } from './apiGoc';
 
 // Tham chiếu store được gắn sau khi tạo (tránh circular import).
 let storeRef = null;
@@ -6,7 +7,7 @@ export const attachStore = (s) => {
   storeRef = s;
 };
 
-const baseURL = (process.env.REACT_APP_BASE_URL || 'http://localhost:5000') + '/api';
+const baseURL = `${API_GOC}/api`;
 
 // timeout 45s: tránh treo vô hạn khi thiết bị mạng (IPS) reset query nặng → request báo lỗi thay vì "Đang tải" mãi.
 const client = axios.create({ baseURL, withCredentials: true, timeout: 45000 });

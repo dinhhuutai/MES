@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_GOC } from './apiGoc';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // API CÔNG KHAI — KHÔNG ĐĂNG NHẬP (26/11/2026, trang `/san-luong`). Axios RIÊNG: không gắn token, không có luật "401 ⇒ đăng
@@ -7,7 +8,7 @@ import axios from 'axios';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const congKhai = axios.create({
-  baseURL: `${process.env.REACT_APP_BASE_URL || 'http://localhost:5000'}/api/cong-khai`,
+  baseURL: `${API_GOC}/api/cong-khai`,
   timeout: 45000,
 });
 congKhai.interceptors.response.use(
