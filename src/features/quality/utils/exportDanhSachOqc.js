@@ -14,8 +14,9 @@
 //   · Đánh giá = Đạt / NG (mọi lượt Không đạt, kể cả giao ngoại lệ — 03/12/2026).
 //   · Owner cho giao · Lỗi cho giao (tên lỗi) = 2 cột riêng của lượt Không đạt (02/12/2026).
 //   · Thông tin hàng in: Tổ (tổ in phiếu) · Chuyền in (mã ERP) · Dây chuyền (MTD/Banin/RB/MT/LG/MEP) · Nhà gia công · Ngày in (ngày ca
-//     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Ghi chú = "LẦN n" · ghi chú
-//     OQC (02/12/2026 bỏ giờ OQC + bỏ lỗi cho giao — lỗi đã có cột riêng).
+//     tem) · Loại ca (đuôi mã ngày ca) · Chuyền trưởng · KCS (người kiểm KCS gần nhất của tem) · Thông tin OQC = "LẦN n" ·
+//     CHO GIAO · ghi chú OQC · Ghi chú = TRỐNG để nhập tay (10/12/2026).
+//   · Cột Mục = 1 (dòng lượt) / 2 (dòng lỗi của lượt NG) — xem `laNg` bên dưới.
 // Lazy import exceljs để không phình bundle chính.
 // ─────────────────────────────────────────────────────────────────────────────
 import { chuanMaChuyen } from '../../../utils/maChuyen';
@@ -43,9 +44,16 @@ const danhGia = (r) => {
 // Tem 17 (của Sửa hoặc KCS một phần) có SL in = 0, số lượng lô nằm ở `sl_kcs_dat`.
 const slIn = (r) => (so(r.sl_in_tem) ? so(r.sl_in_tem) : so(r.sl_kcs_dat_tem));
 
+// LƯỢT NG (Không đạt = luôn cho giao ngoại lệ) ⇒ 2 DÒNG như tờ QCO cũ (10/12/2026):
+//   · Mục 1 = dòng lượt: SL lỗi mẫu xếp mặc định vào "SL lỗi nhẹ", Đánh giá NG, thông tin cho giao (owner · lỗi · lý do);
+//     ô "SL lỗi" + Chi tiết lỗi để trống.
+//   · Mục 2 = dòng lỗi: lặp thông tin nhận diện (hàng hóa · barcode · lô · người kiểm · thông tin hàng in), CHỈ ghi
+//     "SL lỗi" + Chi tiết lỗi; mọi ô số lượng khác trống (cộng cột không bị đếm 2 lần).
+//   Lượt Đạt = 1 dòng Mục 1. `dong` = 1 | 2 truyền vào `v`; cột có `v2` dùng `v2` ở dòng Mục 2, cột `chiDong1` trống ở Mục 2.
+const laNg = (r) => !!r.ket_qua && r.ket_qua !== 'DAT';
 // Nhóm cột (dòng 5) — `n` = số cột của nhóm; nhóm 1 cột thì tiêu đề gộp DỌC 2 dòng 5–6.
 const COT = [
-  { h: 'Mục', w: 5, v: (r, i) => i + 1, so: true },
+  { h: 'Mục', w: 5, v: () => 1, v2: () => 2, so: true },
   { h: 'Số CT', w: 12, v: (r) => (r.id_mes ? String(r.id_mes) : '') },
   { h: 'Ngày', w: 11, v: (r) => ngayExcel(r.tg), ngay: true },
   { h: 'Khách hàng', w: 8, v: (r) => r.ten_khach_hang },
@@ -59,28 +67,30 @@ const COT = [
   { h: 'TCI', w: 6, v: (r) => r.tinh_chat_in, nhom: 'Hàng hóa' },
   { h: 'Barcode', w: 14, v: (r, i, ma) => ma(r) },
   { h: 'Lô sản xuất', w: 14, v: (r) => r.ma_lo },
-  { h: 'SLĐH', w: 8, v: (r) => so(r.so_luong_don_hang), so: true },
-  { h: 'In', w: 7, v: (r) => slIn(r), so: true, nhom: 'In' },
-  { h: 'Kiểm', w: 7, v: (r) => soKhac0(r.sl_qua_giao), so: true, nhom: 'In' },
-  { h: 'Còn lại', w: 7, v: (r) => { const a = slIn(r); const b = soKhac0(r.sl_qua_giao); return a != null && b != null && a - b > 0 ? a - b : null; }, so: true, nhom: 'In' },
+  { h: 'SLĐH', w: 8, v: (r) => so(r.so_luong_don_hang), so: true, chiDong1: true },
+  { h: 'In', w: 7, v: (r) => slIn(r), so: true, nhom: 'In', chiDong1: true },
+  { h: 'Kiểm', w: 7, v: (r) => soKhac0(r.sl_qua_giao), so: true, nhom: 'In', chiDong1: true },
+  { h: 'Còn lại', w: 7, v: (r) => { const a = slIn(r); const b = soKhac0(r.sl_qua_giao); return a != null && b != null && a - b > 0 ? a - b : null; }, so: true, nhom: 'In', chiDong1: true },
   { h: 'Kiểu', w: 6, v: () => '', nhom: 'Kết quả kiểm bốc mẫu' },
-  { h: 'Số lượng', w: 8, v: (r) => so(r.so_luong_kiem), so: true, nhom: 'Kết quả kiểm bốc mẫu' },
-  { h: 'SL Đạt', w: 7, v: (r) => so(r.so_luong ?? r.sl_mau_dat), so: true, nhom: 'Kết quả kiểm bốc mẫu' },
-  { h: 'SL lỗi', w: 7, v: (r) => soKhac0(r.sl_mau_loi), so: true, nhom: 'Kết quả kiểm bốc mẫu' },
-  { h: 'SL lỗi nặng', w: 7, v: () => null, so: true, nhom: 'Phân loại' },
-  { h: 'SL lỗi nhẹ', w: 7, v: () => null, so: true, nhom: 'Phân loại' },
-  { h: 'SL hủy', w: 7, v: () => null, so: true, nhom: 'Phân loại' },
-  { h: 'Đánh giá', w: 10, v: (r) => danhGia(r), nhom: 'Phân loại' },
-  // Chi tiết lỗi = LỖI CHO GIAO chọn ở Danh mục lỗi khi Không đạt (01/12/2026); Số lượng = số mẫu lỗi của lượt.
-  { h: 'Mã lỗi', w: 8, v: (r) => r.ma_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
-  { h: 'Tên lỗi', w: 12, v: (r) => r.ten_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
-  { h: 'Số lượng', w: 8, v: (r) => (r.ma_loi_cho_giao ? soKhac0(r.sl_mau_loi) : null), so: true, nhom: 'Chi tiết lỗi' },
-  // Owner + lỗi cho giao của lượt Không đạt — CỘT RIÊNG (02/12/2026, người dùng: "thêm cột owner cho giao, cột lỗi cho giao,
-  //   không cần ghi trong ghi chú nữa"). Lỗi = TÊN lỗi (nhiều lỗi nối ", "), thiếu tên ⇒ mã. Lượt Đạt / lượt cũ ⇒ trống.
-  { h: 'Owner cho giao', w: 18, v: (r) => r.owner_cho_giao || '' },
-  { h: 'Lỗi cho giao', w: 22, v: (r) => r.ten_loi_cho_giao || r.ma_loi_cho_giao || '' },
+  { h: 'Số lượng', w: 8, v: (r) => so(r.so_luong_kiem), so: true, nhom: 'Kết quả kiểm bốc mẫu', chiDong1: true },
+  { h: 'SL Đạt', w: 7, v: (r) => so(r.so_luong ?? r.sl_mau_dat), so: true, nhom: 'Kết quả kiểm bốc mẫu', chiDong1: true },
+  // Lượt NG: SL lỗi chỉ ở dòng Mục 2; lượt Đạt (mẫu lỗi = 0) ⇒ trống.
+  { h: 'SL lỗi', w: 7, v: (r) => (laNg(r) ? null : soKhac0(r.sl_mau_loi)), v2: (r) => soKhac0(r.sl_mau_loi), so: true, nhom: 'Kết quả kiểm bốc mẫu' },
+  { h: 'SL lỗi nặng', w: 7, v: () => null, so: true, nhom: 'Phân loại', chiDong1: true },
+  // Lỗi của lượt NG (đã cho giao) MẶC ĐỊNH là lỗi nhẹ (10/12/2026) — ghi tay sang "lỗi nặng" nếu cần.
+  { h: 'SL lỗi nhẹ', w: 7, v: (r) => (laNg(r) ? soKhac0(r.sl_mau_loi) : null), so: true, nhom: 'Phân loại', chiDong1: true },
+  { h: 'SL hủy', w: 7, v: () => null, so: true, nhom: 'Phân loại', chiDong1: true },
+  { h: 'Đánh giá', w: 10, v: (r) => danhGia(r), nhom: 'Phân loại', chiDong1: true },
+  // Chi tiết lỗi = LỖI CHO GIAO chọn ở Danh mục lỗi khi Không đạt (01/12/2026) — CHỈ ở dòng Mục 2; Số lượng = số mẫu lỗi.
+  { h: 'Mã lỗi', w: 8, v: () => '', v2: (r) => r.ma_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
+  { h: 'Tên lỗi', w: 12, v: () => '', v2: (r) => r.ten_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
+  { h: 'Số lượng', w: 8, v: () => null, v2: (r) => soKhac0(r.sl_mau_loi), so: true, nhom: 'Chi tiết lỗi' },
+  // Owner + lỗi cho giao của lượt Không đạt — CỘT RIÊNG (02/12/2026), ở dòng Mục 1. Lỗi = TÊN lỗi (nhiều lỗi nối ", "),
+  //   thiếu tên ⇒ mã. Lượt Đạt / lượt cũ ⇒ trống.
+  { h: 'Owner cho giao', w: 18, v: (r) => r.owner_cho_giao || '', chiDong1: true },
+  { h: 'Lỗi cho giao', w: 22, v: (r) => r.ten_loi_cho_giao || r.ma_loi_cho_giao || '', chiDong1: true },
   // SL lỗi cho giao (09/12/2026) — nhập ở OQC Không đạt, không bắt buộc; trống ⇒ ô trống.
-  { h: 'SL lỗi cho giao', w: 10, v: (r) => (r.sl_loi_cho_giao == null || r.sl_loi_cho_giao === '' ? null : Number(r.sl_loi_cho_giao)), so: true },
+  { h: 'SL lỗi cho giao', w: 10, v: (r) => (r.sl_loi_cho_giao == null || r.sl_loi_cho_giao === '' ? null : Number(r.sl_loi_cho_giao)), so: true, chiDong1: true },
   { h: 'Nhân viên kiểm', w: 20, v: (r) => r.nguoi_kiem || r.nguoi }, // người kiểm nhập lúc xác nhận (01/12/2026), lượt cũ = người bấm
   { h: 'Tổ', w: 6, v: (r) => r.ma_to, nhom: 'Thông tin hàng in' },
   { h: 'Chuyền in', w: 8, v: (r) => (r.ma_chuyen ? chuanMaChuyen(r.ma_chuyen) : ''), nhom: 'Thông tin hàng in' },
@@ -91,14 +101,19 @@ const COT = [
   { h: 'Loại ca', w: 6, v: (r) => loaiCa(r.ma_ngay_ca), nhom: 'Thông tin hàng in' },
   { h: 'Chuyền trưởng', w: 16, v: (r) => r.chuyen_truong, nhom: 'Thông tin hàng in' },
   { h: 'KCS', w: 16, v: (r) => r.nguoi_kcs, nhom: 'Thông tin hàng in' },
-  // Ghi chú = "LẦN n" · ghi chú OQC — không giờ OQC (giờ nằm ở cột Ngày của sidebar), không lỗi cho giao (đã có cột riêng).
+  // "Thông tin OQC" (trước 10/12/2026 tên "Ghi chú") = "LẦN n" · ĐÃ TRẢ VỀ · GỬI KH KIỂM TRA · CHO GIAO (lý do) · ghi chú OQC
+  //   — không giờ OQC (giờ ở cột Ngày), không tên lỗi (đã có cột riêng). Chỉ ở dòng Mục 1.
   {
-    h: 'Ghi chú', w: 28, nhom: 'Thông tin hàng in',
+    h: 'Thông tin OQC', w: 28, nhom: 'Thông tin hàng in', chiDong1: true,
     // + "ĐÃ TRẢ VỀ n LẦN" (03/12/2026 — tem từng bị OQC trả về KCS / Sửa trước lượt này, BE `so_lan_tra_ve`).
     v: (r) => [Number(r.lan_kiem_cua_phan) > 0 ? `LẦN ${r.lan_kiem_cua_phan}` : '',
       Number(r.so_lan_tra_ve) > 0 ? `ĐÃ TRẢ VỀ ${r.so_lan_tra_ve} LẦN${r.ly_do_tra_ve ? ` (${r.ly_do_tra_ve})` : ''}` : '',
-      r.gui_kh_kiem_tra ? 'GỬI KH KIỂM TRA' : '', r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
+      r.gui_kh_kiem_tra ? 'GỬI KH KIỂM TRA' : '',
+      laNg(r) ? `CHO GIAO${r.ly_do_cho_giao ? `: ${r.ly_do_cho_giao}` : ''}` : '',
+      r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
   },
+  // Ghi chú TRỐNG để người dùng nhập tay trên file (10/12/2026).
+  { h: 'Ghi chú', w: 24, v: () => '', nhom: 'Thông tin hàng in' },
 ];
 export const SO_COT_OQC = COT.length;
 
@@ -163,13 +178,18 @@ export default async function exportDanhSachOqc(rows, { tuNgay, denNgay, maTem }
   COT.forEach((c, k) => { ws.getCell(7, k + 1).value = c.h; });
   ws.autoFilter = { from: { row: 7, column: 1 }, to: { row: 7, column: N } };
 
-  ds.forEach((r, idx) => {
+  // Lượt NG ⇒ dòng Mục 1 + dòng Mục 2 (dòng lỗi), cả 2 tô vàng như tờ QCO cũ.
+  const vang = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
+  const ghiDong = (r, idx, dong) => {
     const row = ws.addRow(COT.map((c) => {
-      const v = c.v(r, idx, ma);
+      let v;
+      if (dong === 2 && c.chiDong1) v = null;
+      else v = (dong === 2 && c.v2 ? c.v2 : c.v)(r, idx, ma);
       if (c.ngay) return v || null;
       if (c.so) return v == null || v === '' ? null : Number(v);
       return v == null ? '' : String(v);
     }));
+    const ng = laNg(r);
     row.eachCell({ includeEmpty: true }, (cell, col) => {
       const c = COT[col - 1];
       if (!c) return;
@@ -178,7 +198,12 @@ export default async function exportDanhSachOqc(rows, { tuNgay, denNgay, maTem }
       cell.alignment = { vertical: 'middle', horizontal: c.so || c.ngay ? 'right' : 'left', wrapText: !c.so && !c.ngay };
       if (c.ngay) cell.numFmt = 'dd/mm/yyyy';
       if (c.so) cell.numFmt = '#,##0';
+      if (ng) cell.fill = vang;
     });
+  };
+  ds.forEach((r, idx) => {
+    ghiDong(r, idx, 1);
+    if (laNg(r)) ghiDong(r, idx, 2);
   });
 
   const buf = await wb.xlsx.writeBuffer();

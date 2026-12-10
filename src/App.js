@@ -88,6 +88,10 @@ const PhanLoaiLoiPage = taiLuoi(() => import('./features/production/pages/PhanLo
 const GiaoDacBietPage = taiLuoi(() => import('./features/quality/pages/GiaoDacBietPage'));
 const QcTraVePage = taiLuoi(() => import('./features/quality/pages/QcTraVePage'));
 const GiaoHangPage = taiLuoi(() => import('./features/delivery/pages/GiaoHangPage'));
+// Module Finish + DONE (mig 140).
+const BaoCaoTongFinishPage = taiLuoi(() => import('./features/finish/pages/BaoCaoTongFinishPage'));
+const DanhSachDaFinishPage = taiLuoi(() => import('./features/finish/pages/DanhSachDaFinishPage'));
+const DanhSachDonePage = taiLuoi(() => import('./features/finish/pages/DanhSachDonePage'));
 const DashboardPage = taiLuoi(() => import('./features/dashboard/pages/DashboardPage'));
 const LichSuNghenPage = taiLuoi(() => import('./features/dashboard/pages/LichSuNghenPage'));
 const ThoiGianTramPage = taiLuoi(() => import('./features/dashboard/pages/ThoiGianTramPage'));
@@ -138,6 +142,9 @@ const PAGES = {
   '/chat-luong/giao-dac-biet': <GiaoDacBietPage />,
   '/chat-luong/qc-tra-ve': <QcTraVePage />,
   '/giao-hang': <GiaoHangPage />,
+  '/finish/bao-cao-tong': <BaoCaoTongFinishPage />,
+  '/finish/danh-sach': <DanhSachDaFinishPage />,
+  '/done': <DanhSachDonePage />,
   '/dashboard': <DashboardPage />,
   '/dashboard/lich-su-nghen': <LichSuNghenPage />,
   '/dashboard/thoi-gian-tram': <ThoiGianTramPage />,

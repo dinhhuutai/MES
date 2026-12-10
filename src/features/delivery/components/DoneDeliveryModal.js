@@ -80,12 +80,15 @@ function SoAm({ v }) {
   return <span className={Number(v) < 0 ? 'font-semibold text-danger' : ''}>{fmtNum(v)}</span>;
 }
 
-export default function DoneDeliveryModal({ open, onClose }) {
+// `chiCheDo` 'DONE' | 'CHUA' (mig 140) = KHÓA 1 chế độ, ẩn toggle: Giao hàng chỉ còn Chưa done (Xác nhận DONE), module DONE
+//   chỉ có Đã done. `trang` = vẽ thẳng trong trang (module DONE) thay vì modal.
+export default function DoneDeliveryModal({ open, onClose, chiCheDo, trang = false }) {
   const { toast, show } = useToast();
   const { can } = usePermissions();
   const coQuyenXacNhan = can('DELIVERY_MANAGE');
   const laAdmin = can('DONE_DELIVERY_HUY'); // mã giả — chỉ quyền '*' qua được (khớp route BE)
-  const [cheDo, setCheDo] = useState('DONE'); // DONE | CHUA
+  const [cheDoChon, setCheDo] = useState('DONE'); // DONE | CHUA
+  const cheDo = chiCheDo || cheDoChon;
   const chua = cheDo === 'CHUA';
   const [range, setRange] = useState(() => { const t = ngayLocalISO(new Date()); return { from: t, to: t }; });
   const doiNgay = (v) => {
@@ -197,14 +200,16 @@ export default function DoneDeliveryModal({ open, onClose }) {
         {chua ? 'Chưa DONE DELIVERY' : 'DONE DELIVERY'}
         <NutCoChe loai="DONE" />
       </span>
-      <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
-        {nutCheDo('DONE', 'Đã done')}{nutCheDo('CHUA', 'Chưa done')}
-      </span>
+      {!chiCheDo && (
+        <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
+          {nutCheDo('DONE', 'Đã done')}{nutCheDo('CHUA', 'Chưa done')}
+        </span>
+      )}
     </span>
   );
 
-  return (
-    <Modal open={open} onClose={onClose} size="full" lapDay title={tieuDe}>
+  const noiDung = (
+    <>
       <div className="shrink-0">
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-sm">
@@ -345,7 +350,7 @@ export default function DoneDeliveryModal({ open, onClose }) {
             </div>
           </div>
         )}
-        hauQua="Phần in vào danh sách DONE DELIVERY ngày hôm nay. Admin hủy được ở chế độ Đã done." />
+        hauQua="Phần in vào danh sách DONE DELIVERY ngày hôm nay. Admin hủy được ở module DONE." />
 
       <HuyLyDoModal muc={dongHuy} onClose={() => setDongHuy(null)} onXacNhan={huy}
         tieuDe="Hủy xác nhận DONE" nhanNut="Hủy xác nhận" ghiChuErp=""
@@ -353,6 +358,19 @@ export default function DoneDeliveryModal({ open, onClose }) {
         hauQua="Phần in quay lại chế độ Chưa done (nếu SL giao vẫn < SLĐH)." />
 
       <Toast toast={toast} />
+    </>
+  );
+  if (trang) {
+    return (
+      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-3 py-3 sm:px-5 sm:py-4">
+        <div className="mb-3 shrink-0 text-base font-semibold text-ink">{tieuDe}</div>
+        {noiDung}
+      </div>
+    );
+  }
+  return (
+    <Modal open={open} onClose={onClose} size="full" lapDay title={tieuDe}>
+      {noiDung}
     </Modal>
   );
 }

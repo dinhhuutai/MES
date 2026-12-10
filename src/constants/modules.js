@@ -65,8 +65,8 @@ export const MODULES = [
       { ten: 'KCS', route: '/san-xuat/kcs', perm: 'KCS', siSo: 'SX_KCS' },
       { ten: 'Phân loại lỗi', route: '/san-xuat/phan-loai-loi', perm: ['PHAN_LOAI_LOI', 'KCS'] },
       { ten: 'Sửa', route: '/san-xuat/sua', perm: 'SUA', siSo: 'SX_SUA' },
-      // Danh sách finish 7 điều kiện — cùng quyền xem với API finish-list (PROD_RUN / OQC).
-      { ten: 'Danh sách finish', route: '/san-xuat/danh-sach-finish', perm: ['PROD_RUN', 'PROD_MONITOR', 'OQC'] },
+      // Danh sách CHƯA finish (7 điều kiện) — chỗ duyệt "Chuyển finish". Danh sách ĐÃ finish ở module Finish (mig 140).
+      { ten: 'Danh sách chưa finish', route: '/san-xuat/danh-sach-finish', perm: ['PROD_RUN', 'PROD_MONITOR', 'OQC'] },
       // Báo cáo sản xuất ngày (02/10/2026) — theo tổ × nhóm chuyền + chi tiết phần in; cùng quyền API.
       { ten: 'Báo cáo sản xuất', route: '/san-xuat/bao-cao', perm: ['PROD_RUN', 'PROD_MONITOR'] },
       // Báo cáo bất thường dừng chuyền (02/10/2026) — từ các lần "Ngừng chuyền" ở RunPanel; cùng quyền API.
@@ -114,6 +114,30 @@ export const MODULES = [
     // Màn chính của tổ giao: tem đã được bán hàng tích (ở *Hệ thống → Chờ GN tích*) → chọn → IN PHIẾU
     // (in = xác nhận giao). Tab thứ 2 trong trang là danh sách phiếu đã lập, để in lại / xem chi tiết.
     children: [{ ten: 'Danh sách tem giao', route: '/giao-hang', perm: 'DELIVERY_VIEW', siSo: 'GH_TEM' }],
+  },
+  // ─── FINISH + DONE (mig 140) ─────────────────────────────────────────────
+  // Danh sách ĐÃ finish / ĐÃ done tách khỏi Sản xuất / Giao hàng cho nhiều phòng ban xem. Sản xuất chỉ còn "Chưa finish"
+  //   (duyệt Chuyển finish), Giao hàng chỉ còn "Chưa done" (Xác nhận DONE). Báo cáo tổng finish là trang ĐẦU module Finish.
+  {
+    ma: 'FINISH',
+    ten: 'Finish',
+    icon: 'flag',
+    base: '/finish',
+    perm: 'FINISH_VIEW',
+    mau: 'bg-lime-50 text-lime-700',
+    children: [
+      { ten: 'Báo cáo tổng finish', route: '/finish/bao-cao-tong', perm: 'FINISH_VIEW' },
+      { ten: 'Danh sách đã finish', route: '/finish/danh-sach', perm: 'FINISH_VIEW' },
+    ],
+  },
+  {
+    ma: 'DONE',
+    ten: 'DONE',
+    icon: 'badge-check',
+    base: '/done',
+    perm: 'DONE_VIEW',
+    mau: 'bg-green-50 text-green-700',
+    children: [{ ten: 'Danh sách đã DONE', route: '/done', perm: 'DONE_VIEW' }],
   },
   {
     ma: 'DASHBOARD',

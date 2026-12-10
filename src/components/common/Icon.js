@@ -92,6 +92,8 @@ import {
   Lock,
   LockOpen,
   CircleHelp,
+  Flag,
+  BadgeCheck,
 } from 'lucide-react';
 
 // Map tên kebab → component Lucide.
@@ -199,6 +201,9 @@ const MAP = {
   'lock-open': LockOpen,
   // Dấu "?" khoanh tròn — nút xem cơ chế ở tiêu đề modal Danh sách finish / DONE DELIVERY.
   'help-circle': CircleHelp,
+  // Module Finish / DONE ở Trang chủ (mig 140).
+  flag: Flag,
+  'badge-check': BadgeCheck,
 };
 
 export default function Icon({ name, size = 20, className = '' }) {

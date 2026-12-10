@@ -88,13 +88,16 @@ const GIAI_THICH_CHUA = {
   'Ngày cập nhật DS': 'Ngày xác nhận chạy hoàn tất gần nhất của phần in',
 };
 
-// `nguon` 'SX' = mở từ Xác nhận chạy (finish 7 điều kiện + toggle Chưa finish); không truyền = chế độ OQC cũ.
-export default function FinishListModal({ open, onClose, nguon, trang = false }) {
+// `nguon` 'SX' = finish 7 điều kiện (+ toggle Đã / Chưa finish); không truyền = chế độ OQC cũ.
+// `chiCheDo` 'FINISH' | 'CHUA' (mig 140) = KHÓA 1 chế độ, ẩn toggle: Sản xuất chỉ còn Chưa finish (duyệt Chuyển finish),
+//   module Finish chỉ có Đã finish.
+export default function FinishListModal({ open, onClose, nguon, trang = false, chiCheDo }) {
   const laSx = nguon === 'SX';
   const { toast, show } = useToast();
   const { can } = usePermissions();
   const coQuyenChuyen = can('PROD_RUN', 'OQC');
-  const [cheDo, setCheDo] = useState('FINISH'); // FINISH | CHUA (chỉ chế độ SX)
+  const [cheDoChon, setCheDo] = useState('FINISH'); // FINISH | CHUA (chỉ chế độ SX)
+  const cheDo = chiCheDo || cheDoChon;
   const chua = laSx && cheDo === 'CHUA';
   const giaiThich = !laSx ? GIAI_THICH : chua ? GIAI_THICH_CHUA : GIAI_THICH_SX;
   // 1 ô chọn KHOẢNG ngày (cùng component Hồ sơ kỹ thuật): bấm ngày đầu → ngày cuối; bấm 1 ngày 2 lần = đúng ngày đó.
@@ -184,9 +187,11 @@ export default function FinishListModal({ open, onClose, nguon, trang = false })
         {chua ? 'Phần in chưa finish' : `Danh sách finish ngày ${fmtDMY(ngayTieuDe)}`}
         <NutCoChe loai="FINISH" />
       </span>
-      <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
-        {nutCheDo('FINISH', 'Đã finish')}{nutCheDo('CHUA', 'Chưa finish')}
-      </span>
+      {!chiCheDo && (
+        <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
+          {nutCheDo('FINISH', 'Đã finish')}{nutCheDo('CHUA', 'Chưa finish')}
+        </span>
+      )}
     </span>
   ) : `Danh sách finish ngày ${fmtDMY(ngayTieuDe)}`;
 
@@ -375,7 +380,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false })
       <Toast toast={toast} />
     </>
   );
-  // `trang` = vẽ thẳng trong trang (mục "Danh sách finish" ở sidebar module Sản xuất) thay vì modal.
+  // `trang` = vẽ thẳng trong trang (Sản xuất › Danh sách chưa finish · Finish › Danh sách đã finish) thay vì modal.
   if (trang) {
     return (
       <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-3 py-3 sm:px-5 sm:py-4">

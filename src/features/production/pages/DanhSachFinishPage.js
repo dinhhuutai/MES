@@ -1,7 +1,7 @@
 import FinishListModal from '../../quality/components/FinishListModal';
 
-// Danh sách finish (7 điều kiện) — mục riêng ở sidebar module Sản xuất, nằm trên "Báo cáo sản xuất".
-// Dùng lại đúng `FinishListModal` (chế độ SX) vẽ thẳng trong trang; nút ở Xác nhận chạy vẫn mở bản modal.
+// Danh sách CHƯA finish (7 điều kiện) — mục ở sidebar module Sản xuất: chỗ duyệt "Chuyển finish". Danh sách ĐÃ finish ở
+// module Finish (mig 140, `features/finish`). Dùng lại `FinishListModal` (chế độ SX) vẽ thẳng trong trang.
 export default function DanhSachFinishPage() {
-  return <FinishListModal open trang nguon="SX" />;
+  return <FinishListModal open trang nguon="SX" chiCheDo="CHUA" />;
 }

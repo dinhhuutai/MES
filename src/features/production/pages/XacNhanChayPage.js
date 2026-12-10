@@ -581,7 +581,8 @@ export default function XacNhanChayPage() {
             // Lịch sử Chạy hoàn tất (28/10/2026) — lọc barcode đầy đủ, mở lại phiếu (lý do bắt buộc).
             { ten: 'Lịch sử hoàn tất', icon: 'history', chiXemOk: true, onClick: () => setLichSuHtOpen(true) },
             // Danh sách finish (29/10/2026 — chuyển từ màn OQC sang đây, cùng modal `quality/components/FinishListModal`).
-            { ten: 'Danh sách finish', icon: 'file-spreadsheet', chiXemOk: true, onClick: () => setFinishOpen(true) },
+            // ⚠ Chỉ CHƯA finish (mig 140) — đã finish xem ở module Finish.
+            { ten: 'Danh sách chưa finish', icon: 'file-spreadsheet', chiXemOk: true, onClick: () => setFinishOpen(true) },
           ] },
           { ten: 'Theo dõi', muc: [
             can('PROD_MONITOR') && { ten: 'Theo dõi chuyền', icon: 'activity', chiXemOk: true, onClick: () => setMoTrang('theo-doi-chuyen') },
@@ -750,7 +751,7 @@ export default function XacNhanChayPage() {
       </Modal>
 
       {dsReleaseOpen && <DsReleaseSxModal open onClose={() => setDsReleaseOpen(false)} />}
-      {finishOpen && <FinishListModal open nguon="SX" onClose={() => { setFinishOpen(false); oTim.datConTro(); }} />}
+      {finishOpen && <FinishListModal open nguon="SX" chiCheDo="CHUA" onClose={() => { setFinishOpen(false); oTim.datConTro(); }} />}
       {lichSuHtOpen && <LichSuHoanTatModal open onClose={() => setLichSuHtOpen(false)} show={show} onDaMoLai={() => load(true)} />}
       {temCuaToiOpen && <TemCuaToiModal open onClose={() => { setTemCuaToiOpen(false); oTim.datConTro(); }} show={show} />}
       {selNhieu && <RunNhieuPanel lenhIds={selNhieu} onClose={() => { setSelNhieu(null); oTim.datConTro(); }}

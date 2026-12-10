@@ -636,8 +636,8 @@ export default function GiaoHangPage() {
               phải đúng tập đang hiện trên bảng thì số trên nút mới khớp số hàng đỏ. */}
           <NghenButton rows={displayRows} trangThai={(r) => evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status}
             onClick={() => setNghenOpen(true)} className={NUT_GON} />
-          {/* DONE DELIVERY theo phần in — modal Đã done / Chưa done + Xác nhận DONE. */}
-          <Button chiXemOk variant="secondary" icon="check" className={NUT_GON} onClick={() => setDoneDeliveryOpen(true)}>DONE</Button>
+          {/* CHƯA done theo phần in + Xác nhận DONE (mig 140: danh sách ĐÃ done ở module DONE). */}
+          <Button chiXemOk variant="secondary" icon="check" className={NUT_GON} onClick={() => setDoneDeliveryOpen(true)}>Chưa DONE</Button>
         </div>
         {/* Điện thoại: 1 dải cuộn ngang (lịch ngày nổi `fixed` nên không bị dải cắt). */}
         <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 max-md:[&>*]:shrink-0 md:mx-0 md:ml-auto md:overflow-visible md:px-0 md:pb-0">
@@ -792,7 +792,7 @@ export default function GiaoHangPage() {
         tenMan="Giao hàng" rows={displayRows} tenFile="nghen-giao-hang"
         trangThai={(r) => evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut, now).status}
         maTrang="GH_TEM" />
-      <DoneDeliveryModal open={doneDeliveryOpen} onClose={() => setDoneDeliveryOpen(false)} />
+      <DoneDeliveryModal open={doneDeliveryOpen} chiCheDo="CHUA" onClose={() => setDoneDeliveryOpen(false)} />
       {lyDoNghenModal}
       {/* ⚠⚠ Bấm "In phiếu" KHÔNG in ngay mà hỏi "Giao hàng tại" trước — địa điểm này được LƯU VÀO
           PHIẾU (mig 099) nên phải nhập TRƯỚC khi tạo, không vá vào sau được.
