@@ -46,6 +46,7 @@ import { laMaTemTim } from '../../../components/common/HistoryPanel';
 //   và modal xác nhận nhiều tem.
 import OqcNhieuModal, {
   KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem, nhanLoi, timLoi, loiSlTraVe,
+  OSlTungLoi, tongSlTungLoi,
 } from '../components/OqcNhieuModal';
 
 // Bảng "Tích OQC" mở TRỐNG (dòng thêm bằng quét) — hằng ổn định để modal không dựng lại bảng mỗi lần trang vẽ.
@@ -443,8 +444,8 @@ export default function OqcPage() {
     }
     const khoa = lyDoKhoa(form);
     if (khoa) { show(khoa, 'error'); return; }
-    if (form.ketQua === 'KHONG_DAT' && lo && Number(form.slLoiChoGiao) > lo) {
-      show(`SL lỗi cho giao (${form.slLoiChoGiao}) vượt SL chờ OQC của lô (${lo})`, 'error'); return;
+    if (form.ketQua === 'KHONG_DAT' && lo && tongSlTungLoi(form) > lo) {
+      show(`Tổng SL lỗi cho giao (${tongSlTungLoi(form)}) vượt SL chờ OQC của lô (${lo})`, 'error'); return;
     }
     if (!(await hoiLyDoNghen([editing]))) return; // tem quá SLA ⇒ nhập lý do nghẽn (mig 106)
     setSaving(true);
@@ -701,8 +702,21 @@ export default function OqcPage() {
           { key: 'loi_cho_giao', header: 'Lỗi cho giao', render: (r) => (r.ma_loi_cho_giao
             ? (
               <div className="min-w-[140px] leading-tight">
-                <div className="font-medium text-danger">{r.ma_loi_cho_giao}</div>
-                {r.ten_loi_cho_giao && <div className="text-xs text-ink-soft">{r.ten_loi_cho_giao}</div>}
+                {/* Có SL từng lỗi (10/12/2026) ⇒ mỗi lỗi 1 dòng "MÃ ×SL". */}
+                {Array.isArray(r.ds_loi_cho_giao) && r.ds_loi_cho_giao.some((l) => l.sl_loi != null)
+                  ? r.ds_loi_cho_giao.map((l) => (
+                    <div key={l.loai_loi_id || l.ma_loi} title={l.ten_loi || ''}>
+                      <span className="font-medium text-danger">{l.ma_loi}</span>
+                      <span className="text-xs text-ink-soft"> {l.ten_loi}</span>
+                      {l.sl_loi != null && <span className="text-xs font-medium text-danger"> ×{fmtNum(l.sl_loi)}</span>}
+                    </div>
+                  ))
+                  : (
+                    <>
+                      <div className="font-medium text-danger">{r.ma_loi_cho_giao}</div>
+                      {r.ten_loi_cho_giao && <div className="text-xs text-ink-soft">{r.ten_loi_cho_giao}</div>}
+                    </>
+                  )}
                 {r.sl_loi_cho_giao != null && r.sl_loi_cho_giao !== '' && <div className="text-xs font-medium text-danger">SL lỗi {fmtNum(r.sl_loi_cho_giao)}</div>}
               </div>
             ) : '—') },
@@ -794,11 +808,8 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
             options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
             placeholder="Gõ mã hoặc tên lỗi để tìm..." />
         </Field>
-        {/* SL LỖI CHO GIAO (09/12/2026) — số pcs lỗi trong lô được cho giao; không bắt buộc, ≤ SL chờ OQC của lô (BE 422). */}
-        <Field label="Số lượng lỗi cho giao">
-          <Input type="number" min="0" inputMode="numeric" value={f.slLoiChoGiao ?? ''} placeholder="Tùy chọn"
-            onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, slLoiChoGiao: v })); }} />
-        </Field>
+        {/* SL TỪNG LỖI CHO GIAO (10/12/2026) — mỗi lỗi đã chọn 1 ô; nhiều lỗi ⇒ bắt buộc; tổng ≤ SL chờ OQC của lô (BE 422). */}
+        <div className="mb-3"><OSlTungLoi f={f} dsLoi={dsLoi} onDoi={setF} /></div>
         <Field label="Lý do cho giao" required={khongDat}>
           <Textarea rows={2} value={f.lyDoChoGiao} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoChoGiao: v })); }}
             placeholder="Vì sao cho giao dù không đạt..." />

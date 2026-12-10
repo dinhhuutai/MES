@@ -14,8 +14,9 @@ export const KHOA_NGUOI_KIEM_OQC = 'oqc.nguoiKiem';
 // `loaiLoiChoGiaoIds` (02/12/2026, người dùng: "lỗi cho giao, 1 tem cho chọn nhiều lỗi") = MẢNG id Danh mục lỗi.
 // 03/12/2026: `guiKhKiemTra` (Không đạt — gửi khách hàng kiểm tra: owner + lý do không bắt buộc) · `ghiNhanTraVe` + `loaiLoiTraVeIds`
 //   + `soLanTraVe` + `lyDoTraVe` (ghi lại lần OQC trả về đã xử lý ngoài xưởng — lỗi bắt buộc khi tích).
+// 10/12/2026: `slTungLoi` = { [id lỗi]: chuỗi SL } — SL TỪNG LỖI cho giao (thay ô "SL lỗi cho giao" chung 09/12).
 export const FORM_MOI = () => ({
-  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], slLoiChoGiao: '', lyDoChoGiao: '',
+  soLuongKiem: '', soLuongDat: '', ketQua: 'DAT', ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], slTungLoi: {}, lyDoChoGiao: '',
   nguoiKiem: nhoTen.lay(KHOA_NGUOI_KIEM_OQC),
   guiKhKiemTra: false, ghiNhanTraVe: false, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '', slLoiTraVe: '', slKiemTraVe: '',
 });
@@ -29,6 +30,21 @@ export const loiSlTraVe = (slLoi, slKiem) => {
   return null;
 };
 const soHoacNull = (v) => (String(v ?? '').trim() === '' ? null : Number(v));
+// ─── SL TỪNG LỖI CHO GIAO (10/12/2026, người dùng: "có nhiều lỗi thì mỗi 1 lỗi là nhập số lượng lỗi" — Excel QCO tách mỗi lỗi
+//   1 dòng Mục 2). Mỗi lỗi đã chọn có 1 ô SL; Không đạt + ≥ 2 lỗi ⇒ BẮT BUỘC đủ (gương BE 422 `THIEU_SL_TUNG_LOI`); 1 lỗi hoặc
+//   gửi KH kiểm tra ⇒ không bắt buộc. SL lỗi cho giao = TỔNG các ô (≤ lô chờ OQC, BE 422 `SL_LOI_CHO_GIAO_VUOT`).
+const slCuaLoi = (f, id) => String((f.slTungLoi || {})[id] ?? '').trim();
+export const tongSlTungLoi = (f) => {
+  const vs = (f.loaiLoiChoGiaoIds || []).map((id) => slCuaLoi(f, id)).filter((v) => v !== '');
+  return vs.length ? vs.reduce((s, v) => s + Number(v), 0) : null;
+};
+export const loiSlTungLoi = (f) => {
+  if (f.ketQua !== 'KHONG_DAT') return null;
+  const ids = f.loaiLoiChoGiaoIds || [];
+  if (ids.some((id) => !soNguyenTrong(slCuaLoi(f, id)))) return 'SL lỗi cho giao phải là số nguyên ≥ 0';
+  if (!f.guiKhKiemTra && ids.length >= 2 && ids.some((id) => slCuaLoi(f, id) === '')) return 'Nhiều lỗi: nhập số lượng từng lỗi';
+  return null;
+};
 // 1 NÚT "Xác nhận": không đạt BẮT BUỘC owner + ÍT NHẤT 1 LỖI CHO GIAO (Danh mục lỗi, chọn nhiều) + lý do (BE 422 NO_OWNER /
 //   NO_LOI_CHO_GIAO / NO_LY_DO); không cho giao thì "Trả về KCS / Sửa". Gửi khách hàng kiểm tra ⇒ chỉ cần lỗi. Trả lý do nút đang
 //   khóa (null = bấm được).
@@ -39,7 +55,7 @@ export const lyDoKhoa = (f) => {
   const khongDat = f.ketQua === 'KHONG_DAT' && !f.guiKhKiemTra;
   if (khongDat && !f.ownerChoGiaoId) return 'Không đạt: chọn owner cho giao';
   if (khongDat && !(f.loaiLoiChoGiaoIds || []).length) return 'Không đạt: chọn lỗi cho giao';
-  if (f.ketQua === 'KHONG_DAT' && !soNguyenTrong(f.slLoiChoGiao)) return 'SL lỗi cho giao phải là số nguyên ≥ 0';
+  if (loiSlTungLoi(f)) return loiSlTungLoi(f);
   if (khongDat && !String(f.lyDoChoGiao || '').trim()) return 'Không đạt: nhập lý do cho giao';
   if (f.ghiNhanTraVe && !(f.loaiLoiTraVeIds || []).length) return 'Ghi nhận trả về: chọn lỗi OQC trả về';
   if (f.ghiNhanTraVe && !(Number(f.soLanTraVe) >= 1 && Number(f.soLanTraVe) <= 10)) return 'Ghi nhận trả về: số lần 1–10';
@@ -54,8 +70,12 @@ export const bodyOqc = (f, idNguoi) => ({
   loaiLoiChoGiaoId: (f.loaiLoiChoGiaoIds || [])[0] || '',
   nguoiKiem: String(f.nguoiKiem || '').trim(),
   nguoiKiemId: idNguoi(f.nguoiKiem),
-  // SL LỖI CHO GIAO (09/12/2026, không bắt buộc): số pcs lỗi trong lô được cho giao — chỉ gửi khi đang ở Không đạt.
-  slLoiChoGiao: f.ketQua === 'KHONG_DAT' ? soHoacNull(f.slLoiChoGiao) : null,
+  // SL TỪNG LỖI (10/12/2026) — chỉ gửi khi đang ở Không đạt, chỉ lỗi đã nhập SL; `slLoiChoGiao` = tổng (BE tự cộng lại).
+  slTungLoi: undefined,
+  slLoiTheoLoi: f.ketQua === 'KHONG_DAT'
+    ? (f.loaiLoiChoGiaoIds || []).filter((id) => slCuaLoi(f, id) !== '').map((id) => ({ id, sl: Number(slCuaLoi(f, id)) }))
+    : [],
+  slLoiChoGiao: f.ketQua === 'KHONG_DAT' ? tongSlTungLoi(f) : null,
   ...(f.ketQua === 'DAT' && !f.guiKhKiemTra ? { ownerChoGiaoId: '', loaiLoiChoGiaoIds: [], lyDoChoGiao: '', soLuongDat: f.soLuongKiem } : {}),
   // Gửi KH kiểm tra = ĐẠT: giữ SL đạt nhập (mẫu lỗi vẫn ghi), trống ⇒ = mẫu; bỏ owner + lý do; lỗi chọn thì vẫn gửi.
   //   (Khung lỗi chỉ hiện khi chọn Không đạt ⇒ đang chọn Đạt thì bỏ lỗi còn sót từ lúc chọn Không đạt.)
@@ -75,6 +95,46 @@ const idLoi = (l) => l.id;
 // Nhãn các lỗi đã chọn (dòng đã khóa sau xác nhận).
 export const nhanDsLoi = (dsLoi, ids) => (ids || [])
   .map((id) => nhanLoi((dsLoi || []).find((l) => String(l.id) === String(id)))).filter(Boolean).join(' · ');
+const O_SL_LOI = 'h-8 w-20 shrink-0 rounded-input border border-line bg-surface px-2 text-right text-sm tabular-nums focus:border-primary focus:outline-none';
+// Ô SL cho TỪNG lỗi đã chọn (10/12/2026) — form lẻ (OqcPage) + modal nhiều tem. `onDoi(fn)` = sửa form; modal truyền `i` + `h`
+//   (ô đầu mang `data-oqc-o` `${i}-slloi`, ô sau `${i}-slloi1`…; Enter ⇒ ô lỗi kế, ô cuối ⇒ Lý do).
+export function OSlTungLoi({ f, dsLoi, onDoi, i, h }) {
+  const ids = f.loaiLoiChoGiaoIds || [];
+  if (!ids.length) return null;
+  const batBuoc = ids.length >= 2 && !f.guiKhKiemTra;
+  const phim = (e, j) => {
+    if (!h) return;
+    if (j < ids.length - 1 && e.key === 'Enter' && !e.nativeEvent?.isComposing) {
+      e.preventDefault(); h.current.datConTro(`${i}-slloi${j + 1}`);
+    } else if (j === ids.length - 1) h.current.phim(e, i, 'slloi');
+  };
+  return (
+    <div className="space-y-1 rounded-control border border-line/70 bg-surface-muted/60 p-1.5">
+      <div className="text-[11px] text-ink-soft">SL từng lỗi{batBuoc ? <span className="text-danger"> * (nhiều lỗi — bắt buộc)</span> : ' (tùy chọn)'}</div>
+      {ids.map((id, j) => {
+        const l = (dsLoi || []).find((x) => String(x.id) === String(id));
+        return (
+          <div key={id} className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-xs" title={nhanLoi(l)}>
+              <b className="text-danger">{l ? l.ma_loi : '?'}</b> <span className="text-ink-soft">{l?.ten_loi || ''}</span>
+            </span>
+            <input type="number" min="0" inputMode="numeric" value={(f.slTungLoi || {})[id] ?? ''} placeholder="SL"
+              data-oqc-o={h ? `${i}-slloi${j ? j : ''}` : undefined} onKeyDown={(e) => phim(e, j)}
+              onChange={(e) => { const v = e.target.value; onDoi((x) => ({ ...x, slTungLoi: { ...(x.slTungLoi || {}), [id]: v } })); }}
+              className={O_SL_LOI} />
+          </div>
+        );
+      })}
+      {ids.length >= 2 && <div className="text-right text-[11px] text-ink-soft">Tổng <b className="text-ink">{fmtNum(tongSlTungLoi(f) ?? 0)}</b></div>}
+    </div>
+  );
+}
+// Nhãn lỗi + SL từng lỗi (dòng đã khóa sau xác nhận): "DL1 — Mặt in bị lỗ ×12 · DS4 — … ×10".
+const nhanDsLoiSl = (dsLoi, f) => (f.loaiLoiChoGiaoIds || []).map((id) => {
+  const n = nhanLoi((dsLoi || []).find((l) => String(l.id) === String(id)));
+  const sl = slCuaLoi(f, id);
+  return n ? `${n}${sl !== '' ? ` ×${fmtNum(sl)}` : ''}` : '';
+}).filter(Boolean).join(' · ');
 // LUẬT BỐC MẪU: "Đạt" = ĐẠT HẾT mẫu. Nhập SL đạt NHỎ HƠN mẫu ⇒ TỰ nhảy "Không đạt"; nhập lại bằng mẫu ⇒ về "Đạt".
 export const apBocMau = (f, v) => ({ ...f, soLuongKiem: v, soLuongDat: f.ketQua === 'DAT' ? v : f.soLuongDat });
 export const apSlDat = (f, v) => {
@@ -94,7 +154,7 @@ export function danhGiaOqc(r, f) {
   if (lo && mau > lo) return { ok: false, chu: `Mẫu vượt lô chờ OQC (${fmtNum(lo)})` };
   if (f.soLuongDat !== '' && Number(f.soLuongDat) > mau) return { ok: false, chu: 'SL đạt vượt SL bốc mẫu' };
   if (f.ketQua === 'KHONG_DAT' && f.soLuongDat === '') return { ok: false, chu: 'Không đạt: nhập SL đạt trong mẫu' };
-  if (f.ketQua === 'KHONG_DAT' && lo && soHoacNull(f.slLoiChoGiao) > lo) return { ok: false, chu: `SL lỗi cho giao vượt lô chờ OQC (${fmtNum(lo)})` };
+  if (f.ketQua === 'KHONG_DAT' && lo && tongSlTungLoi(f) > lo) return { ok: false, chu: `Tổng SL lỗi cho giao vượt lô chờ OQC (${fmtNum(lo)})` };
   const khoa = lyDoKhoa(f);
   if (khoa) return { ok: false, chu: khoa };
   return f.ketQua === 'DAT'
@@ -166,8 +226,7 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
           : khoa ? (
             <div className="px-1 text-xs leading-snug text-ink">
               <div>{(users || []).find((u) => u.id === f.ownerChoGiaoId)?.ho_ten || '—'}</div>
-              <div className="text-danger">{nhanDsLoi(dsLoi, f.loaiLoiChoGiaoIds) || '—'}</div>
-              {String(f.slLoiChoGiao ?? '').trim() !== '' && <div className="text-danger">SL lỗi cho giao {fmtNum(f.slLoiChoGiao)}</div>}
+              <div className="text-danger">{nhanDsLoiSl(dsLoi, f) || '—'}</div>
               <div className="text-ink-soft">{f.lyDoChoGiao || '—'}</div>
             </div>
           ) : (
@@ -186,12 +245,8 @@ const DongOqc = memo(function DongOqc({ r, i, f, kq, khoa, coBo, dangLuu, dsTen,
                   options={dsLoi || []} getValue={idLoi} getLabel={nhanLoi} getSearch={timLoi}
                   placeholder="Chọn lỗi (nhiều)…" />
               </div>
-              {/* SL lỗi cho giao (09/12/2026) — không bắt buộc. */}
-              <input type="number" min="0" inputMode="numeric" value={f.slLoiChoGiao ?? ''} placeholder="SL lỗi cho giao"
-                data-oqc-o={`${i}-slloi`} title="Số lượng lỗi cho giao (không bắt buộc)"
-                onKeyDown={(e) => h.current.phim(e, i, 'slloi')}
-                onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => ({ ...x, slLoiChoGiao: v })); }}
-                className={`${O_INPUT} !text-left`} />
+              {/* SL TỪNG LỖI (10/12/2026) — mỗi lỗi đã chọn 1 ô; nhiều lỗi ⇒ bắt buộc. */}
+              <OSlTungLoi f={f} dsLoi={dsLoi} i={i} h={h} onDoi={(fn) => h.current.doiForm(k, fn)} />
               <input type="text" value={f.lyDoChoGiao} placeholder="Vì sao cho giao…" data-oqc-o={`${i}-lydo`}
                 onKeyDown={(e) => h.current.phim(e, i, 'lydo')}
                 onChange={(e) => { const v = e.target.value; h.current.doiForm(k, (x) => ({ ...x, lyDoChoGiao: v })); }}
@@ -303,7 +358,9 @@ export default function OqcNhieuModal({
     if (!r) return;
     const f = formsRef.current[r._key] || FORM_MOI();
     const khongDat = f.ketQua === 'KHONG_DAT';
-    const thuTu = ['1', ...(khongDat ? ['owner', 'loi', 'slloi', 'lydo'] : []), 'nk'];
+    // Ô SL từng lỗi chỉ có khi đã chọn lỗi.
+    const coLoi = (f.loaiLoiChoGiaoIds || []).length > 0;
+    const thuTu = ['1', ...(khongDat ? ['owner', 'loi', ...(coLoi ? ['slloi'] : []), 'lydo'] : []), 'nk'];
     const j = thuTu.indexOf(tu);
     for (let x = j + 1; x < thuTu.length; x += 1) {
       const o = thuTu[x];
@@ -375,7 +432,7 @@ export default function OqcNhieuModal({
 
   // Hàm cho dòng `memo` đọc qua REF — tham chiếu ổn định, dòng không vẽ lại vì hàm mới mỗi lần vẽ.
   const h = useRef({});
-  h.current = { doiForm, boDong, phim, sangSau };
+  h.current = { doiForm, boDong, phim, sangSau, datConTro };
 
   const danhGia = useMemo(() => Object.fromEntries(ds.map((r) => [r._key, danhGiaOqc(r, forms[r._key] || FORM_MOI())])), [ds, forms]);
   const conLai = ds.filter((r) => !daXong(r._key));

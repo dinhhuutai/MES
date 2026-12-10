@@ -49,8 +49,21 @@ const slIn = (r) => (so(r.sl_in_tem) ? so(r.sl_in_tem) : so(r.sl_kcs_dat_tem));
 //     ô "SL lỗi" + Chi tiết lỗi để trống.
 //   · Mục 2 = dòng lỗi: lặp thông tin nhận diện (hàng hóa · barcode · lô · người kiểm · thông tin hàng in), CHỈ ghi
 //     "SL lỗi" + Chi tiết lỗi; mọi ô số lượng khác trống (cộng cột không bị đếm 2 lần).
-//   Lượt Đạt = 1 dòng Mục 1. `dong` = 1 | 2 truyền vào `v`; cột có `v2` dùng `v2` ở dòng Mục 2, cột `chiDong1` trống ở Mục 2.
+//   Lượt Đạt = 1 dòng Mục 1. Dòng Mục 2: cột có `v2(r, loi)` dùng `v2`, cột `chiDong1` trống, cột khác lặp như Mục 1.
 const laNg = (r) => !!r.ket_qua && r.ket_qua !== 'DAT';
+// Các DÒNG LỖI (Mục 2) của lượt NG — MỖI LỖI 1 DÒNG (10/12/2026, người dùng: "code có 3 lỗi … tách ra thành 3 dòng lỗi"):
+//   · Có SL từng lỗi (`ds_loi_cho_giao[i].sl_loi`, nhập ở OQC từ 10/12) ⇒ mỗi lỗi 1 dòng, SL = SL của lỗi đó.
+//   · 1 lỗi, chưa nhập SL ⇒ 1 dòng, SL = SL lỗi cho giao (09/12) → mẫu lỗi.
+//   · Lượt cũ nhiều lỗi chưa có SL từng lỗi ⇒ 1 dòng gộp mã / tên ("L01, L05"), SL = mẫu lỗi (như trước).
+// Trả [{ ma, ten, sl }] — `v2(r, loi)` của cột đọc phần tử này.
+const dongLoi = (r) => {
+  const ds = Array.isArray(r.ds_loi_cho_giao) ? r.ds_loi_cho_giao.filter(Boolean) : [];
+  if (ds.length && ds.some((l) => l.sl_loi != null && l.sl_loi !== '')) {
+    return ds.map((l) => ({ ma: l.ma_loi || '', ten: l.ten_loi || '', sl: soKhac0(l.sl_loi) }));
+  }
+  const sl = ds.length <= 1 ? (soKhac0(r.sl_loi_cho_giao) ?? soKhac0(r.sl_mau_loi)) : soKhac0(r.sl_mau_loi);
+  return [{ ma: r.ma_loi_cho_giao || '', ten: r.ten_loi_cho_giao || '', sl }];
+};
 // Nhóm cột (dòng 5) — `n` = số cột của nhóm; nhóm 1 cột thì tiêu đề gộp DỌC 2 dòng 5–6.
 const COT = [
   { h: 'Mục', w: 5, v: () => 1, v2: () => 2, so: true },
@@ -75,16 +88,16 @@ const COT = [
   { h: 'Số lượng', w: 8, v: (r) => so(r.so_luong_kiem), so: true, nhom: 'Kết quả kiểm bốc mẫu', chiDong1: true },
   { h: 'SL Đạt', w: 7, v: (r) => so(r.so_luong ?? r.sl_mau_dat), so: true, nhom: 'Kết quả kiểm bốc mẫu', chiDong1: true },
   // Lượt NG: SL lỗi chỉ ở dòng Mục 2; lượt Đạt (mẫu lỗi = 0) ⇒ trống.
-  { h: 'SL lỗi', w: 7, v: (r) => (laNg(r) ? null : soKhac0(r.sl_mau_loi)), v2: (r) => soKhac0(r.sl_mau_loi), so: true, nhom: 'Kết quả kiểm bốc mẫu' },
+  { h: 'SL lỗi', w: 7, v: (r) => (laNg(r) ? null : soKhac0(r.sl_mau_loi)), v2: (r, loi) => loi.sl, so: true, nhom: 'Kết quả kiểm bốc mẫu' },
   { h: 'SL lỗi nặng', w: 7, v: () => null, so: true, nhom: 'Phân loại', chiDong1: true },
   // Lỗi của lượt NG (đã cho giao) MẶC ĐỊNH là lỗi nhẹ (10/12/2026) — ghi tay sang "lỗi nặng" nếu cần.
   { h: 'SL lỗi nhẹ', w: 7, v: (r) => (laNg(r) ? soKhac0(r.sl_mau_loi) : null), so: true, nhom: 'Phân loại', chiDong1: true },
   { h: 'SL hủy', w: 7, v: () => null, so: true, nhom: 'Phân loại', chiDong1: true },
   { h: 'Đánh giá', w: 10, v: (r) => danhGia(r), nhom: 'Phân loại', chiDong1: true },
-  // Chi tiết lỗi = LỖI CHO GIAO chọn ở Danh mục lỗi khi Không đạt (01/12/2026) — CHỈ ở dòng Mục 2; Số lượng = số mẫu lỗi.
-  { h: 'Mã lỗi', w: 8, v: () => '', v2: (r) => r.ma_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
-  { h: 'Tên lỗi', w: 12, v: () => '', v2: (r) => r.ten_loi_cho_giao || '', nhom: 'Chi tiết lỗi' },
-  { h: 'Số lượng', w: 8, v: () => null, v2: (r) => soKhac0(r.sl_mau_loi), so: true, nhom: 'Chi tiết lỗi' },
+  // Chi tiết lỗi = LỖI CHO GIAO chọn ở Danh mục lỗi khi Không đạt (01/12/2026) — CHỈ ở dòng Mục 2, mỗi lỗi 1 dòng (`dongLoi`).
+  { h: 'Mã lỗi', w: 8, v: () => '', v2: (r, loi) => loi.ma, nhom: 'Chi tiết lỗi' },
+  { h: 'Tên lỗi', w: 12, v: () => '', v2: (r, loi) => loi.ten, nhom: 'Chi tiết lỗi' },
+  { h: 'Số lượng', w: 8, v: () => null, v2: (r, loi) => loi.sl, so: true, nhom: 'Chi tiết lỗi' },
   // Owner + lỗi cho giao của lượt Không đạt — CỘT RIÊNG (02/12/2026), ở dòng Mục 1. Lỗi = TÊN lỗi (nhiều lỗi nối ", "),
   //   thiếu tên ⇒ mã. Lượt Đạt / lượt cũ ⇒ trống.
   { h: 'Owner cho giao', w: 18, v: (r) => r.owner_cho_giao || '', chiDong1: true },
@@ -180,11 +193,13 @@ export default async function exportDanhSachOqc(rows, { tuNgay, denNgay, maTem }
 
   // Lượt NG ⇒ dòng Mục 1 + dòng Mục 2 (dòng lỗi), cả 2 tô vàng như tờ QCO cũ.
   const vang = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
-  const ghiDong = (r, idx, dong) => {
+  // `loi` = 1 phần tử của `dongLoi(r)` ⇒ dòng Mục 2; null ⇒ dòng Mục 1.
+  const ghiDong = (r, idx, loi) => {
     const row = ws.addRow(COT.map((c) => {
       let v;
-      if (dong === 2 && c.chiDong1) v = null;
-      else v = (dong === 2 && c.v2 ? c.v2 : c.v)(r, idx, ma);
+      if (loi && c.chiDong1) v = null;
+      else if (loi && c.v2) v = c.v2(r, loi);
+      else v = c.v(r, idx, ma);
       if (c.ngay) return v || null;
       if (c.so) return v == null || v === '' ? null : Number(v);
       return v == null ? '' : String(v);
@@ -202,8 +217,8 @@ export default async function exportDanhSachOqc(rows, { tuNgay, denNgay, maTem }
     });
   };
   ds.forEach((r, idx) => {
-    ghiDong(r, idx, 1);
-    if (laNg(r)) ghiDong(r, idx, 2);
+    ghiDong(r, idx, null);
+    if (laNg(r)) dongLoi(r).forEach((loi) => ghiDong(r, idx, loi));
   });
 
   const buf = await wb.xlsx.writeBuffer();
