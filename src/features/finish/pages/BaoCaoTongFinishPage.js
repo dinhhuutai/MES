@@ -5,7 +5,6 @@ import Button from '../../../components/common/Button';
 import Icon from '../../../components/common/Icon';
 import Spinner from '../../../components/common/Spinner';
 import Toast from '../../../components/common/Toast';
-import Modal from '../../../components/common/Modal';
 import NgayInput from '../../../components/common/NgayInput';
 import Pagination from '../../../components/common/Pagination';
 import useToast from '../../../hooks/useToast';
@@ -19,6 +18,7 @@ import {
   gomFinish, gomTonTram, TRAM, GIAI_THICH_TRAM, tenTo, soTo, ngayDMY, moTaPhanIn,
 } from '../utils/baoCaoTongFinish';
 import exportBaoCaoTongFinish from '../utils/exportBaoCaoTongFinish';
+import { LichSuDieuPhoiModal } from '../components/DieuPhoi';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BÁO CÁO TỔNG FINISH (mig 140 — trang ĐẦU module Finish). Tập phần in = có đợt vải sống HẠN GIAO trong khoảng ngày (mặc định
@@ -297,40 +297,6 @@ function DongChiTiet({ r, stt, homNay, sua, onSua, onLuu, onHuy, onLichSu, coQuy
   );
 }
 
-function LichSuModal({ dong, onClose }) {
-  const [ds, setDs] = useState(null);
-  useEffect(() => {
-    if (!dong) return;
-    setDs(null);
-    lichSuDieuPhoiFinish(dong.phan_in_id).then((r) => setDs(r.data || [])).catch(() => setDs([]));
-  }, [dong]);
-  return (
-    <Modal open={!!dong} onClose={onClose} size="lg" title={dong ? `Lịch sử điều phối — ${dong.ma_phan}` : ''}>
-      {!ds ? <div className="flex justify-center py-8"><Spinner /></div> : ds.length === 0 ? (
-        <div className="py-6 text-center text-sm text-ink-soft">Chưa có lần nhập nào</div>
-      ) : (
-        <table className="w-full text-sm">
-          <thead><tr className="border-b border-line text-left text-xs text-ink-soft">
-            <th className="px-2 py-1.5">Lúc</th><th className="px-2 py-1.5">Người</th><th className="px-2 py-1.5">Nguyên nhân / điểm vướng</th>
-            <th className="px-2 py-1.5">Owner</th><th className="px-2 py-1.5">Hạn xử lý</th>
-          </tr></thead>
-          <tbody>
-            {ds.map((x, i) => (
-              <tr key={`${x.tg}${i}`} className="border-b border-line/60 align-top">
-                <td className="whitespace-nowrap px-2 py-1.5 tabular-nums">{fmtDateTime(x.tg)}</td>
-                <td className="px-2 py-1.5">{x.nguoi || '—'}</td>
-                <td className="px-2 py-1.5">{x.nguyen_nhan || '—'}</td>
-                <td className="px-2 py-1.5">{x.owner || '—'}</td>
-                <td className="whitespace-nowrap px-2 py-1.5">{ngayDMY(x.han_xu_ly) || '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Modal>
-  );
-}
-
 const TAT_CA = '__ALL__';
 
 export default function BaoCaoTongFinishPage() {
@@ -544,7 +510,7 @@ export default function BaoCaoTongFinishPage() {
           </div>
         ) : null}
       </div>
-      <LichSuModal dong={dongLichSu} onClose={() => setDongLichSu(null)} />
+      <LichSuDieuPhoiModal dong={dongLichSu} onClose={() => setDongLichSu(null)} tai={lichSuDieuPhoiFinish} />
       <Toast toast={toast} />
     </div>
   );

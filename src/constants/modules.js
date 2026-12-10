@@ -132,7 +132,7 @@ export const MODULES = [
   },
   {
     ma: 'DONE',
-    ten: 'DONE',
+    ten: 'Done',
     icon: 'badge-check',
     base: '/done',
     perm: 'DONE_VIEW',

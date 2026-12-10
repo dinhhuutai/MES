@@ -29,6 +29,12 @@ export const getDoneDelivery = (tuNgay, denNgay, cheDo, heThong = false) =>
   client.get('/giao-hang/done-delivery', { params: { tuNgay, denNgay, cheDo, heThong: heThong ? 1 : undefined } });
 export const xacNhanDoneDelivery = (phanInId, ghiChu) => client.post(`/giao-hang/done-delivery/${phanInId}/xac-nhan`, { ghiChu });
 export const huyXacNhanDoneDelivery = (phanInId, lyDo) => client.post(`/giao-hang/done-delivery/${phanInId}/huy-xac-nhan`, { lyDo });
+// Khách ký nhận (tích nhiều + tra theo phiếu giao / đơn / mã hàng / code phần) · điều phối chưa DONE (10/12/2026, mig 141).
+export const kyNhanDoneDelivery = (phanInIds, ghiChu) => client.post('/giao-hang/done-delivery/ky-nhan', { phanInIds, ghiChu });
+export const huyKyNhanDoneDelivery = (phanInId, lyDo) => client.post(`/giao-hang/done-delivery/${phanInId}/huy-ky-nhan`, { lyDo });
+export const traCuuKyNhanDone = (ma) => client.get('/giao-hang/done-delivery/ky-nhan/tra-cuu', { params: { ma } });
+export const luuDieuPhoiDone = (phanInId, f) => client.put(`/giao-hang/done-delivery/${phanInId}/dieu-phoi`, f);
+export const lichSuDieuPhoiDone = (phanInId) => client.get(`/giao-hang/done-delivery/${phanInId}/dieu-phoi`);
 
 // ─── Chốt chặn "bán hàng tích tem" (mig 092) — trang ở module Hệ thống ───────────────────────
 // `daTich=1` ⇒ tab "Đã tích" (để bỏ tích khi bấm nhầm). Trả `{ items, co_cot }` — `co_cot=false`
