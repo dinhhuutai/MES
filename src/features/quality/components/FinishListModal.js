@@ -25,8 +25,8 @@ import NutCoChe from './CoCheFinishDone';
 // trường + chip loại chuyền/khu — áp cho CẢ bảng lẫn khối tổng.
 // ⚠⚠ 18/11/2026 (`nguon="SX"`, mở từ Xác nhận chạy) — FINISH THEO 7 ĐIỀU KIỆN (luật BE `utils/dieuKienFinish.js`): chạy hoàn
 //   tất · kiểm xong · phân loại lỗi xong · sửa xong · qua OQC · đã tích tem giao · SL đạt (đã tích) ≥ SLĐH; ngày finish =
-//   ngày TÍCH TEM GIAO cuối. Toggle tiêu đề **Đã finish / Chưa finish**: chế độ Chưa finish (khoảng ngày = ngày chạy hoàn
-//   tất) hiện điều kiện còn thiếu + nút **"Chuyển finish"** (lý do bắt buộc) khi đủ 6 điều kiện mà SL đạt < SLĐH, hoặc admin
+//   ngày TÍCH TEM GIAO cuối. Toggle tiêu đề **Đã finish / Chưa finish**: chế độ Chưa finish (khoảng ngày = ngày XÁC NHẬN
+//   CHẠY hoặc ngày chạy hoàn tất — vào danh sách ngay khi xác nhận chạy) hiện điều kiện còn thiếu + nút **"Chuyển finish"** (lý do bắt buộc) khi đủ 6 điều kiện mà SL đạt < SLĐH, hoặc admin
 //   đã mở điều kiện (trang Hệ thống › Mở điều kiện finish).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -85,7 +85,7 @@ const GIAI_THICH_SX = {
 };
 const GIAI_THICH_CHUA = {
   ...GIAI_THICH_SX,
-  'Ngày cập nhật DS': 'Ngày xác nhận chạy hoàn tất gần nhất của phần in',
+  'Ngày cập nhật DS': 'Còn lệnh đang chạy ⇒ ngày xác nhận chạy gần nhất · đã chạy hoàn tất ⇒ ngày chạy hoàn tất gần nhất',
 };
 
 // `nguon` 'SX' = finish 7 điều kiện (+ toggle Đã / Chưa finish); không truyền = chế độ OQC cũ.
@@ -201,7 +201,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
         {/* HÀNG 1 — khoảng ngày · ô tìm · Bộ lọc · ô tích · Xuất Excel (đầu modal gọn ⇒ bảng thấy nhiều dòng hơn) */}
         <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-ink-soft">{!laSx ? 'Ngày OQC' : chua ? 'Ngày chạy hoàn tất' : 'Ngày finish (tích giao)'}</span>
+            <span className="text-ink-soft">{!laSx ? 'Ngày OQC' : chua ? 'Ngày chạy / hoàn tất' : 'Ngày finish (tích giao)'}</span>
             <DateRangePicker gon value={range} onChange={doiNgay} placeholder="Chọn ngày" />
           </div>
           <div className="relative min-w-[14rem] flex-1">
@@ -239,7 +239,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
             <Button chiXemOk variant="secondary" icon="download" disabled={!viewItems.length && !mucTieu.phan}
               onClick={() => exportFinishListExcel(viewItems, {
                 ngay: ngayTieuDe, mucTieu, ketQua,
-                ...(chua ? { tieuDe: 'DANH SÁCH CHƯA FINISH — CHẠY HOÀN TẤT NGÀY' } : {}),
+                ...(chua ? { tieuDe: 'DANH SÁCH CHƯA FINISH — XÁC NHẬN CHẠY / CHẠY HOÀN TẤT NGÀY' } : {}),
               }, chua ? 'danh-sach-chua-finish' : 'danh-sach-finish')}>Xuất Excel</Button>
           </div>
         </div>
@@ -254,7 +254,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
             giaiThich={`Phần in có đợt vải hạn giao ${fmtDMY(ngayTieuDe)}`} />
           {chua ? (
             <DongTong nhan="CHƯA FINISH" t={ketQua} tone="bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
-              giaiThich="Phần in chạy hoàn tất trong khoảng ngày mà chưa finish (đang xem)" />
+              giaiThich="Phần in xác nhận chạy hoặc chạy hoàn tất trong khoảng ngày mà chưa finish (đang xem)" />
           ) : (
             <DongTong nhan="KẾT QUẢ" t={ketQua} tone="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
               giaiThich={laSx ? `Phần in finish ngày ${fmtDMY(ngayTieuDe)}` : `Phần in finish (OQC cho qua giao) ngày ${fmtDMY(ngayTieuDe)}`} />
@@ -277,7 +277,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
               <th className={`${th} w-10 text-center`}>STT</th>
               {chua && <th className={`${th} text-left`}>Chuyển finish</th>}
               {COT.map(([ten, canh], i) => {
-                const nhan = chua && ten === 'Ngày cập nhật DS' ? 'Ngày chạy hoàn tất' : ten;
+                const nhan = chua && ten === 'Ngày cập nhật DS' ? 'Ngày chạy / hoàn tất' : ten;
                 return [
                   <th key={ten} title={giaiThich[ten] || undefined}
                     className={`${th} ${canh === 'right' ? 'text-right' : 'text-left'} ${giaiThich[ten] ? 'cursor-help' : ''}
@@ -302,7 +302,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
               <tr><td colSpan={soCot} className="px-3 py-8 text-center text-ink-soft">
                 {soLoc || conLoi || chiChuyen ? 'Không có dòng nào khớp ô tìm / bộ lọc'
                   : chip ? `Không có phần in nào thuộc ${nhanChip(chip)} trong khoảng ngày này`
-                    : chua ? 'Không có phần in nào chạy hoàn tất mà chưa finish trong khoảng ngày này'
+                    : chua ? 'Không có phần in nào xác nhận chạy / chạy hoàn tất mà chưa finish trong khoảng ngày này'
                       : laSx ? 'Chưa có phần in nào finish (tích tem giao đủ điều kiện) trong khoảng ngày này'
                         : 'Chưa có phần in nào được OQC cho qua giao trong khoảng ngày này'}
               </td></tr>
@@ -318,7 +318,12 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
                     ) : <span className="text-xs text-ink-soft">—</span>}
                   </td>
                 )}
-                <td className={`${td} tabular-nums`}>{fmtDMY(r.ngay)}</td>
+                <td className={`${td} tabular-nums`}>
+                  {fmtDMY(r.ngay)}
+                  {chua && (r.dk?.CHAY
+                    ? <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Hoàn tất</div>
+                    : <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300" title="Ngày xác nhận chạy gần nhất — còn lệnh chưa chạy hoàn tất">Đang chạy</div>)}
+                </td>
                 {laSx && (
                   <td className={td}>
                     {chua ? (

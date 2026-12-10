@@ -37,7 +37,7 @@ const ngayExcel = (s) => {
   return y && m && d ? new Date(Date.UTC(y, m - 1, d)) : null;
 };
 
-// `tieuDe` (18/11/2026): chế độ "Chưa finish" ghi 'DANH SÁCH CHƯA FINISH — CHẠY HOÀN TẤT NGÀY' (dòng KẾT QUẢ = tập chưa finish).
+// `tieuDe` (18/11/2026): chế độ "Chưa finish" ghi 'DANH SÁCH CHƯA FINISH — XÁC NHẬN CHẠY / CHẠY HOÀN TẤT NGÀY' (dòng KẾT QUẢ = tập chưa finish).
 export default async function exportFinishListExcel(items, { ngay, mucTieu, ketQua, tieuDe = 'DANH SÁCH FINISH NGÀY' },
   fileName = 'danh-sach-finish') {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
