@@ -3,15 +3,16 @@
 import { DK_FINISH } from '../utils/danhSachFinish';
 import { fmtDateTime } from '../../../utils/format';
 
+// Lưới CỐ ĐỊNH 4 cột ⇒ 7 viên luôn đúng 2 hàng (`w-max`: bảng rộng cuộn ngang không bóp cột xuống 1 viên / hàng).
 export function DieuKienFinishChips({ r }) {
   const dk = r.dk || {};
   return (
-    <div className="flex max-w-[15rem] flex-wrap gap-1">
+    <div className="grid w-max grid-cols-4 gap-0.5">
       {DK_FINISH.map((d) => {
         const dat = !!dk[d.ma];
         return (
           <span key={d.ma} title={`${d.ten}: ${dat ? 'đạt' : 'chưa đạt'}`}
-            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${dat
+            className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold leading-4 ring-1 ${dat
               ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900'
               : 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900'}`}>
             {dat ? '✓' : '✗'} {d.gon}

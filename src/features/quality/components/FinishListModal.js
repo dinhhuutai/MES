@@ -43,16 +43,16 @@ function SoAm({ v }) {
   return <span className={Number(v) < 0 ? 'font-semibold text-danger' : ''}>{fmtNum(v)}</span>;
 }
 
-// 1 dòng của khối tổng MỤC TIÊU / KẾT QUẢ.
+// 1 cụm của khối tổng MỤC TIÊU / KẾT QUẢ — nằm NGANG cạnh nhau trên 1 hàng (chừa chỗ cho bảng).
 function DongTong({ nhan, t, tone, giaiThich }) {
   const o = (ten, v) => (
     <span className="whitespace-nowrap"><span className="text-ink-soft">{ten}</span> <b className="tabular-nums text-ink">{fmtNum(v)}</b></span>
   );
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-      <span title={giaiThich} className={`w-24 shrink-0 cursor-help rounded-full px-2 py-0.5 text-center text-[11px] font-bold ${tone}`}>{nhan}</span>
-      {o('Tổng PO', t.tong_po)}{o('Tổng mã', t.tong_ma)}{o('Phần', t.phan)}{o('SLĐH', t.sldh)}{o('SLNV', t.slnv)}
-    </div>
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+      <span title={giaiThich} className={`shrink-0 cursor-help rounded-full px-2 py-px text-[11px] font-bold ${tone}`}>{nhan}</span>
+      {o('PO', t.tong_po)}{o('Mã', t.tong_ma)}{o('Phần', t.phan)}{o('SLĐH', t.sldh)}{o('SLNV', t.slnv)}
+    </span>
   );
 }
 
@@ -198,12 +198,25 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   const noiDung = (
     <>
       <div className="shrink-0">
-        {/* HÀNG 1 — khoảng ngày · ô tích · Xuất Excel */}
-        <div className="mb-2 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 text-sm">
+        {/* HÀNG 1 — khoảng ngày · ô tìm · Bộ lọc · ô tích · Xuất Excel (đầu modal gọn ⇒ bảng thấy nhiều dòng hơn) */}
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div className="flex items-center gap-2 text-xs">
             <span className="text-ink-soft">{!laSx ? 'Ngày OQC' : chua ? 'Ngày chạy hoàn tất' : 'Ngày finish (tích giao)'}</span>
-            <DateRangePicker value={range} onChange={doiNgay} placeholder="Chọn ngày" />
+            <DateRangePicker gon value={range} onChange={doiNgay} placeholder="Chọn ngày" />
           </div>
+          <div className="relative min-w-[14rem] flex-1">
+            <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
+            <input value={q} onChange={(e) => setQ(e.target.value)}
+              placeholder="Tìm máy/bàn, khách, đơn, mã hàng, code phần, màu, kích, barcode..."
+              className="h-8 w-full rounded-input border border-line bg-surface pl-8 pr-8 text-base md:text-sm outline-none focus:border-primary" />
+            {q && (
+              <button onClick={() => setQ('')} aria-label="Xóa tìm kiếm"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-soft hover:text-danger">
+                <Icon name="x" size={14} />
+              </button>
+            )}
+          </div>
+          <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
           <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft">
             <input type="checkbox" checked={conLoi} onChange={(e) => setConLoi(e.target.checked)} />
             Chỉ dòng còn SL lỗi
@@ -231,8 +244,12 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           </div>
         </div>
 
-        {/* HÀNG 2 — khối tổng như tờ giấy */}
-        <div className="mb-2 space-y-1 rounded-control border border-line bg-surface-muted/40 px-3 py-2">
+        <FieldFilters fields={FILTER_FIELDS} values={filters} open={moLoc}
+          onField={(k, v) => setFilters((s) => ({ ...s, [k]: v }))}
+          onClear={() => { setFilters({}); setQ(''); }} />
+
+        {/* HÀNG 2 — khối tổng như tờ giấy, 1 hàng ngang (hẹp màn thì xuống dòng) */}
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-control border border-line bg-surface-muted/40 px-3 py-1">
           <DongTong nhan="MỤC TIÊU" t={mucTieu} tone="bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
             giaiThich={`Phần in có đợt vải hạn giao ${fmtDMY(ngayTieuDe)}`} />
           {chua ? (
@@ -242,35 +259,14 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
             <DongTong nhan="KẾT QUẢ" t={ketQua} tone="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
               giaiThich={laSx ? `Phần in finish ngày ${fmtDMY(ngayTieuDe)}` : `Phần in finish (OQC cho qua giao) ngày ${fmtDMY(ngayTieuDe)}`} />
           )}
-          <div className="text-xs text-ink-soft">
+          <span className="text-xs text-ink-soft"
+            title={laSx ? 'Finish khi đủ: chạy hoàn tất · kiểm xong · phân loại lỗi xong · sửa xong · qua OQC · đã tích tem giao · SL đạt (đã tích) ≥ SLĐH' : undefined}>
             <b className="text-ink">{fmtNum(viewItems.length)}</b> code phần
-            {laSx && (
-              <span className="ml-2">· Finish khi đủ: chạy hoàn tất · kiểm xong · phân loại lỗi xong · sửa xong · qua OQC ·
-                đã tích tem giao · SL đạt (đã tích) ≥ SLĐH</span>
-            )}
-          </div>
+          </span>
         </div>
 
-        {/* Ô tìm 1-ô + panel lọc từng trường + chip loại chuyền / khu */}
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[14rem] flex-1">
-            <Icon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
-            <input value={q} onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm máy/bàn, khách, đơn, mã hàng, code phần, màu, kích, barcode..."
-              className="h-10 w-full rounded-input border border-line bg-surface pl-9 pr-8 text-base md:text-sm outline-none focus:border-primary" />
-            {q && (
-              <button onClick={() => setQ('')} aria-label="Xóa tìm kiếm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-soft hover:text-danger">
-                <Icon name="x" size={14} />
-              </button>
-            )}
-          </div>
-          <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
-        </div>
-        <FieldFilters fields={FILTER_FIELDS} values={filters} open={moLoc}
-          onField={(k, v) => setFilters((s) => ({ ...s, [k]: v }))}
-          onClear={() => { setFilters({}); setQ(''); }} />
-        <ChipTabs tabs={LOAI_TABS} value={chip} counts={counts} onChange={setChip} />
+        {/* HÀNG 3 — chip loại chuyền / khu, 1 hàng (thừa thì cuộn ngang) */}
+        <ChipTabs gon tabs={LOAI_TABS} value={chip} counts={counts} onChange={setChip} />
       </div>
 
       {/* VÙNG CUỘN DUY NHẤT (`min-h-0` bắt buộc — xem Danh sách release) */}
