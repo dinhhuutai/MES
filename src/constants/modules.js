@@ -137,7 +137,11 @@ export const MODULES = [
     base: '/done',
     perm: 'DONE_VIEW',
     mau: 'bg-green-50 text-green-700',
-    children: [{ ten: 'Danh sách đã DONE', route: '/done', perm: 'DONE_VIEW' }],
+    // 11/12/2026: "Bảng theo dõi DONE delivery tổng" là trang ĐẦU (mẫu Excel của người dùng, cùng khuôn Báo cáo tổng finish).
+    children: [
+      { ten: 'Bảng theo dõi DONE tổng', route: '/done/bao-cao-tong', perm: 'DONE_VIEW' },
+      { ten: 'Danh sách đã DONE', route: '/done', perm: 'DONE_VIEW' },
+    ],
   },
   {
     ma: 'DASHBOARD',

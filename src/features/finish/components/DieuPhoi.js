@@ -19,6 +19,8 @@ export function LichSuDieuPhoiModal({ dong, onClose, tai }) {
     setDs(null);
     tai(dong.phan_in_id).then((r) => setDs(r.data || [])).catch(() => setDs([]));
   }, [dong, tai]);
+  // Ô "Bằng chứng / ghi chú" (11/12/2026, Báo cáo tổng DONE) — chỉ hiện cột khi có lần nhập.
+  const coGhiChu = !!ds && ds.some((x) => x.ghi_chu);
   return (
     <Modal open={!!dong} onClose={onClose} size="lg" title={dong ? `Lịch sử điều phối — ${dong.ma_phan}` : ''}>
       {!ds ? <div className="flex justify-center py-8"><Spinner /></div> : ds.length === 0 ? (
@@ -28,6 +30,7 @@ export function LichSuDieuPhoiModal({ dong, onClose, tai }) {
           <thead><tr className="border-b border-line text-left text-xs text-ink-soft">
             <th className="px-2 py-1.5">Lúc</th><th className="px-2 py-1.5">Người</th><th className="px-2 py-1.5">Nguyên nhân / điểm vướng</th>
             <th className="px-2 py-1.5">Owner</th><th className="px-2 py-1.5">Hạn xử lý</th>
+            {coGhiChu && <th className="px-2 py-1.5">Bằng chứng / ghi chú</th>}
           </tr></thead>
           <tbody>
             {ds.map((x, i) => (
@@ -37,6 +40,7 @@ export function LichSuDieuPhoiModal({ dong, onClose, tai }) {
                 <td className="px-2 py-1.5">{x.nguyen_nhan || '—'}</td>
                 <td className="px-2 py-1.5">{x.owner || '—'}</td>
                 <td className="whitespace-nowrap px-2 py-1.5">{ngayDMY(x.han_xu_ly) || '—'}</td>
+                {coGhiChu && <td className="px-2 py-1.5">{x.ghi_chu || '—'}</td>}
               </tr>
             ))}
           </tbody>

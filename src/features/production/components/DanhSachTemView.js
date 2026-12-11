@@ -122,7 +122,9 @@ const TOI_DA_HUY = 100;
 const tieuDeAnKcs = (r) => {
   const l = r.an_kcs_ly_do || {};
   // 07–08/12/2026: kiếng ủi chỉ KCS tem ép — vết `nguon` CONG_DOAN_DAU (lúc in) / script dọn tồn.
-  const boi = l.nguon === 'CONG_DOAN_DAU' || /cong_doan_dau/.test(l.nguon || '') ? ' — tem in kiếng (kiếng ủi), chỉ tem ép đi KCS'
+  // 11/12/2026: tem BTP trước không KCS, chỉ tem BTP cuối — vết `nguon` BTP_TRUOC (lúc in) / script dọn tồn.
+  const boi = l.nguon === 'BTP_TRUOC' || /btp_truoc/.test(l.nguon || '') ? ' — tem BTP trước, chỉ kiểm tem BTP cuối'
+    : l.nguon === 'CONG_DOAN_DAU' || /cong_doan_dau/.test(l.nguon || '') ? ' — tem in kiếng (kiếng ủi), chỉ tem ép đi KCS'
     : l.boi_ma_tem ? ` — tem ${l.boi_ma_tem}${l.cong_doan_boi ? ` (${l.cong_doan_boi === 'EP_UI' ? 'công đoạn ép' : 'công đoạn in'})` : ''} đã KCS cùng đợt vải` : '';
   return `Tem đang ẩn khỏi KCS${boi}. Bấm để mở lại cho tem vào KCS.`;
 };

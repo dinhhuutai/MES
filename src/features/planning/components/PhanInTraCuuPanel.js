@@ -18,6 +18,7 @@ import { KeHoachModal } from '../../system/components/QuanTriToanCanh';
 import { fmtNum, fmtDate, fmtDateTime, ngayLocalISO } from '../../../utils/format';
 import { hienDsMa } from '../../../utils/maPhanIn';
 import { nhanChayChung } from '../utils/gopDongRelease';
+import { chuanGd, GD_EP, GD_IN } from '../../../utils/luongSanXuat';
 import SuaKeHoachGocModal from './SuaKeHoachGocModal';
 
 // Hàm MỨC MODULE (ổn định) cho `KeHoachModal` — nằm trong deps effect của modal.
@@ -43,13 +44,32 @@ const fmtDt = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '—');
 const quaNgayKh = (ngayKh) => !!ngayKh && ngayLocalISO(new Date()) > ngayLocalISO(ngayKh);
 const LENH_CHUA_CHAY = ['RELEASE_1', 'RELEASE_2', 'GIA_CONG'];
 
-function Dong({ label, children }) {
+function Dong({ label, children, title }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" title={title}>
       <div className="text-xs text-ink-soft">{label}</div>
       <div className="truncate text-sm text-ink">{children ?? '—'}</div>
     </div>
   );
+}
+
+// ĐÃ LÊN KẾ HOẠCH TỔNG (11/12/2026, người dùng: "hiện thêm đã lên kế hoạch tổng số lượng bao nhiêu"): Σ SL release
+//   (`lenh_sx_dot_vai.so_luong`) của MỌI lệnh còn sống của phần in — bỏ lệnh HỦY, lệnh in lại, đợt đã gộp / hủy. Phần in 2 công
+//   đoạn tách theo công đoạn (mỗi công đoạn release riêng tối đa 1 × SL vải ⇒ cộng chung là đếm đôi). Nguồn = hành trình đã tải.
+const TEN_GD = { [GD_IN]: 'In', [GD_EP]: 'Ép / Logo' };
+function tongKeHoach(journeys) {
+  const nhom = new Map();
+  (journeys || []).forEach((j) => {
+    if (j.la_in_lai || j.trang_thai === 'HUY') return;
+    const sl = (j.dot_vai || []).filter((d) => !['DA_GOP', 'DA_HUY'].includes(d.trang_thai_dot))
+      .reduce((s, d) => s + (Number(d.so_luong) || 0), 0);
+    const k = chuanGd(j.giai_doan) || GD_IN;
+    const x = nhom.get(k) || { sl: 0, lenh: [] };
+    x.sl += sl;
+    x.lenh.push(`${j.ma_lenh_san_xuat}${j.ngay_ke_hoach ? ` (${fmtDate(j.ngay_ke_hoach)})` : ''}: ${fmtNum(sl)}`);
+    nhom.set(k, x);
+  });
+  return [...nhom.entries()].map(([gd, x]) => ({ gd, ten: TEN_GD[gd] || gd, ...x }));
 }
 
 // 1 trạm trong hành trình: tên trạm + các mốc xác nhận (người + giờ) + số lượng nếu có.
@@ -156,6 +176,14 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
 
   const tl = data?.timeline || {};
   const journeys = tl.journeys || [];
+  const keHoach = tongKeHoach(journeys);
+  const nhanKeHoach = loading ? '…' : !data ? '—'
+    : keHoach.length === 0 ? '0'
+      : keHoach.length === 1 ? `${fmtNum(keHoach[0].sl)} · ${keHoach[0].lenh.length} lệnh`
+        : keHoach.map((x) => `${x.ten} ${fmtNum(x.sl)}`).join(' · ');
+  const giaiThichKeHoach = keHoach.length
+    ? `Tổng SL release của mọi lệnh còn sống (không tính lệnh hủy / in lại):\n${keHoach.map((x) => `${keHoach.length > 1 ? `${x.ten}: ` : ''}${x.lenh.join(' · ')}`).join('\n')}`
+    : undefined;
 
   return (
     <SidePanel open={open} onClose={onClose} width="max-w-3xl"
@@ -184,6 +212,9 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
             <Dong label="Màu vải">{row.mau_vai}</Dong>
             <Dong label="Kích (vải/phim)">{[row.kich_vai, row.kich_phim].filter(Boolean).join(' · ')}</Dong>
             <Dong label="SL release (phần này)">{fmtNum(row.sl_release_phan)}</Dong>
+            <Dong label="Đã lên kế hoạch (tổng)" title={giaiThichKeHoach}>
+              <span className="font-semibold text-primary">{nhanKeHoach}</span>
+            </Dong>
             <Dong label="SL nhận vải">{fmtNum(row.slnv)}</Dong>
             <Dong label="SL đơn hàng">{fmtNum(row.so_luong_don_hang)}</Dong>
             <Dong label="Người release">{row.owner}</Dong>

@@ -45,8 +45,8 @@ import { laMaTemTim } from '../../../components/common/HistoryPanel';
 // Luật form OQC (người kiểm bắt buộc · 1 nút Xác nhận · không đạt bắt buộc owner + lý do · bốc mẫu) ở 1 chỗ, dùng chung form lẻ
 //   và modal xác nhận nhiều tem.
 import OqcNhieuModal, {
-  KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem, nhanLoi, timLoi, loiSlTraVe,
-  OSlTungLoi, tongSlTungLoi,
+  KHOA_NGUOI_KIEM_OQC, FORM_MOI, lyDoKhoa, bodyOqc, apBocMau, apSlDat, apDat, loaiTem, nhanLoi, timLoi,
+  OSlTungLoi, tongSlTungLoi, tongSlTungLoiTraVe, loiGhiNhanSl, bodyGhiNhanTraVe,
 } from '../components/OqcNhieuModal';
 
 // Bảng "Tích OQC" mở TRỐNG (dòng thêm bằng quét) — hằng ổn định để modal không dựng lại bảng mỗi lần trang vẽ.
@@ -410,20 +410,16 @@ export default function OqcPage() {
   };
 
   // Ghi nhận trả về cho lượt đã xác nhận (Đã hoàn thành → nút "+ Trả về").
-  const moGhiNhan = (r) => setGhiNhan({ r, f: { ghiNhanTraVe: true, loaiLoiTraVeIds: [], soLanTraVe: '1', lyDoTraVe: '', slLoiTraVe: '', slKiemTraVe: '' } });
+  const moGhiNhan = (r) => setGhiNhan({ r, f: { ghiNhanTraVe: true, loaiLoiTraVeIds: [], slTungLoiTraVe: {}, soLanTraVe: '1', lyDoTraVe: '', slKiemTraVe: '' } });
   const setFGhiNhan = (fn) => setGhiNhan((g) => (g ? { ...g, f: fn(g.f) } : g));
   const luuGhiNhan = async () => {
     const { r, f } = ghiNhan;
     if (!(f.loaiLoiTraVeIds || []).length) { show('Chọn lỗi OQC trả về', 'error'); return; }
-    const loiSl = loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe);
+    const loiSl = loiGhiNhanSl(f);
     if (loiSl) { show(loiSl, 'error'); return; }
-    const soHoacNull = (v) => (String(v ?? '').trim() === '' ? null : Number(v));
     setSaving(true);
     try {
-      const res = await ghiNhanTraVeOqc(r.luot_id, {
-        loaiLoiTraVeIds: f.loaiLoiTraVeIds, soLanTraVe: Number(f.soLanTraVe) || 1, lyDoTraVe: f.lyDoTraVe,
-        slLoiTraVe: soHoacNull(f.slLoiTraVe), slKiemTraVe: soHoacNull(f.slKiemTraVe),
-      });
+      const res = await ghiNhanTraVeOqc(r.luot_id, bodyGhiNhanTraVe(f));
       show(res.message || `Đã ghi nhận trả về tem ${maHienDone(r)}`);
       setGhiNhan(null);
       setDoneLamMoi((x) => x + 1);
@@ -718,6 +714,7 @@ export default function OqcPage() {
                     </>
                   )}
                 {r.sl_loi_cho_giao != null && r.sl_loi_cho_giao !== '' && <div className="text-xs font-medium text-danger">SL lỗi {fmtNum(r.sl_loi_cho_giao)}</div>}
+                {r.ghi_chu_loi_cho_giao && <div className="text-xs italic text-ink-soft">Ghi chú: {r.ghi_chu_loi_cho_giao}</div>}
               </div>
             ) : '—') },
           { key: 'nguoi', header: 'Người xác nhận', render: (r) => r.nguoi || '—' },
@@ -814,6 +811,12 @@ function ONguoiKiemChoGiao({ f, setF, users, dsTen, dsLoi }) {
           <Textarea rows={2} value={f.lyDoChoGiao} onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, lyDoChoGiao: v })); }}
             placeholder="Vì sao cho giao dù không đạt..." />
         </Field>
+        {/* GHI CHÚ LỖI CHO GIAO (10/12/2026) — tùy chọn, ra cột "Ghi chú" Excel QCO. */}
+        <Field label="Ghi chú lỗi cho giao">
+          <Textarea rows={2} value={f.ghiChuLoiChoGiao || ''} maxLength={500}
+            onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, ghiChuLoiChoGiao: v })); }}
+            placeholder="Tùy chọn — hiện ở cột Ghi chú của Excel QCO..." />
+        </Field>
       </div>
       )}
       <OGhiNhanTraVe f={f} setF={setF} dsLoi={dsLoi} />
@@ -843,19 +846,18 @@ function OGhiNhanTraVe({ f, setF, dsLoi, luonMo = false }) {
               options={dsLoi || []} getValue={(l) => l.id} getLabel={nhanLoi} getSearch={timLoi}
               placeholder="Gõ mã hoặc tên lỗi để tìm..." />
           </Field>
+          {/* SL TỪNG LỖI (10/12/2026) — mỗi lỗi đã chọn 1 ô, SL lỗi = tổng (≤ SL kiểm); SL kiểm vẫn 1 ô. */}
+          <div className="mb-3"><OSlTungLoi f={f} dsLoi={dsLoi} onDoi={setF} traVe /></div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="SL lỗi">
-              <Input type="number" min="0" value={f.slLoiTraVe ?? ''} placeholder="Tùy chọn"
-                onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, slLoiTraVe: v })); }} />
+            <Field label="SL lỗi (tổng)">
+              <Input value={tongSlTungLoiTraVe(f) ?? ''} placeholder="= tổng SL từng lỗi" readOnly tabIndex={-1} className="bg-surface-muted" />
             </Field>
             <Field label="SL kiểm">
               <Input type="number" min="0" value={f.slKiemTraVe ?? ''} placeholder="Tùy chọn"
                 onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, slKiemTraVe: v })); }} />
             </Field>
           </div>
-          {loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe) && (
-            <p className="mt-1 text-xs text-danger">{loiSlTraVe(f.slLoiTraVe, f.slKiemTraVe)}</p>
-          )}
+          {loiGhiNhanSl(f) && <p className="mt-1 text-xs text-danger">{loiGhiNhanSl(f)}</p>}
           <div className="mt-3 grid grid-cols-3 gap-3">
             <Field label="Số lần trả về" required>
               <Input type="number" min="1" max="10" value={f.soLanTraVe}

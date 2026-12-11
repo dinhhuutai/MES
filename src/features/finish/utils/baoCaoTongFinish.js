@@ -3,13 +3,26 @@
 //   tổ, số tồn từng trạm tính ở BE). Ở đây chỉ GOM theo nhóm (tổ / khách hàng):
 //   · PO = đơn hàng (khách + mã đơn) · Mã hàng = PO + mã hàng · Phần = phần in · SL = SLĐH.
 //   · PO / mã hàng "đã finish" khi MỌI phần in của nó TRONG NHÓM đã finish; chưa finish = tổng − đã.
-//   · Quá hạn = chưa finish & hạn finish < hôm nay · Đến hạn hôm nay = chưa finish & hạn finish = hôm nay (đếm PO / mã có ít
-//     nhất 1 phần in như vậy).
-//   · Tồn ở các trạm: chỉ phần in CHƯA finish; 1 phần in có thể ở nhiều trạm cùng lúc (đi theo đợt vải).
+//   · Quá hạn finish = chưa finish & hạn finish < hôm nay · Đến hạn finish hôm nay = chưa finish & hạn finish = hôm nay.
+//   · Quá hạn hoàn tất / Đến hạn hoàn tất hôm nay = cùng luật trên HẠN HOÀN TẤT (ngày cuối kiểm xong + 2, BE tính) — 2 nhóm quá
+//     hạn có thể trùng nhau. 4 nhóm hạn chỉ đếm Số phần + SL.
+//   · Tồn ở các trạm: chỉ phần in CHƯA finish; 1 phần in có thể ở nhiều trạm cùng lúc (đi theo đợt vải) ⇒ không cộng ngang.
+//   · TỔ đi theo đợt / lệnh (BE): 1 phần in có thể thuộc NHIỀU tổ (`to_ds`, vd đợt cũ đã in ở C1 + đợt mới còn ở Ready = C0)
+//     ⇒ đếm ở MỌI tổ đó (người dùng chốt cách a); số trạm của từng tổ lấy ở `theo_to[tổ]` (`xemTo`).
+//   · Dòng Tổng đếm DISTINCT trên cả tập (không cộng số đếm các dòng — PO / mã hàng / phần in có thể ở nhiều tổ / khách).
+//   · Bấm 1 số tổng hợp ⇒ bảng chi tiết lọc đúng tập đó (`khopLoai`).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const THU_TU_TO = ['C0', 'C1', 'C2', 'C3'];
 export const tenTo = (to) => (to === 'GC' ? 'Gia công' : to);
+// Nhãn tổ của 1 phần in (nhiều tổ ⇒ "C0, C1").
+export const tenToDs = (r) => (r.to_ds || []).map(tenTo).join(', ');
+const TRAM_TRONG = {
+  co_ready: false, sl_ready: 0, co_r1: false, sl_r1: 0, co_test: false, sl_test: 0, co_r2: false, sl_r2: 0, co_in: false, ton_in: 0,
+  sl_cho_kho: 0, sl_cho_kiem: 0, sl_sua: 0, sl_oqc: 0, sl_vao_kho: 0,
+};
+// Dòng nhìn từ 1 tổ: số trạm của tổ đó đè lên số cả phần in (không tổ ⇒ cả phần in).
+export const xemTo = (r, to) => (to && r.theo_to ? { ...r, ...(r.theo_to[to] || TRAM_TRONG) } : r);
 // Sắp tổ: C0 → C3 → tổ khác (theo tên) → Gia công cuối.
 export const soTo = (a, b) => {
   const r = (x) => (x === 'GC' ? 999 : THU_TU_TO.includes(x) ? THU_TU_TO.indexOf(x) : 100);
@@ -22,25 +35,35 @@ const khoaMa = (r) => `${khoaPo(r)}|${r.ma_hang || ''}`;
 const bonO = () => ({ po: 0, ma: 0, phan: 0, sl: 0 });
 const pct = (a, b) => (b ? (a / b) * 100 : null);
 
-// 1 dòng tổng hợp cho 1 tập phần in.
-export function tongHopNhom(rows, homNay) {
+// Nhóm hạn (4 nhóm cuối bảng theo dõi): `khop(r, homNay)` — CHỈ phần in chưa finish.
+export const NHOM_HAN = [
+  { k: 'qua_han', ten: 'QUÁ HẠN FINISH', khop: (r, h) => !!r.han_finish && r.han_finish < h },
+  { k: 'den_han', ten: 'ĐẾN HẠN FINISH HÔM NAY', khop: (r, h) => r.han_finish === h },
+  { k: 'qua_han_ht', ten: 'QUÁ HẠN HOÀN TẤT', khop: (r, h) => !!r.han_hoan_tat && r.han_hoan_tat < h },
+  { k: 'den_han_ht', ten: 'ĐẾN HẠN HOÀN TẤT HÔM NAY', khop: (r, h) => r.han_hoan_tat === h },
+];
+
+// 1 dòng tổng hợp cho 1 tập phần in. `o.da` = phần in "đã xong" (mặc định đã finish) · `o.han` = các nhóm hạn — Báo cáo tổng
+//   DONE (11/12/2026) dùng lại với `da = done`, nhóm hạn DONE (`utils/baoCaoTongDone.js`).
+const XONG_FINISH = { da: (r) => r.finish, han: NHOM_HAN };
+export function tongHopNhom(rows, homNay, o = XONG_FINISH) {
+  const laDa = o.da || XONG_FINISH.da;
+  const nhomHan = o.han || XONG_FINISH.han;
   const po = new Map();
   const ma = new Map();
-  const quaHan = { po: new Set(), ma: new Set(), phan: 0, sl: 0 };
-  const denHan = { po: new Set(), ma: new Set(), phan: 0, sl: 0 };
+  const han = Object.fromEntries(nhomHan.map((g) => [g.k, { phan: 0, sl: 0 }]));
   const tong = bonO();
   const da = bonO();
   rows.forEach((r) => {
     const sl = Number(r.sldh) || 0;
     const kp = khoaPo(r);
     const km = khoaMa(r);
-    po.set(kp, (po.get(kp) ?? true) && r.finish);
-    ma.set(km, (ma.get(km) ?? true) && r.finish);
+    const xong = !!laDa(r);
+    po.set(kp, (po.get(kp) ?? true) && xong);
+    ma.set(km, (ma.get(km) ?? true) && xong);
     tong.phan += 1; tong.sl += sl;
-    if (r.finish) { da.phan += 1; da.sl += sl; return; }
-    const han = r.han_finish || '';
-    if (han && han < homNay) { quaHan.po.add(kp); quaHan.ma.add(km); quaHan.phan += 1; quaHan.sl += sl; }
-    else if (han && han === homNay) { denHan.po.add(kp); denHan.ma.add(km); denHan.phan += 1; denHan.sl += sl; }
+    if (xong) { da.phan += 1; da.sl += sl; return; }
+    nhomHan.forEach((g) => { if (g.khop(r, homNay)) { han[g.k].phan += 1; han[g.k].sl += sl; } });
   });
   tong.po = po.size; tong.ma = ma.size;
   da.po = [...po.values()].filter(Boolean).length;
@@ -49,23 +72,35 @@ export function tongHopNhom(rows, homNay) {
   return {
     tong, da, chua,
     pct: { po: pct(da.po, tong.po), ma: pct(da.ma, tong.ma), phan: pct(da.phan, tong.phan), sl: pct(da.sl, tong.sl) },
-    qua_han: { po: quaHan.po.size, ma: quaHan.ma.size, phan: quaHan.phan, sl: quaHan.sl },
-    den_han: { po: denHan.po.size, ma: denHan.ma.size, phan: denHan.phan, sl: denHan.sl },
+    ...han,
   };
 }
 
-// Gom theo khóa ⇒ [{ key, ten, ...tongHopNhom }] + dòng tổng.
-export function gomFinish(items, khoaFn, homNay, { ten = (k) => k, sap } = {}) {
+// Cột bảng theo dõi finish (trang + Excel dùng chung): nhóm ⇒ [khóa ô, nhãn].
+const O_BON = [['po', 'Số PO'], ['ma', 'Số mã hàng'], ['phan', 'Số phần'], ['sl', 'SL']];
+const O_HAI = [['phan', 'Số phần'], ['sl', 'SL']];
+export const NHOM_FINISH = [
+  { k: 'tong', ten: 'TỔNG', con: O_BON },
+  { k: 'da', ten: 'ĐÃ FINISH', con: O_BON },
+  { k: 'chua', ten: 'CHƯA FINISH', con: O_BON },
+  { k: 'pct', ten: '% FINISH', con: [['po', '% PO'], ['ma', '% mã hàng'], ['phan', '% số phần'], ['sl', '% SL']] },
+  ...NHOM_HAN.map((g) => ({ k: g.k, ten: g.ten, con: O_HAI })),
+];
+
+// Gom theo khóa ⇒ [{ key, ten, ...tongHopNhom }] + dòng tổng. `khoaFn` trả 1 khóa hoặc MẢNG khóa (phần in nhiều tổ ⇒ vào mọi nhóm).
+export function gomFinish(items, khoaFn, homNay, { ten = (k) => k, sap, da, han } = {}) {
   const nhom = new Map();
   items.forEach((r) => {
-    const k = khoaFn(r);
-    if (!nhom.has(k)) nhom.set(k, []);
-    nhom.get(k).push(r);
+    [].concat(khoaFn(r)).forEach((k) => {
+      if (!nhom.has(k)) nhom.set(k, []);
+      nhom.get(k).push(r);
+    });
   });
   const keys = [...nhom.keys()].sort(sap || ((a, b) => String(a).localeCompare(String(b), 'vi')));
+  const o = { da, han };
   return {
-    rows: keys.map((k) => ({ key: k, ten: ten(k), ...tongHopNhom(nhom.get(k), homNay) })),
-    tong: tongHopNhom(items, homNay),
+    rows: keys.map((k) => ({ key: k, ten: ten(k), ...tongHopNhom(nhom.get(k), homNay, o) })),
+    tong: tongHopNhom(items, homNay, o),
   };
 }
 
@@ -77,15 +112,15 @@ export const TRAM = [
   { k: 'r1', ten: 'Chưa Release 1', nhanSl: 'SL', co: (r) => r.co_r1, sl: (r) => r.sl_r1 },
   { k: 'test', ten: 'Chưa Test Run', nhanSl: 'SL', co: (r) => r.co_test, sl: (r) => r.sl_test },
   { k: 'r2', ten: 'Chưa Release 2', nhanSl: 'SL', co: (r) => r.co_r2, sl: (r) => r.sl_r2 },
-  { k: 'in', ten: 'IN', nhanSl: 'SL tồn in', co: (r) => r.co_in, sl: (r) => r.ton_in },
-  { k: 'kho', ten: 'Chờ khô', nhanSl: 'SL chờ khô', co: (r) => r.sl_cho_kho > 0, sl: (r) => r.sl_cho_kho },
-  { k: 'kiem', ten: 'Kiểm', nhanSl: 'SL chờ kiểm', co: (r) => r.sl_cho_kiem > 0, sl: (r) => r.sl_cho_kiem },
-  { k: 'sua', ten: 'Sửa', nhanSl: 'SL chờ sửa', co: (r) => r.sl_sua > 0, sl: (r) => r.sl_sua },
-  { k: 'oqc', ten: 'OQC', nhanSl: 'SL chờ OQC', co: (r) => r.sl_oqc > 0, sl: (r) => r.sl_oqc },
-  { k: 'vao_kho', ten: 'Chờ kho', nhanSl: 'SL chờ vào kho', co: (r) => r.sl_vao_kho > 0, sl: (r) => r.sl_vao_kho },
+  { k: 'in', ten: 'Tồn IN', nhanSl: 'SL tồn in', co: (r) => r.co_in, sl: (r) => r.ton_in },
+  { k: 'kho', ten: 'Chờ Khô', nhanSl: 'SL chờ khô', co: (r) => r.sl_cho_kho > 0, sl: (r) => r.sl_cho_kho },
+  { k: 'kiem', ten: 'Tồn KIỂM', nhanSl: 'SL chờ Kiểm', co: (r) => r.sl_cho_kiem > 0, sl: (r) => r.sl_cho_kiem },
+  { k: 'sua', ten: 'Tồn SỬA', nhanSl: 'SL chờ sửa', co: (r) => r.sl_sua > 0, sl: (r) => r.sl_sua },
+  { k: 'oqc', ten: 'Tồn OQC', nhanSl: 'SL chờ OQC', co: (r) => r.sl_oqc > 0, sl: (r) => r.sl_oqc },
+  { k: 'vao_kho', ten: 'Chờ Kho', nhanSl: 'SL chờ vào kho', co: (r) => r.sl_vao_kho > 0, sl: (r) => r.sl_vao_kho },
   { k: 'duyet', ten: 'Chờ duyệt thiếu SL', nhanSl: 'SL', co: (r) => r.cho_duyet_thieu, sl: (r) => r.sl_cho_duyet_thieu },
   { k: 'vai', ten: 'Chờ vải', nhanSl: 'SL vải chờ về', co: (r) => r.cho_vai, sl: (r) => r.sl_cho_vai },
-  { k: 'thieu_dl', ten: 'Phần thiếu dữ liệu', nhanSl: 'SL nhận vải', co: (r) => r.thieu_du_lieu, sl: (r) => r.slnv },
+  { k: 'thieu_dl', ten: 'Phần thiếu dữ liệu', nhanSl: 'SL', co: (r) => r.thieu_du_lieu, sl: (r) => r.slnv },
 ];
 // Giải thích cột (rê chuột) — nói rõ số lấy từ đâu.
 export const GIAI_THICH_TRAM = {
@@ -102,30 +137,78 @@ export const GIAI_THICH_TRAM = {
   vao_kho: 'Đã qua OQC, chưa được GN tích tem giao',
   duyet: 'Đủ 6 điều kiện, chỉ thiếu SL đạt < SLĐH ⇒ chờ "Chuyển finish" (SL = SLĐH − SL đạt)',
   vai: 'SL nhận vải < SLĐH (SL = phần vải còn thiếu)',
-  thieu_dl: 'Phần in chưa có SLĐH',
+  thieu_dl: 'Phần in chưa có SLĐH (SL = SL nhận vải)',
 };
 
-const tramTrong = () => Object.fromEntries(TRAM.map((t) => [t.k, { phan: 0, sl: 0 }]));
-function cong(o, r) {
-  TRAM.forEach((t) => {
+// ─── LỌC KHI BẤM SỐ TỔNG HỢP ───────────────────────────────────────────────────
+// `loai` = khóa nhóm bảng theo dõi (tong · da · chua · 4 nhóm hạn) hoặc khóa trạm (`TRAM.k`, chỉ phần in chưa finish).
+//   `to` (tùy chọn) = tổ đang lọc ⇒ trạm xét theo số của tổ đó. `o` = { da, han, tram } (Báo cáo tổng DONE truyền bộ của nó).
+const BO_FINISH = { da: (r) => r.finish, han: NHOM_HAN, tram: TRAM, nhom: null, theoTo: true };
+export function khopLoai(r, loai, homNay, to = null, o = BO_FINISH) {
+  const laDa = o.da || BO_FINISH.da;
+  if (!loai || loai === 'tong') return true;
+  if (loai === 'da') return !!laDa(r);
+  if (loai === 'chua') return !laDa(r);
+  const han = (o.han || NHOM_HAN).find((g) => g.k === loai);
+  if (han) return !laDa(r) && han.khop(r, homNay);
+  const tram = (o.tram || TRAM).find((t) => t.k === loai);
+  return tram ? !laDa(r) && !!tram.co(o.theoTo === false ? r : xemTo(r, to)) : true;
+}
+export const tenLoai = (loai, o = {}) => ((o.nhom || NHOM_FINISH).find((g) => g.k === loai)?.ten
+  || (o.tram || TRAM).find((t) => t.k === loai)?.ten || '');
+
+// ─── HẠN / CẢNH BÁO (bảng chi tiết) ────────────────────────────────────────────
+// Số ngày từ hôm nay tới hạn (âm = đã quá).
+export const soNgayToi = (han, homNay) => {
+  if (!han || !homNay) return null;
+  const t = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(han) - t(homNay)) / 86400000);
+};
+// Cảnh báo 1 hạn: { text, tone: danger | warning | ok } — phần in đã finish không cảnh báo.
+export function canhBaoHan(han, homNay, daFinish) {
+  if (daFinish || !han) return null;
+  const n = soNgayToi(han, homNay);
+  if (n < 0) return { text: `Quá hạn ${-n} ngày`, tone: 'danger' };
+  if (n === 0) return { text: 'Đến hạn hôm nay', tone: 'warning' };
+  return { text: `Còn ${n} ngày`, tone: 'ok' };
+}
+// Hạn ưu tiên xử lý = ngày SỚM NHẤT của Hạn xử lý (điều phối) · Hạn hoàn tất · Hạn finish (chỉ phần in chưa finish).
+export const hanUuTien = (r) => (r.finish ? null
+  : [r.dieu_phoi?.han_xu_ly, r.han_hoan_tat, r.han_finish].filter(Boolean).sort()[0] || null);
+export const trangThaiFinish = (r) => (!r.finish ? 'Chưa finish'
+  : r.loai_finish === 'CHUYEN_TAY' ? 'Đã finish (chuyển tay)' : 'Đã finish');
+
+const tramTrong = (ds) => Object.fromEntries(ds.map((t) => [t.k, { phan: 0, sl: 0 }]));
+function cong(o, r, ds) {
+  ds.forEach((t) => {
     if (!t.co(r)) return;
     o[t.k].phan += 1;
     o[t.k].sl += Number(t.sl(r)) || 0;
   });
 }
-export function gomTonTram(items, khoaFn, { ten = (k) => k, sap } = {}) {
-  const chua = items.filter((r) => !r.finish);
+// `theoTo` = khóa là tổ (`khoaFn` trả `to_ds`) ⇒ mỗi tổ cộng SỐ CỦA TỔ ĐÓ (`xemTo`); dòng Tổng = cả phần in (không trùng).
+//   `tram` / `chua` (tùy chọn) = bộ cột + phần in còn tồn — Báo cáo tổng DONE truyền bộ của nó.
+export function gomTonTram(items, khoaFn, { ten = (k) => k, sap, theoTo = false, tram = TRAM, chua: laChua = (r) => !r.finish } = {}) {
+  const chua = items.filter(laChua);
   const nhom = new Map();
-  const tong = tramTrong();
+  const tong = tramTrong(tram);
   chua.forEach((r) => {
-    const k = khoaFn(r);
-    if (!nhom.has(k)) nhom.set(k, tramTrong());
-    cong(nhom.get(k), r);
-    cong(tong, r);
+    [].concat(khoaFn(r)).forEach((k) => {
+      if (!nhom.has(k)) nhom.set(k, tramTrong(tram));
+      cong(nhom.get(k), theoTo ? xemTo(r, k) : r, tram);
+    });
+    cong(tong, r, tram);
   });
   const keys = [...nhom.keys()].sort(sap || ((a, b) => String(a).localeCompare(String(b), 'vi')));
   return { rows: keys.map((k) => ({ key: k, ten: ten(k), ...nhom.get(k) })), tong };
 }
+
+// Cột số của bảng chi tiết (trang + Excel), đúng thứ tự mẫu: sau Hạn hoàn tất.
+export const COT_SO_CT = [
+  ['sl_ready', 'Chưa Ready'], ['sl_r1', 'Chưa Release 1'], ['sl_test', 'Chưa Test Run'], ['sl_r2', 'Chưa Release 2'],
+  ['sldh', 'SLĐH'], ['slnv', 'SL nhận vải'], ['ton_in', 'SL tồn in'], ['sl_cho_kho', 'SL chờ khô'], ['sl_cho_kiem', 'SL tồn kiểm'],
+  ['sl_sua', 'SL tồn sửa'], ['sl_oqc', 'SL tồn OQC'], ['sl_vao_kho', 'SL chờ vào kho'], ['sl_thieu_sldh', 'SL thiếu SLĐH'],
+];
 
 // Ô ghi ngày dd/mm/yyyy.
 export const ngayDMY = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');

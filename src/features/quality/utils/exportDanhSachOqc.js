@@ -125,8 +125,9 @@ const COT = [
       laNg(r) ? `CHO GIAO${r.ly_do_cho_giao ? `: ${r.ly_do_cho_giao}` : ''}` : '',
       r.ghi_chu_oqc || ''].filter(Boolean).join(' · '),
   },
-  // Ghi chú TRỐNG để người dùng nhập tay trên file (10/12/2026).
-  { h: 'Ghi chú', w: 24, v: () => '', nhom: 'Thông tin hàng in' },
+  // Ghi chú = GHI CHÚ LỖI CHO GIAO nhập ở form OQC Không đạt (10/12/2026, BE `ghi_chu_loi_cho_giao`), chỉ dòng Mục 1;
+  //   không nhập ⇒ trống để ghi tay trên file.
+  { h: 'Ghi chú', w: 24, v: (r) => r.ghi_chu_loi_cho_giao || '', nhom: 'Thông tin hàng in', chiDong1: true },
 ];
 export const SO_COT_OQC = COT.length;
 

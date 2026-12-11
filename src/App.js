@@ -92,6 +92,7 @@ const GiaoHangPage = taiLuoi(() => import('./features/delivery/pages/GiaoHangPag
 const BaoCaoTongFinishPage = taiLuoi(() => import('./features/finish/pages/BaoCaoTongFinishPage'));
 const DanhSachDaFinishPage = taiLuoi(() => import('./features/finish/pages/DanhSachDaFinishPage'));
 const DanhSachDonePage = taiLuoi(() => import('./features/finish/pages/DanhSachDonePage'));
+const BaoCaoTongDonePage = taiLuoi(() => import('./features/finish/pages/BaoCaoTongDonePage'));
 const DashboardPage = taiLuoi(() => import('./features/dashboard/pages/DashboardPage'));
 const LichSuNghenPage = taiLuoi(() => import('./features/dashboard/pages/LichSuNghenPage'));
 const ThoiGianTramPage = taiLuoi(() => import('./features/dashboard/pages/ThoiGianTramPage'));
@@ -144,6 +145,7 @@ const PAGES = {
   '/giao-hang': <GiaoHangPage />,
   '/finish/bao-cao-tong': <BaoCaoTongFinishPage />,
   '/finish/danh-sach': <DanhSachDaFinishPage />,
+  '/done/bao-cao-tong': <BaoCaoTongDonePage />,
   '/done': <DanhSachDonePage />,
   '/dashboard': <DashboardPage />,
   '/dashboard/lich-su-nghen': <LichSuNghenPage />,
