@@ -25,7 +25,7 @@ import {
   useTaiLaiNgamThua,
 } from '../components/BaoCaoTongChung';
 import { ChonBang } from '../../production/components/BangBaoCaoSanXuat';
-import { useTheoDoi, TheoDoiModal } from '../components/PoTheoDoi';
+import { usePoTheoDoi, PoTheoDoiModal, moTaDanhSach } from '../components/PoTheoDoi';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BÁO CÁO TỔNG FINISH (mig 140 — trang ĐẦU module Finish), theo mẫu "BẢNG THEO DÕI FINISH TỔNG". Tập phần in = TỒN CHƯA
@@ -251,18 +251,6 @@ function dongTheoTo(r, to) {
   };
 }
 
-// Dải báo đang lọc theo danh sách theo dõi (PO / mã hàng) + nút bỏ lọc.
-function DaiTheoDoi({ nhan, coTrongKy, tong, donVi, soPhan, ds, boLoc, onBo }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-card border border-primary/30 bg-primary-wash/40 px-3 py-2 text-xs text-ink">
-      <b className="font-semibold text-primary">{nhan}:</b>
-      <span>{fmtNum(coTrongKy)} / {fmtNum(tong)} {donVi} có trong kỳ · {fmtNum(soPhan)} phần in</span>
-      <span className="min-w-0 flex-1 truncate text-ink-soft" title={ds.join(', ')}>{ds.join(', ')}</span>
-      <button type="button" onClick={onBo} className="font-medium text-primary hover:underline">{boLoc}</button>
-    </div>
-  );
-}
-
 const TRANG_THAI = [{ v: 'CHUA', label: 'Chưa finish' }, { v: 'DA', label: 'Đã finish' }, { v: TAT_CA, label: 'Tất cả' }];
 
 const SU_KIEN = ['quality:updated', 'delivery:updated', 'production:updated', 'finish:dieu-phoi'];
@@ -290,12 +278,9 @@ export default function BaoCaoTongFinishPage() {
   const [dongSua, setDongSua] = useState(null);
   const [dongMo, setDongMo] = useState(null);    // phần in đang mở bảng đợt vải
   const [dongLichSu, setDongLichSu] = useState(null);
-  const po = useTheoDoi('finish.bao-cao-tong.po', 'PO');
-  const maTd = useTheoDoi('finish.bao-cao-tong.ma', 'MA');
+  const po = usePoTheoDoi('finish.bao-cao-tong.po');
   const locPo = po.loc;
-  const locMa = maTd.loc;
-  const [td, setTd] = useState({ loai: 'PO', mo: false }); // hộp chọn PO / mã hàng theo dõi (giữ `loai` lúc đóng — không nháy tiêu đề)
-  const moTheoDoi = (loai) => setTd({ loai, mo: true });
+  const [moPo, setMoPo] = useState(false);
   const yeuCau = useRef(0);
   const danhDauRef = useRef(() => {});
 
@@ -325,12 +310,12 @@ export default function BaoCaoTongFinishPage() {
   const cuKhoang = !!data && (data.tu_ngay !== tu || data.den_ngay !== den);
 
   // Lọc theo tập đang xem + làm giàu dòng: tên tổ · khu. `itemsKy` = cả kỳ (để chọn PO / mã hàng) · `items` = sau lọc PO
-  //   theo dõi rồi mã hàng theo dõi (bật "Chỉ PO / mã theo dõi" ⇒ CẢ TRANG + Excel chỉ còn các PO / mã đó; bật cả 2 ⇒ khớp cả 2).
+  //   theo dõi (bật "Chỉ PO theo dõi" ⇒ CẢ TRANG + Excel chỉ còn các PO đó — PO có tích mã hàng thì chỉ các mã đã tích).
   const itemsKy = useMemo(() => (data?.items || []).filter((r) => r[cheDo]).map((r) => ({
     ...r, to_ds: r.to_ds?.length ? r.to_ds : ['C0'], to_ten: tenToDs({ to_ds: r.to_ds?.length ? r.to_ds : ['C0'] }),
     khu: nhanKhuChuyen(r.ma_chuyen, r.ma_loai_chuyen),
   })), [data, cheDo]);
-  const items = useMemo(() => locMa(locPo(itemsKy)), [locMa, locPo, itemsKy]);
+  const items = useMemo(() => locPo(itemsKy), [locPo, itemsKy]);
   const dsTo = useMemo(() => [...new Set(items.flatMap((r) => r.to_ds))].sort(soTo), [items]);
   const chonTo = useMemo(() => [{ v: TAT_CA, label: 'Tất cả' }, ...dsTo.map((t) => ({ v: t, label: tenTo(t) }))], [dsTo]);
 
@@ -387,8 +372,7 @@ export default function BaoCaoTongFinishPage() {
     }
   };
 
-  const moTaPo = [po.bat ? `chỉ ${po.ds.length} PO theo dõi` : '', maTd.bat ? `chỉ ${maTd.ds.length} mã hàng theo dõi` : '']
-    .filter(Boolean).join(' · ');
+  const moTaPo = po.bat ? `chỉ ${po.ds.length} PO theo dõi${po.soMa ? ` (${po.soMa} mã hàng)` : ''}` : '';
   const doExcel = async () => {
     if (!data) return;
     setDangXuat(true);
@@ -419,15 +403,8 @@ export default function BaoCaoTongFinishPage() {
           <ChonNut ds={[{ v: 'TAT_CA', label: 'Mọi PO' }, { v: 'PO', label: `Chỉ PO theo dõi (${po.ds.length})` }]}
             value={po.bat ? 'PO' : 'TAT_CA'} onChange={(v) => po.setBat(v === 'PO')} />
         )}
-        <Button chiXemOk variant={po.bat ? 'primary' : 'secondary'} icon="filter" onClick={() => moTheoDoi('PO')}>
-          {po.ds.length ? 'Sửa PO theo dõi' : 'PO cần theo dõi'}
-        </Button>
-        {maTd.ds.length > 0 && (
-          <ChonNut ds={[{ v: 'TAT_CA', label: 'Mọi mã' }, { v: 'MA', label: `Chỉ mã theo dõi (${maTd.ds.length})` }]}
-            value={maTd.bat ? 'MA' : 'TAT_CA'} onChange={(v) => maTd.setBat(v === 'MA')} />
-        )}
-        <Button chiXemOk variant={maTd.bat ? 'primary' : 'secondary'} icon="filter" onClick={() => moTheoDoi('MA')}>
-          {maTd.ds.length ? 'Sửa mã theo dõi' : 'Mã hàng cần theo dõi'}
+        <Button chiXemOk variant={po.bat ? 'primary' : 'secondary'} icon="filter" onClick={() => setMoPo(true)}>
+          {po.ds.length ? 'Sửa PO / mã theo dõi' : 'PO cần theo dõi'}
         </Button>
         <ChonNut ds={NHANH} value={nhanhDangChon} onChange={(v) => setKhoang(NHANH.find((n) => n.v === v).tinh(homNay))} />
         <div className="w-60"><DateRangePicker value={khoang} onChange={(v) => setKhoang(v?.from ? v : NHANH[0].tinh(homNay))} placeholder="Kỳ báo cáo" /></div>
@@ -462,12 +439,15 @@ export default function BaoCaoTongFinishPage() {
               từ Release 1 = tổ của chuyền (thực tế / kế hoạch) — phần in ở nhiều tổ được đếm ở mọi tổ, dòng Tổng không đếm trùng · bấm 1 số để xem chi tiết.
             </div>
             {po.bat && (
-              <DaiTheoDoi nhan="Chỉ PO theo dõi" coTrongKy={new Set(items.map((r) => r.ma_don_hang)).size} tong={po.ds.length}
-                donVi="PO" soPhan={items.length} ds={po.ds} boLoc="Xem mọi PO" onBo={() => po.setBat(false)} />
-            )}
-            {maTd.bat && (
-              <DaiTheoDoi nhan="Chỉ mã hàng theo dõi" coTrongKy={new Set(items.map((r) => r.ma_hang)).size} tong={maTd.ds.length}
-                donVi="mã hàng" soPhan={items.length} ds={maTd.ds} boLoc="Xem mọi mã" onBo={() => maTd.setBat(false)} />
+              <div className="flex flex-wrap items-center gap-2 rounded-card border border-primary/30 bg-primary-wash/40 px-3 py-2 text-xs text-ink">
+                <b className="font-semibold text-primary">Chỉ PO theo dõi:</b>
+                <span>
+                  {fmtNum(new Set(items.map((r) => r.ma_don_hang)).size)} / {fmtNum(po.ds.length)} PO có trong kỳ
+                  {po.soMa > 0 && ` · ${fmtNum(new Set(items.map((r) => r.ma_hang)).size)} mã hàng`} · {fmtNum(items.length)} phần in
+                </span>
+                <span className="min-w-0 flex-1 truncate text-ink-soft" title={moTaDanhSach(po.ds, po.ma)}>{moTaDanhSach(po.ds, po.ma)}</span>
+                <button type="button" onClick={() => po.setBat(false)} className="font-medium text-primary hover:underline">Xem mọi PO</button>
+              </div>
             )}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <OSo icon="package" nhan="Tổng phần in" giaTri={fmtNum(t.tong.phan)} tone="primary"
@@ -526,7 +506,7 @@ export default function BaoCaoTongFinishPage() {
                   <tbody>
                     {dongTrang.length === 0 ? (
                       <tr><td colSpan={SO_COT_CT} className="px-4 py-8 text-center text-sm text-ink-soft">
-                        {search || chiQuaHan || po.bat || maTd.bat || toCtHopLe !== TAT_CA ? 'Không có dòng nào khớp bộ lọc'
+                        {search || chiQuaHan || po.bat || toCtHopLe !== TAT_CA ? 'Không có dòng nào khớp bộ lọc'
                           : trangThai === 'CHUA' ? 'Không còn phần in nào chưa finish' : 'Không có phần in nào'}
                       </td></tr>
                     ) : dongTrang.map((r, i) => (
@@ -548,8 +528,7 @@ export default function BaoCaoTongFinishPage() {
           </div>
         ) : null}
       </div>
-      <TheoDoiModal key={td.loai} loai={td.loai} open={td.mo} onClose={() => setTd((x) => ({ ...x, mo: false }))}
-        ds={td.loai === 'MA' ? maTd.ds : po.ds} onChange={td.loai === 'MA' ? maTd.setDs : po.setDs} items={itemsKy} />
+      <PoTheoDoiModal open={moPo} onClose={() => setMoPo(false)} td={po} items={itemsKy} />
       <LichSuDieuPhoiModal dong={dongLichSu} onClose={() => setDongLichSu(null)} tai={lichSuDieuPhoiFinish} />
       <ChiTietOModal o={oChon} onClose={() => setOChon(null)} cot={cotModal} tenFile="chi-tiet-finish" />
       <Toast toast={toast} />
