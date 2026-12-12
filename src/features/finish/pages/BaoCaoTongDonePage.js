@@ -9,7 +9,6 @@ import NgayInput from '../../../components/common/NgayInput';
 import Pagination from '../../../components/common/Pagination';
 import useToast from '../../../hooks/useToast';
 import usePermissions from '../../../hooks/usePermissions';
-import useSocketReload from '../../../hooks/useSocketReload';
 import { ngayLocalISO, fmtNum, fmtDateTime } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
 import { nhanKhuChuyen } from '../../../utils/khuChuyen';
@@ -24,6 +23,7 @@ import { LichSuDieuPhoiModal } from '../components/DieuPhoi';
 import DotVaiPhanIn from '../components/DotVaiPhanIn';
 import {
   TAT_CA, CHIEU, soO, ptO, OSo, Khung, ChonNut, KhoiTheoDoi, BangTram, ChiTietOModal,
+  useTaiLaiNgamThua,
 } from '../components/BaoCaoTongChung';
 import { ChonBang } from '../../production/components/BangBaoCaoSanXuat';
 
@@ -214,6 +214,8 @@ function DongDone({ r, stt, homNay, sua, onSua, onLuu, onHuy, onLichSu, coQuyen,
   );
 }
 
+const SU_KIEN = ['quality:updated', 'delivery:updated', 'production:updated'];
+
 export default function BaoCaoTongDonePage() {
   const { toast, show } = useToast();
   const { can } = usePermissions();
@@ -238,14 +240,16 @@ export default function BaoCaoTongDonePage() {
   const [dongMo, setDongMo] = useState(null);
   const [dongLichSu, setDongLichSu] = useState(null);
   const yeuCau = useRef(0);
+  const danhDauRef = useRef(() => {});
 
   const tu = khoang.from || khoang.to || homNay;
   const den = khoang.to || khoang.from || homNay;
 
   const tai = useCallback(async (ngam = false) => {
     const lan = ++yeuCau.current;
+    danhDauRef.current();
     if (!ngam) setLoi('');
-    setDangTai(true);
+    if (!ngam) setDangTai(true);
     try {
       const res = await getBaoCaoTongDone(tu, den);
       if (lan === yeuCau.current) setData(res.data);
@@ -256,7 +260,9 @@ export default function BaoCaoTongDonePage() {
     }
   }, [tu, den]);
   useEffect(() => { tai(); }, [tai]);
-  useSocketReload(['quality:updated', 'delivery:updated', 'production:updated'], () => tai(true), 2000);
+  // Xưởng bắn sự kiện liên tục ⇒ tải ngầm thưa (≥ 60 s / lần), không hiện thanh tải.
+  const danhDauTai = useTaiLaiNgamThua(SU_KIEN, () => tai(true));
+  danhDauRef.current = danhDauTai;
 
   const nhanhDangChon = (NHANH.find((n) => { const x = n.tinh(homNay); return x.from === tu && x.to === den; }) || {}).v;
   const cuKhoang = !!data && (data.tu_ngay !== tu || data.den_ngay !== den);

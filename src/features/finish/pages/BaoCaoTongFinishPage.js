@@ -9,7 +9,6 @@ import NgayInput from '../../../components/common/NgayInput';
 import Pagination from '../../../components/common/Pagination';
 import useToast from '../../../hooks/useToast';
 import usePermissions from '../../../hooks/usePermissions';
-import useSocketReload from '../../../hooks/useSocketReload';
 import { ngayLocalISO, fmtNum, fmtDateTime } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
 import { nhanKhuChuyen } from '../../../utils/khuChuyen';
@@ -23,8 +22,10 @@ import { LichSuDieuPhoiModal } from '../components/DieuPhoi';
 import DotVaiPhanIn from '../components/DotVaiPhanIn';
 import {
   TAT_CA, CHIEU, soO, ptO, OSo, Khung, ChonNut, KhoiTheoDoi, BangTram, ChiTietOModal,
+  useTaiLaiNgamThua,
 } from '../components/BaoCaoTongChung';
 import { ChonBang } from '../../production/components/BangBaoCaoSanXuat';
+import { usePoTheoDoi, PoTheoDoiModal } from '../components/PoTheoDoi';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BÁO CÁO TỔNG FINISH (mig 140 — trang ĐẦU module Finish), theo mẫu "BẢNG THEO DÕI FINISH TỔNG". Tập phần in = TỒN CHƯA
@@ -151,7 +152,14 @@ function DongChiTiet({ r, stt, homNay, sua, onSua, onLuu, onHuy, onLichSu, coQuy
             </div>
           </div>
         </td>
-        <td className={`${td} whitespace-nowrap text-center font-semibold`}>{r.to_ten}</td>
+        <td className={`${td} whitespace-nowrap text-center font-semibold`}>
+          {r.to_xem ? (
+            <>
+              {tenTo(r.to_xem)}
+              {r.to_khac && <div className="text-[10px] font-normal text-ink-soft" title="Phần in có đợt vải ở tổ khác — số trạm trên dòng chỉ tính phần của tổ đang chọn">cũng ở {r.to_khac}</div>}
+            </>
+          ) : r.to_ten}
+        </td>
         <td className={`${td} whitespace-nowrap`}>{r.khu || '—'}</td>
         <td className={`${td} whitespace-nowrap`}>{r.ma_chuyen || '—'}</td>
         <td className={`${td} whitespace-nowrap tabular-nums ${tonHan(r.han_finish)}`}>{ngayDMY(r.han_finish) || '—'}</td>
@@ -228,7 +236,24 @@ function DongChiTiet({ r, stt, homNay, sua, onSua, onLuu, onHuy, onLichSu, coQuy
   );
 }
 
+// Khối 4 lọc 1 tổ (11/12/2026): phần in nhiều tổ vẫn hiện (đếm ở mọi tổ của nó) nhưng dòng NHÌN TỪ TỔ ĐÓ — số trạm (Chưa Ready
+//   … SL chờ vào kho) chỉ phần của tổ (`xemTo`, như khối tồn trạm), cột Tổ = tổ đang chọn + "cũng ở …". C0 = đợt chưa có lệnh ⇒
+//   không có khu / chuyền. Cột cấp phần in (SLĐH, SL nhận vải, ngày cuối kiểm xong, SL giao qua kho, finish) giữ nguyên.
+// Lọc tổ ở khối 4: C0 (đợt chưa có lệnh) ⇒ CHỈ phần in nằm trọn ở C0 (người dùng chốt 11/12/2026: "chọn C0 thì chỉ hiện C0");
+//   tổ khác ⇒ mọi phần in có đợt ở tổ đó (kể cả còn đợt ở C0 / tổ khác).
+const khopToCt = (r, to) => (to === TAT_CA ? true : to === 'C0' ? r.to_ds.every((t) => t === 'C0') : coTo(r, to));
+function dongTheoTo(r, to) {
+  const khac = r.to_ds.filter((t) => t !== to).map(tenTo).join(', ');
+  return {
+    ...xemTo(r, to), to_xem: to, to_khac: khac,
+    to_ten: khac ? `${tenTo(to)} (cũng ở ${khac})` : tenTo(to),
+    ...(to === 'C0' ? { khu: null, ma_chuyen: null } : {}),
+  };
+}
+
 const TRANG_THAI = [{ v: 'CHUA', label: 'Chưa finish' }, { v: 'DA', label: 'Đã finish' }, { v: TAT_CA, label: 'Tất cả' }];
+
+const SU_KIEN = ['quality:updated', 'delivery:updated', 'production:updated', 'finish:dieu-phoi'];
 
 export default function BaoCaoTongFinishPage() {
   const { toast, show } = useToast();
@@ -253,15 +278,20 @@ export default function BaoCaoTongFinishPage() {
   const [dongSua, setDongSua] = useState(null);
   const [dongMo, setDongMo] = useState(null);    // phần in đang mở bảng đợt vải
   const [dongLichSu, setDongLichSu] = useState(null);
+  const po = usePoTheoDoi('finish.bao-cao-tong.po');
+  const locPo = po.loc;
+  const [moPo, setMoPo] = useState(false);
   const yeuCau = useRef(0);
+  const danhDauRef = useRef(() => {});
 
   const tu = khoang.from || khoang.to || homNay;
   const den = khoang.to || khoang.from || homNay;
 
   const tai = useCallback(async (ngam = false) => {
     const lan = ++yeuCau.current;
+    danhDauRef.current();
     if (!ngam) setLoi('');
-    setDangTai(true);
+    if (!ngam) setDangTai(true);
     try {
       const res = await getBaoCaoTongFinish(tu, den);
       if (lan === yeuCau.current) setData(res.data);
@@ -272,16 +302,20 @@ export default function BaoCaoTongFinishPage() {
     }
   }, [tu, den]);
   useEffect(() => { tai(); }, [tai]);
-  useSocketReload(['quality:updated', 'delivery:updated', 'production:updated', 'finish:dieu-phoi'], () => tai(true), 2000);
+  // Xưởng bắn sự kiện liên tục ⇒ tải ngầm thưa (≥ 60 s / lần), không hiện thanh tải.
+  const danhDauTai = useTaiLaiNgamThua(SU_KIEN, () => tai(true));
+  danhDauRef.current = danhDauTai;
 
   const nhanhDangChon = (NHANH.find((n) => { const x = n.tinh(homNay); return x.from === tu && x.to === den; }) || {}).v;
   const cuKhoang = !!data && (data.tu_ngay !== tu || data.den_ngay !== den);
 
-  // Lọc theo tập đang xem + làm giàu dòng: tên tổ · khu.
-  const items = useMemo(() => (data?.items || []).filter((r) => r[cheDo]).map((r) => ({
+  // Lọc theo tập đang xem + làm giàu dòng: tên tổ · khu. `itemsKy` = cả kỳ (để chọn PO) · `items` = sau lọc PO theo dõi
+  //   (bật "Chỉ PO theo dõi" ⇒ CẢ TRANG + Excel chỉ còn các PO đó).
+  const itemsKy = useMemo(() => (data?.items || []).filter((r) => r[cheDo]).map((r) => ({
     ...r, to_ds: r.to_ds?.length ? r.to_ds : ['C0'], to_ten: tenToDs({ to_ds: r.to_ds?.length ? r.to_ds : ['C0'] }),
     khu: nhanKhuChuyen(r.ma_chuyen, r.ma_loai_chuyen),
   })), [data, cheDo]);
+  const items = useMemo(() => locPo(itemsKy), [locPo, itemsKy]);
   const dsTo = useMemo(() => [...new Set(items.flatMap((r) => r.to_ds))].sort(soTo), [items]);
   const chonTo = useMemo(() => [{ v: TAT_CA, label: 'Tất cả' }, ...dsTo.map((t) => ({ v: t, label: tenTo(t) }))], [dsTo]);
 
@@ -300,7 +334,8 @@ export default function BaoCaoTongFinishPage() {
       && khopLoai(r, o.loai, homNay, o.to)).sort(sapChiTiet);
     setOChon({
       tieuDe: `Chi tiết finish — ${nhan}`, rows, to: o.to || null, tram: TRAM.find((t) => t.k === o.loai) || null,
-      moTa: `${CHE_DO.find((c) => c.v === cheDo)?.label} ${tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`}`,
+      moTa: [`${CHE_DO.find((c) => c.v === cheDo)?.label} ${tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`}`, moTaPo]
+        .filter(Boolean).join(' · '),
     });
   };
   const cotModal = useMemo(() => cotModalFinish(homNay, oChon), [homNay, oChon]);
@@ -308,11 +343,12 @@ export default function BaoCaoTongFinishPage() {
   const toCtHopLe = toCt === TAT_CA || dsTo.includes(toCt) ? toCt : TAT_CA;
   const chiTiet = useMemo(() => items
     .filter((r) => (trangThai === TAT_CA ? true : trangThai === 'DA' ? r.finish : !r.finish))
-    .filter((r) => toCtHopLe === TAT_CA || coTo(r, toCtHopLe))
+    .filter((r) => khopToCt(r, toCtHopLe))
     .filter((r) => !chiQuaHan || (!r.finish && [r.han_finish, r.han_hoan_tat].some((h) => h && h <= homNay)))
     .filter((r) => khopNhieu([r.ten_khach_hang, r.ma_don_hang, r.ma_hang, r.ma_phan, r.mau_vai, r.kich_vai, r.kich_phim, r.mau_in,
       r.barcode, r.ma_chuyen, r.khu, r.dieu_phoi?.nguyen_nhan, r.dieu_phoi?.owner], search))
-    .sort(sapChiTiet),
+    .sort(sapChiTiet)
+    .map((r) => (toCtHopLe === TAT_CA ? r : dongTheoTo(r, toCtHopLe))),
   [items, trangThai, toCtHopLe, chiQuaHan, search, homNay]);
   const soTrang = Math.max(1, Math.ceil(chiTiet.length / MOI_TRANG));
   const trangHopLe = Math.min(trang, soTrang);
@@ -336,6 +372,7 @@ export default function BaoCaoTongFinishPage() {
     }
   };
 
+  const moTaPo = po.bat ? `chỉ ${po.ds.length} PO theo dõi` : '';
   const doExcel = async () => {
     if (!data) return;
     setDangXuat(true);
@@ -343,7 +380,7 @@ export default function BaoCaoTongFinishPage() {
       await exportBaoCaoTongFinish({
         tu, den, homNay, cheDo, theoTo, theoKh, tenToKh: toKhHopLe === TAT_CA ? 'TẤT CẢ TỔ' : `TỔ ${tenTo(toKhHopLe)}`,
         tram, nhanTram: chieuTram === 'KH' ? 'Khách hàng' : 'Tổ', chiTiet,
-        moTaLoc: [TRANG_THAI.find((x) => x.v === trangThai)?.label,
+        moTaLoc: [moTaPo, TRANG_THAI.find((x) => x.v === trangThai)?.label,
           toCtHopLe !== TAT_CA ? `tổ ${tenTo(toCtHopLe)}` : '', chiQuaHan ? 'chỉ quá hạn / đến hạn' : '', search && `tìm: ${search}`]
           .filter(Boolean).join(' · '),
       });
@@ -362,6 +399,13 @@ export default function BaoCaoTongFinishPage() {
       <Toolbar title="Báo cáo tổng finish" search={search} onSearch={setSearch}
         searchPlaceholder="Tìm (bảng chi tiết): khách, PO, mã hàng, code phần, màu, owner...">
         <ChonNut ds={CHE_DO} value={cheDo} onChange={setCheDo} />
+        {po.ds.length > 0 && (
+          <ChonNut ds={[{ v: 'TAT_CA', label: 'Mọi PO' }, { v: 'PO', label: `Chỉ PO theo dõi (${po.ds.length})` }]}
+            value={po.bat ? 'PO' : 'TAT_CA'} onChange={(v) => po.setBat(v === 'PO')} />
+        )}
+        <Button chiXemOk variant={po.bat ? 'primary' : 'secondary'} icon="filter" onClick={() => setMoPo(true)}>
+          {po.ds.length ? 'Sửa PO theo dõi' : 'PO cần theo dõi'}
+        </Button>
         <ChonNut ds={NHANH} value={nhanhDangChon} onChange={(v) => setKhoang(NHANH.find((n) => n.v === v).tinh(homNay))} />
         <div className="w-60"><DateRangePicker value={khoang} onChange={(v) => setKhoang(v?.from ? v : NHANH[0].tinh(homNay))} placeholder="Kỳ báo cáo" /></div>
         <Button chiXemOk variant="secondary" icon="download" onClick={doExcel} loading={dangXuat} disabled={!data || cuKhoang}>Excel</Button>
@@ -394,6 +438,14 @@ export default function BaoCaoTongFinishPage() {
               {' '}· finish theo 7 điều kiện · hạn hoàn tất = ngày cuối kiểm xong + 2 ngày · tổ theo từng đợt vải: C0 = đợt chưa có lệnh,
               từ Release 1 = tổ của chuyền (thực tế / kế hoạch) — phần in ở nhiều tổ được đếm ở mọi tổ, dòng Tổng không đếm trùng · bấm 1 số để xem chi tiết.
             </div>
+            {po.bat && (
+              <div className="flex flex-wrap items-center gap-2 rounded-card border border-primary/30 bg-primary-wash/40 px-3 py-2 text-xs text-ink">
+                <b className="font-semibold text-primary">Chỉ PO theo dõi:</b>
+                <span>{fmtNum(new Set(items.map((r) => r.ma_don_hang)).size)} / {fmtNum(po.ds.length)} PO có trong kỳ · {fmtNum(items.length)} phần in</span>
+                <span className="min-w-0 flex-1 truncate text-ink-soft" title={po.ds.join(', ')}>{po.ds.join(', ')}</span>
+                <button type="button" onClick={() => po.setBat(false)} className="font-medium text-primary hover:underline">Xem mọi PO</button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <OSo icon="package" nhan="Tổng phần in" giaTri={fmtNum(t.tong.phan)} tone="primary"
                 phu={`${fmtNum(t.tong.po)} PO · ${fmtNum(t.tong.ma)} mã hàng · SL ${fmtNum(t.tong.sl)}`} onClick={() => bamSo({ loai: 'tong' })} />
@@ -451,7 +503,7 @@ export default function BaoCaoTongFinishPage() {
                   <tbody>
                     {dongTrang.length === 0 ? (
                       <tr><td colSpan={SO_COT_CT} className="px-4 py-8 text-center text-sm text-ink-soft">
-                        {search || chiQuaHan || toCtHopLe !== TAT_CA ? 'Không có dòng nào khớp bộ lọc'
+                        {search || chiQuaHan || po.bat || toCtHopLe !== TAT_CA ? 'Không có dòng nào khớp bộ lọc'
                           : trangThai === 'CHUA' ? 'Không còn phần in nào chưa finish' : 'Không có phần in nào'}
                       </td></tr>
                     ) : dongTrang.map((r, i) => (
@@ -473,6 +525,7 @@ export default function BaoCaoTongFinishPage() {
           </div>
         ) : null}
       </div>
+      <PoTheoDoiModal open={moPo} onClose={() => setMoPo(false)} ds={po.ds} onChange={po.setDs} items={itemsKy} />
       <LichSuDieuPhoiModal dong={dongLichSu} onClose={() => setDongLichSu(null)} tai={lichSuDieuPhoiFinish} />
       <ChiTietOModal o={oChon} onClose={() => setOChon(null)} cot={cotModal} tenFile="chi-tiet-finish" />
       <Toast toast={toast} />

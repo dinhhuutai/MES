@@ -7,7 +7,7 @@
 //   · `BangTram`     — bảng phần tồn theo các cột (trạm / lý do).
 //   · `ChiTietOModal`— bấm 1 số / thẻ ⇒ modal danh sách phần in của đúng ô đó (tìm · phân trang · Excel · bấm phần in xem đợt vải).
 // ─────────────────────────────────────────────────────────────────────────────
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '../../../components/common/Modal';
 import Icon from '../../../components/common/Icon';
 import Button from '../../../components/common/Button';
@@ -16,8 +16,27 @@ import exportPanelExcel from '../../../components/common/exportPanelExcel';
 import { fmtNum } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
 import { ChonBang } from '../../production/components/BangBaoCaoSanXuat';
+import useSocketReload from '../../../hooks/useSocketReload';
 import DotVaiPhanIn from './DotVaiPhanIn';
 import { moTaPhanIn } from '../utils/baoCaoTongFinish';
+
+// TẢI LẠI NGẦM THƯA (11/12/2026 — "báo cáo finish bị xoay"): 2 báo cáo tổng NẶNG mà xưởng bắn sự kiện liên tục ⇒ trước đây cứ
+//   2 s sau mỗi sự kiện là tải lại cả báo cáo (BE cũng phải tính lại) ⇒ trang tải mãi. Nay: sự kiện chỉ HẸN 1 lần tải ngầm, cách
+//   lần tải trước ≥ `khoangMs` (mặc định 60 s); đang có hẹn thì bỏ qua. Trả `danhDau()` — gọi ở đầu mỗi lần tải (kể cả tải tay)
+//   để tính khoảng cách.
+export function useTaiLaiNgamThua(events, taiNgam, khoangMs = 60000) {
+  const lanCuoi = useRef(0);
+  const hen = useRef(null);
+  const ref = useRef(taiNgam);
+  ref.current = taiNgam;
+  useEffect(() => () => clearTimeout(hen.current), []);
+  useSocketReload(events, () => {
+    if (hen.current) return;
+    const cho = Math.max(0, lanCuoi.current + khoangMs - Date.now());
+    hen.current = setTimeout(() => { hen.current = null; ref.current(); }, cho);
+  }, 2000);
+  return useCallback(() => { lanCuoi.current = Date.now(); }, []);
+}
 
 export const TAT_CA = '__ALL__';
 export const soO = (v) => (Number(v) ? fmtNum(v) : '-');
