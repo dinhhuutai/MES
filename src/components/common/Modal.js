@@ -23,7 +23,12 @@ const TOAN_MAN_DT = new Set(['lg', 'xl', 'full']);
 //   bỏ được lề + chiều cao desktop (style inline không có media query).
 // `gon` (26/11/2026 — Danh sách release SX: "cho cái bảng nhiều không gian hơn, màn hình nhỏ bảng ngắn quá") = lề đầu + lề
 //   thân HẸP hơn ⇒ bảng cao thêm. Mặc định `false` ⇒ mọi modal khác KHÔNG đổi.
-export default function Modal({ open, onClose, title, children, footer, size = 'md', canhTren = null, lapDay = false, gon = false }) {
+//
+// `chiDongBangNut` = bấm ra NGOÀI modal / phím Esc KHÔNG đóng, chỉ nút X (và nút ở chân modal) mới đóng. Dùng cho modal
+//   đang dồn dữ liệu chưa lưu (vd quét tem). Mặc định `false` ⇒ mọi modal khác KHÔNG đổi.
+const KHONG_LAM_GI = () => {};
+
+export default function Modal({ open, onClose, title, children, footer, size = 'md', canhTren = null, lapDay = false, gon = false, chiDongBangNut = false }) {
   const neoTren = canhTren != null;
   const toanMan = TOAN_MAN_DT.has(size) || lapDay;
   // Neo trên: trừ luôn khoảng cách trên + lề dưới khỏi chiều cao để hộp không tràn đáy.
@@ -33,7 +38,7 @@ export default function Modal({ open, onClose, title, children, footer, size = '
     ? (toanMan ? 'h-[100dvh] sm:h-[var(--modal-cao)]' : 'h-[var(--modal-cao)]')
     : (toanMan ? 'max-h-[100dvh] sm:max-h-[var(--modal-cao)]' : 'max-h-[92dvh] sm:max-h-[var(--modal-cao)]');
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-50">
+    <Dialog open={open} onClose={chiDongBangNut ? KHONG_LAM_GI : onClose} className="relative z-50">
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" aria-hidden="true" />
       <div style={bien}
         className={`fixed inset-0 flex justify-center ${toanMan ? 'p-0 sm:p-4' : 'p-3 sm:p-4'} ${neoTren ? 'items-start overflow-y-auto sm:pt-[var(--modal-tren)]' : 'items-center'}`}>

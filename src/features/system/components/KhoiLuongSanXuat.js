@@ -36,7 +36,7 @@ const MO_TA = {
   LOGO: '1 công đoạn Ép/Logo: qua Kỹ thuật + QA READY rồi mới vào Kế hoạch; release xong vào thẳng Chờ chạy (không Test Run).',
   KIENG_KHONG_EP: '1 công đoạn in kiếng (đã bỏ ép ủi) — như In thường nhưng tem in vẫn nhập loại / SL / hệ số kiếng.',
   KIENG_EP_IN: '3 công đoạn: in kiếng + ép ủi + in thường — 3 lệnh riêng, thứ tự không cố định. Đợt 4I = In kiếng (tem nhập kiếng, không KCS); '
-    + 'đợt khác (3I) = In thường + Ép (tem cả 2 đi KCS).',
+    + 'đợt khác (3I) = In thường + Ép (chỉ tem In thường đi KCS, tem ép không kiểm).',
 };
 
 export default function KhoiLuongSanXuat({ pin, dangLuu, onLuu, show, onXong, chuyen, users }) {

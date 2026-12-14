@@ -62,6 +62,7 @@ const HoSoKyThuatPage = taiLuoi(() => import('./features/technical-ready/pages/H
 const GomSetPage = taiLuoi(() => import('./features/technical-ready/pages/GomSetPage'));
 const TaoDotSanXuatPage = taiLuoi(() => import('./features/planning/pages/TaoDotSanXuatPage'));
 const CaiDatPage = taiLuoi(() => import('./features/planning/pages/CaiDatPage'));
+const KeHoachTuDongPage = taiLuoi(() => import('./features/planning/pages/KeHoachTuDongPage'));
 const Release1Page = taiLuoi(() => import('./features/planning/pages/Release1Page'));
 const Release2Page = taiLuoi(() => import('./features/planning/pages/Release2Page'));
 const ReplanPage = taiLuoi(() => import('./features/planning/pages/ReplanPage'));
@@ -116,6 +117,7 @@ const PAGES = {
   '/ky-thuat/gom-set': <GomSetPage />,
   '/ke-hoach/tao-dot-san-xuat': <TaoDotSanXuatPage />,
   '/ke-hoach/cai-dat': <CaiDatPage />,
+  '/ke-hoach/ke-hoach-tu-dong': <KeHoachTuDongPage />,
   '/ke-hoach/release-1': <Release1Page />,
   '/ke-hoach/release-2': <Release2Page />,
   '/ke-hoach/lap-lai': <ReplanPage />,

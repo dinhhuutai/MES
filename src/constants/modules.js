@@ -41,6 +41,8 @@ export const MODULES = [
     mau: 'bg-violet-50 text-violet-600',
     children: [
       { ten: 'Gom đợt vải', route: '/ke-hoach/tao-dot-san-xuat', perm: 'RELEASE1' },
+      // 13/12/2026 — lịch tự xếp khu Máy; quyền mig 142 (mới mở cho IT + quản trị).
+      { ten: 'Kế hoạch tự động', route: '/ke-hoach/ke-hoach-tu-dong', perm: 'KE_HOACH_TU_DONG' },
       { ten: 'Release 1', route: '/ke-hoach/release-1', perm: 'RELEASE1', siSo: 'KH_RELEASE1' },
       { ten: 'Release 2', route: '/ke-hoach/release-2', perm: 'RELEASE2', siSo: 'KH_RELEASE2' },
       { ten: 'Gia công', route: '/ke-hoach/gia-cong', perm: ['RELEASE1', 'RELEASE2'], siSo: 'KH_GIA_CONG' },

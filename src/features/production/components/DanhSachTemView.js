@@ -124,6 +124,7 @@ const tieuDeAnKcs = (r) => {
   // 07–08/12/2026: kiếng ủi chỉ KCS tem ép — vết `nguon` CONG_DOAN_DAU (lúc in) / script dọn tồn.
   // 11/12/2026: tem BTP trước không KCS, chỉ tem BTP cuối — vết `nguon` BTP_TRUOC (lúc in) / script dọn tồn.
   const boi = l.nguon === 'BTP_TRUOC' || /btp_truoc/.test(l.nguon || '') ? ' — tem BTP trước, chỉ kiểm tem BTP cuối'
+    : /ep_co_in_thuong/i.test(l.nguon || '') ? ' — tem ép (kiếng ủi có In thường), chỉ kiểm tem In thường'
     : l.nguon === 'CONG_DOAN_DAU' || /cong_doan_dau/.test(l.nguon || '') ? ' — tem in kiếng (kiếng ủi), chỉ tem ép đi KCS'
     : l.boi_ma_tem ? ` — tem ${l.boi_ma_tem}${l.cong_doan_boi ? ` (${l.cong_doan_boi === 'EP_UI' ? 'công đoạn ép' : 'công đoạn in'})` : ''} đã KCS cùng đợt vải` : '';
   return `Tem đang ẩn khỏi KCS${boi}. Bấm để mở lại cho tem vào KCS.`;
@@ -460,7 +461,7 @@ export default function DanhSachTemView({
     coQuyen: laAdmin,
     tieuDe: 'Mở lại tem vào KCS',
     moTa: (t) => <>Tem <b>{t.ma_tem}</b> · {fmtNum(t.so_luong)} pcs · {t.ma_lenh_san_xuat || ''}</>,
-    hauQua: 'Tem đang ẩn vì cùng đợt vải đã được kiểm ở công đoạn kia. Mở lại ⇒ tem (đã khô) lên màn KCS để kiểm riêng, và không bị ẩn lại nữa.',
+    hauQua: 'Tem đang ẩn vì hàng được kiểm ở tem của công đoạn kia. Mở lại ⇒ tem (đã khô) lên màn KCS để kiểm riêng, và không bị ẩn lại nữa.',
     nhanNut: 'Mở lại KCS',
     baoXong: (t) => `Đã mở lại tem ${t.ma_tem} vào KCS`,
     sauKhiHuy: () => load(),

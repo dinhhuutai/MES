@@ -142,6 +142,11 @@ export default function ScanCollectModal({
   //     dòng đang tích, không thì chỉ dòng đó. Hàm tự `preventDefault()` nếu thay menu trình duyệt.
   //   · `sessionPhu`: node vẽ BÊN TRONG modal (vd menu chuột phải — vẽ ngoài panel thì bấm vào là Headless UI đóng modal).
   sessionChon = false, sessionNut, onSessionContextMenu, sessionPhu,
+  // Bấm ra ngoài / Esc KHÔNG đóng modal (chỉ nút X, nút Đóng) — bật ở 2 modal tích tem giao để lỡ tay không mất tem đã quét.
+  chiDongBangNut = false,
+  // NGĂN THỨ HAI của modal: `{ nhanQuet, nhan, node }` ⇒ đầu modal có 2 nút chuyển (phần quét / `node`). Đang ở ngăn phụ thì
+  //   KHÔNG quét (tắt camera + bộ bắt phím) và ẩn nút Xác nhận; tem đã quét vẫn giữ. Không truyền ⇒ modal như cũ.
+  nganPhu = null,
 }) {
   // ⚠⚠ 2 CHẾ ĐỘ TÁCH RIÊNG (chốt 2026-07-30) — 'qr' | 'barcode'. Trước đây camera quét CHUNG QR + 1D
   // trong cùng một vòng nên **QR rất khó "qua"** (thực tế iPhone quét mãi không ra QR, còn reader 1D
@@ -159,6 +164,8 @@ export default function ScanCollectModal({
   //   không có `getBarcodes` — đòi thêm điều kiện đó thì nó không bao giờ vào được chế độ đầu đọc.
   //   ⚠ READY vốn truyền CẢ HAI prop nên bỏ điều kiện này KHÔNG đổi hành vi màn đó.
   const usbMode = mode === 'barcode' && usbBarcode && !IS_TOUCH;
+  const [moNganPhu, setMoNganPhu] = useState(false);
+  const oNganPhu = !!nganPhu && moNganPhu;
   const camMode = !usbMode; // luôn có camera, trừ khi đang dùng đầu đọc USB
   const [log, setLog] = useState([]);       // feedback tạm (không tìm thấy / lỗi)
   const [session, setSession] = useState([]); // immediate: đã xác nhận phiên này (có nút Hủy)
@@ -191,7 +198,7 @@ export default function ScanCollectModal({
 
   useEffect(() => {
     if (open) {
-      setLog([]); setSession([]); setManual(''); setChonPhien(new Set());
+      setLog([]); setSession([]); setManual(''); setChonPhien(new Set()); setMoNganPhu(false);
       recentRef.current = new Map();
       notFoundRef.current = new Map(); // mở lại modal = tra lại (danh sách đã tải mới)
       thuTuRef.current = new Map(); demQuetRef.current = 0; // phiên quét mới → xếp lại từ đầu
@@ -415,7 +422,7 @@ export default function ScanCollectModal({
   // BẮT PHÍM đầu đọc mã vạch toàn cục (không cần ô nhập): buffer ký tự, xử lý khi Enter hoặc khi ngừng gõ 120ms.
   // Bỏ qua khi đang gõ trong 1 field (INPUT/TEXTAREA/SELECT — vd ô "Người test") để không nuốt phím.
   useEffect(() => {
-    if (!open || !usbMode) return undefined;
+    if (!open || !usbMode || oNganPhu) return undefined;
     const b = bufRef.current; // object ổn định (không reassign) — dùng chung cho flush/onKey/cleanup
     const flush = () => {
       const code = b.s; b.s = '';
@@ -441,7 +448,7 @@ export default function ScanCollectModal({
     };
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); if (b.timer) clearTimeout(b.timer); };
-  }, [open, usbMode, processScan]);
+  }, [open, usbMode, oNganPhu, processScan]);
 
   // ─── TỰ ĐẶT CON TRỎ VÀO Ô NHẬP (opt-in `tuFocusONhap`, chỉ ở chế độ đầu đọc USB) ───────────────
   // ⚠ CALLBACK REF chứ không `useRef`: Modal chạy trên Headless UI Portal nên lần render đầu sau khi
@@ -516,11 +523,11 @@ export default function ScanCollectModal({
     : selectedRows;
 
   return (
-    <Modal open={open} onClose={handleClose} title={title} size={size} canhTren={canhTren}
+    <Modal open={open} onClose={handleClose} title={title} size={size} canhTren={canhTren} chiDongBangNut={chiDongBangNut}
       footer={(
         <>
           <Button variant="ghost" chiXemOk onClick={handleClose}>Đóng</Button>
-          {!immediate && onConfirm && (
+          {!immediate && onConfirm && !oNganPhu && (
             <Button onClick={onConfirm} disabled={selectedRows.length === 0} icon="check">
               {confirmLabel} ({selectedRows.length})
             </Button>
@@ -528,6 +535,16 @@ export default function ScanCollectModal({
         </>
       )}
     >
+      {nganPhu && (
+        <div className="mb-3 flex gap-1 rounded-control bg-surface-muted p-1">
+          {[[false, nganPhu.nhanQuet || 'Quét mã'], [true, nganPhu.nhan]].map(([v, nhan]) => (
+            <button key={String(v)} type="button" aria-pressed={oNganPhu === v} onClick={() => setMoNganPhu(v)}
+              className={`flex-1 rounded-[10px] px-3 py-2 text-sm font-semibold transition ${
+                oNganPhu === v ? 'bg-surface text-primary shadow-card' : 'text-ink-soft hover:text-ink'}`}>{nhan}</button>
+          ))}
+        </div>
+      )}
+      {oNganPhu ? nganPhu.node : (
       <div className="space-y-3">
         {help && <p className="rounded-control bg-surface-muted px-3 py-2 text-xs text-ink-soft">{help}</p>}
         {renderHeader}
@@ -707,7 +724,7 @@ export default function ScanCollectModal({
             <div className="flex items-center justify-between border-b border-line bg-surface-muted px-3 py-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Đã chọn ({selectedRows.length})</span>
               {selectedRows.length > 0 && (
-                <button type="button" onClick={() => selectedRows.forEach((r) => onToggle(r))}
+                <button type="button" onClick={() => { selectedRows.forEach((r) => onToggle(r)); datConTro(); }}
                   className="text-xs font-medium text-danger hover:underline">Bỏ hết</button>
               )}
             </div>
@@ -737,7 +754,9 @@ export default function ScanCollectModal({
                           {rowAction.icon && <Icon name={rowAction.icon} size={12} className="mr-1 inline" />}{rowAction.label}
                         </button>
                       )}
-                      <button type="button" onClick={() => onToggle(r)} aria-label="Bỏ chọn"
+                      {/* Bỏ 1 dòng quét nhầm; xong trả con trỏ về ô nhập để quét tiếp. */}
+                      <button type="button" onClick={() => { onToggle(r); datConTro(); }}
+                        aria-label={`Bỏ ${primaryLabel(r)} khỏi danh sách`} title="Bỏ khỏi danh sách"
                         className="rounded-control p-1 text-ink-soft hover:bg-surface-muted hover:text-danger">
                         <Icon name="trash-2" size={15} />
                       </button>
@@ -751,6 +770,7 @@ export default function ScanCollectModal({
         )}
         {sessionPhu}
       </div>
+      )}
     </Modal>
   );
 }

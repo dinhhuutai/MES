@@ -20,9 +20,9 @@ import {
 } from '../../../services/productionService';
 import {
   COT_DS_RELEASE_SX, COT_NHAT_KY_IN, LOC_DS_RELEASE, tieuDeNhom, locDsRelease, tongDsRelease, tongNhatKy, dongTongNhatKy, dongTongDsRelease, tongDong, clDong,
-  ganTruongLoc, chuoiTim, COT_TONG_CHUYEN, tongTheoChuyen, maChuyenKhDong, kiemTraInBs,
+  ganTruongLoc, chuoiTim, COT_TONG_CHUYEN, tongTheoChuyen, maChuyenKhDong, kiemTraInBs, demChipRelease,
 } from '../utils/dsReleaseSx';
-import { LOAI_TABS, demChip, hopChipChuyen, nhanChip } from '../../../utils/khuChuyen';
+import { LOAI_TABS, hopChipChuyen, nhanChip } from '../../../utils/khuChuyen';
 import exportDsReleaseSx from '../utils/exportDsReleaseSx';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -149,12 +149,14 @@ export default function DsReleaseSxModal({ open, onClose }) {
 
   // Ô tìm + bộ lọc trường — áp chung 2 chế độ; số trên chip tính SAU tìm/lọc (chip không tự áp chính nó).
   const nguon = nhatKy ? tems : items;
-  const daLoc = useMemo(() => {
+  const locTim = useCallback((ds) => {
     const t = tim.trim();
-    const quaTim = t ? nguon.filter((r) => khopTungTu(chuoiTim(r), t)) : nguon;
-    return filterRows(quaTim, loc, LOC_DS_RELEASE);
-  }, [nguon, tim, loc]);
-  const rows = useMemo(() => locDsRelease(daLoc, chip, them), [daLoc, chip, them]);
+    return filterRows(t ? ds.filter((r) => khopTungTu(chuoiTim(r), t)) : ds, loc, LOC_DS_RELEASE);
+  }, [tim, loc]);
+  const daLoc = useMemo(() => locTim(nguon), [locTim, nguon]);
+  // Xem 1 khu ⇒ lệnh in ở nhiều chuyền chỉ tính phần in của chuyền thuộc khu (`locDsRelease`); dòng vừa tách lọc lại 1 lần.
+  const conKhop = useCallback((r) => locTim([r]).length > 0, [locTim]);
+  const rows = useMemo(() => locDsRelease(daLoc, chip, them, conKhop), [daLoc, chip, them, conKhop]);
   // `items` = mọi dòng đã tải ⇒ đếm "có in" theo lệnh kể cả khi dòng đầu của lệnh (mang SL IN) bị chip / lọc giấu.
   const tong = useMemo(() => tongDsRelease(rows, items), [rows, items]);
   const tongNk = useMemo(() => tongNhatKy(rows), [rows]);
@@ -162,7 +164,7 @@ export default function DsReleaseSxModal({ open, onClose }) {
   const dongTong = useMemo(() => (nhatKy ? dongTongNhatKy(rows) : dongTongDsRelease(rows)), [nhatKy, rows]);
   // Bảng Tổng theo chuyền — cùng hàm với sheet 2 của Excel.
   const bangChuyen = useMemo(() => (theoChuyen ? tongTheoChuyen(rows) : null), [theoChuyen, rows]);
-  const counts = useMemo(() => demChip(daLoc), [daLoc]);
+  const counts = useMemo(() => demChipRelease(daLoc, LOAI_TABS, conKhop), [daLoc, conKhop]);
   const soLoc = Object.values(loc).filter(Boolean).length;
   const cols = nhatKy ? COT_NHAT_KY_IN : COT_DS_RELEASE_SX;
   // Chuyền chọn thêm được = chuyền KHÔNG thuộc chip đang xem và chưa thêm.
@@ -195,6 +197,8 @@ export default function DsReleaseSxModal({ open, onClose }) {
   const th = 'border border-line bg-[#e2efda] px-1.5 py-1 text-[11px] font-semibold text-ink dark:bg-emerald-950/40';
   const o = (c, r) => {
     if (nhatKy) { const v = c.value(r); return c.num && typeof v === 'number' ? fmtNum(v) : v; }
+    // Dòng phần in của khu khác: DM+TEST nhập ở dòng chính của lệnh (lưu theo lệnh × phần in) ⇒ ở đây để trống.
+    if (c.key === 'dm_test' && r._phan_khu) return '';
     if (c.key === 'dm_test') return <ONhap giaTri={r.dm_test} kieu="so" khoa={!ghiDuoc} onLuu={(v) => luuDong(r, 'dmTest', v)} />;
     if (c.key === 'ghi_chu') return <ONhap giaTri={r.ghi_chu_sx} khoa={!ghiDuoc} onLuu={(v) => luuDong(r, 'ghiChu', v)} />;
     const v = c.value(r);

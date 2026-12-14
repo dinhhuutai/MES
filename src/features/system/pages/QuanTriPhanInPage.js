@@ -153,6 +153,7 @@ export default function QuanTriPhanInPage() {
       const d = r.data || {};
       show(`Đã đổi luồng sản xuất${d.so_lenh_doi ? ` · đánh lại công đoạn đầu ${d.so_lenh_doi} lệnh` : ''}`
         + `${d.so_tem_nha_kcs ? ` · ${d.so_tem_nha_kcs} tem chờ công đoạn sau vào KCS` : ''}`
+        + `${d.so_tem_an_kcs ? ` · ${d.so_tem_an_kcs} tem ẩn khỏi KCS` : ''}`
         + `${(d.lenh_da_in_tem_giu || []).length ? ` · giữ nguyên lệnh đã in tem: ${d.lenh_da_in_tem_giu.join(', ')}` : ''}`);
       await tai(chon, true);
       return true;

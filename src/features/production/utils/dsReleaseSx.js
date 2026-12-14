@@ -12,7 +12,10 @@ const so = (v) => (v == null || v === '' ? 0 : Number(v) || 0);
 // ⚠ Danh sách theo NGÀY CA của tem (ca trước / ca sau) ⇒ SL IN chỉ là tem TRONG kỳ; lệnh đã in một phần TRƯỚC kỳ thì CL cộng thêm
 //   phần đó (`sl_in_truoc_lenh`, backend) ⇒ CL vẫn là "còn thiếu / dư của lệnh". Lệnh in trọn trong kỳ = công thức tờ mẫu.
 export const tongDong = (r) => so(r.sl_in) + so(r.vai_hu) + so(r.vai_thieu) + so(r.dm_test);
-export const clDong = (r) => tongDong(r) + so(r.sl_in_truoc_lenh) - slReleaseDong(r);
+// ⚠ Đang xem 1 KHU mà lệnh in cả ở chuyền ngoài khu (`dongTheoKhu`): dòng chính chỉ còn SL IN trong khu ⇒ CL cộng lại phần in
+//   ngoài khu (`_in_khu_khac`); dòng PHẦN IN tách ra cho khu kia (`_phan_khu`) không mang release ⇒ không có CL.
+export const clDong = (r) => (r._phan_khu ? 0
+  : tongDong(r) + so(r.sl_in_truoc_lenh) + so(r._in_khu_khac) - slReleaseDong(r));
 
 // CỘT "SL RELEASE" = SL ĐÃ IN CỦA LỆNH TRONG KỲ đang xem (người dùng chốt: danh sách theo ngày thì SL release là số in của
 //   ngày, không phải SL release cả lệnh — lệnh in nhiều ngày cứ hiện nguyên SL release mỗi ngày). Mức LỆNH như `sl_in` (tem không
@@ -26,8 +29,10 @@ export const COT_DS_RELEASE_SX = [
   // Chuyền IN THẬT của tem trong kỳ (backend `dsReleaseSx` — 26/11/2026); khác kế hoạch ⇒ rê chuột thấy chuyền kế hoạch.
   {
     key: 'chuyen', header: 'Chuyền', width: 9, value: maChuyenIn,
-    tip: (r) => (r.ma_chuyen_kh
-      ? `In ở ${maChuyenIn(r)} — kế hoạch ${maChuyenKhDong(r)} (đổi chuyền khi chạy)` : maChuyenIn(r)),
+    tip: (r) => [
+      r.ma_chuyen_kh ? `In ở ${maChuyenIn(r)} — kế hoạch ${maChuyenKhDong(r)} (đổi chuyền khi chạy)` : maChuyenIn(r),
+      chuThichKhu(r),
+    ].filter(Boolean).join(' · '),
   },
   { key: 'kh', header: 'KH', width: 12, value: (r) => r.ten_khach_hang || '' },
   { key: 'po', header: 'PO', width: 16, value: tuChecklist('po') },
@@ -48,7 +53,8 @@ export const COT_DS_RELEASE_SX = [
   { key: 'sl_da_in', header: 'SL ĐÃ IN', width: 8, num: true, value: (r) => so(r.sl_da_in_truoc), ht: (r) => so(r.sl_da_in_ht) },
   { key: 'sl_da_giao', header: 'SL ĐÃ GIAO', width: 8, num: true, value: (r) => so(r.sl_da_giao_pin), ht: (r) => so(r.sl_da_giao_ht) },
   { key: 'sl_release', header: 'SL RELEASE', width: 9, num: true, value: (r) => slReleaseNgayDong(r) ?? '',
-    tip: (r) => `SL in của lệnh trong kỳ · SL release cả lệnh (phần in này): ${slReleaseDong(r)}` },
+    tip: (r) => (r._phan_khu ? chuThichKhu(r)
+      : `SL in của lệnh trong kỳ · SL release cả lệnh (phần in này): ${slReleaseDong(r)}${r._in_khu_khac ? ` · ${chuThichKhu(r)}` : ''}`) },
   { key: 'gio_bd', header: 'GIỜ BD', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_bd') },
   { key: 'gio_kt', header: 'GIỜ KT', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_kt') },
   // Hạn hoàn thành = NGÀY IN TEM THỰC TẾ (ngày SX theo mã ngày ca của tem cuối lệnh in trong kỳ — BE `ngay_in_xong`), KHÁC cột
@@ -93,13 +99,80 @@ export function tieuDeNhom(cols = COT_DS_RELEASE_SX) {
   return out;
 }
 
-// Dòng hiện = chip khu (`hopChipChuyen`) HOẶC chuyền được thêm (`themMa` = mã chuyền gốc) · xếp theo chuyền như BE.
-// `locThem(r)` (26/10/2026) = ô tìm + bộ lọc trường của modal — áp SAU chip, STT đánh lại trên tập còn lại.
+// ⚠⚠ LỆNH IN Ở NHIỀU CHUYỀN THUỘC KHU KHÁC NHAU (14/12/2026, người dùng: "sao M4 lại nhảy vào khu bàn"): BE trả 1 dòng / lệnh
+//   ở chuyền in nhiều nhất ⇒ lọc nguyên dòng thì khu này ôm số in của khu kia. Xem 1 khu ⇒ SL IN / BS của dòng CHỈ còn phần
+//   các chuyền thuộc khu đó (`thuoc`):
+//   · chuyền của dòng thuộc khu ⇒ giữ dòng (release, vải hư / thiếu, DM+TEST nguyên), phần in ngoài khu dời vào `_in_khu_khac`;
+//   · chuyền của dòng ngoài khu nhưng có in trong khu ⇒ dòng `_phan_khu`: chuyền in nhiều nhất TRONG khu + phần in của khu;
+//     release, vải hư / thiếu, DM+TEST = 0 vì đã tính ở dòng chính bên khu kia (cộng các khu không bị đếm 2 lần).
+//   "Tất cả" = mọi chuyền đều thuộc ⇒ dòng nguyên như BE. Trả null = dòng không thuộc khu.
+function dongTheoKhu(r, thuoc) {
+  const chinh = thuoc(r);
+  const ds = Array.isArray(r.in_theo_chuyen) ? r.in_theo_chuyen : [];
+  const trong = ds.filter(thuoc);
+  if (trong.length === ds.length) return chinh || ds.length ? r : null;
+  const tongCua = (l, k) => l.reduce((a, x) => a + so(x[k]), 0);
+  if (chinh) {
+    const ngoai = ds.filter((x) => !thuoc(x));
+    return {
+      ...r,
+      sl_in: so(r.sl_in) - tongCua(ngoai, 'sl_in'),
+      sl_in_bs_cty: so(r.sl_in_bs_cty) - tongCua(ngoai, 'bs_cty'),
+      sl_in_bs_khach: so(r.sl_in_bs_khach) - tongCua(ngoai, 'bs_khach'),
+      in_theo_chuyen: trong.length > 1 ? trong : null,
+      _in_khu_khac: tongCua(ngoai, 'sl_in'),
+      _chuyen_khac: ngoai.map(maChuyenIn).join(', '),
+    };
+  }
+  if (!trong.length) return null;
+  const c = trong.reduce((a, x) => (so(x.sl_in) > so(a.sl_in) ? x : a));
+  // Chuyền KẾ HOẠCH của lệnh = `*_kh` nếu dòng đã đổi chuyền, không thì chính chuyền của dòng.
+  const kh = r.ma_chuyen_kh
+    ? { ma_chuyen_kh: r.ma_chuyen_kh, ten_chuyen_kh: r.ten_chuyen_kh, ma_loai_chuyen_kh: r.ma_loai_chuyen_kh }
+    : { ma_chuyen_kh: r.ma_chuyen, ten_chuyen_kh: r.ten_chuyen, ma_loai_chuyen_kh: r.ma_loai_chuyen };
+  return {
+    ...r,
+    ma_chuyen: c.ma_chuyen, ten_chuyen: c.ten_chuyen, ma_loai_chuyen: c.ma_loai_chuyen,
+    ...(kh.ma_chuyen_kh === c.ma_chuyen ? { ma_chuyen_kh: null, ten_chuyen_kh: null, ma_loai_chuyen_kh: null } : kh),
+    sl_in: tongCua(trong, 'sl_in'), sl_in_bs_cty: tongCua(trong, 'bs_cty'), sl_in_bs_khach: tongCua(trong, 'bs_khach'),
+    in_theo_chuyen: trong.length > 1 ? trong : null,
+    sl_release_phan: 0, sl_release_bs: 0, sl_in_truoc_lenh: 0, vai_hu: 0, vai_thieu: 0, dm_test: null,
+    _phan_khu: true, _chuyen_khac: maChuyenIn(r),
+  };
+}
+// Chú thích ô Chuyền / SL RELEASE của dòng đã tách theo khu ('' nếu không tách).
+function chuThichKhu(r) {
+  if (r._phan_khu) return `Chỉ phần in ở khu này — release, vải hư / thiếu, DM+TEST của lệnh tính ở dòng chuyền ${r._chuyen_khac}`;
+  return r._in_khu_khac ? `Lệnh còn in ${r._in_khu_khac} ở ${r._chuyen_khac} (ngoài khu đang xem)` : '';
+}
+
+// Dòng hiện = chip khu (`hopChipChuyen`) HOẶC chuyền được thêm (`themMa` = mã chuyền gốc), số in theo đúng khu (`dongTheoKhu`)
+//   · xếp theo chuyền như BE. `items` đã qua ô tìm + bộ lọc của modal; `locThem(r)` = chính bộ lọc đó, chỉ áp LẠI cho dòng vừa
+//   tách (vd lọc Chuyền = M4 ở Bàn khu B: dòng gốc khớp nhờ phần in M4, sau khi tách chỉ còn 12A ⇒ bỏ). STT đánh lại.
 export function locDsRelease(items, chip, themMa = [], locThem = null) {
   const them = new Set(themMa);
-  return (items || []).filter((r) => (hopChipChuyen(r, chip) || them.has(r.ma_chuyen)) && (!locThem || locThem(r)))
-    .map((r, i) => ({ ...r, _stt: i + 1 }));
+  const thuoc = (x) => hopChipChuyen(x, chip) || them.has(x.ma_chuyen);
+  const out = [];
+  const phanKhu = [];
+  (items || []).forEach((r) => {
+    const d = dongTheoKhu(r, thuoc);
+    if (!d) return;
+    const x = d === r ? r : ganTruongLoc(d);
+    if (d !== r && locThem && !locThem(x)) return;
+    (x._phan_khu ? phanKhu : out).push(x);
+  });
+  // Dòng phần in đổi chuyền ⇒ chen vào cuối nhóm chuyền của nó (chưa có nhóm ⇒ theo thứ tự tên chuyền).
+  phanKhu.forEach((x) => {
+    let vt = out.reduce((a, r, i) => (r.ma_chuyen === x.ma_chuyen ? i + 1 : a), -1);
+    if (vt < 0) vt = out.findIndex((r) => String(r.ten_chuyen || '').localeCompare(String(x.ten_chuyen || ''), 'vi') > 0);
+    out.splice(vt < 0 ? out.length : vt, 0, x);
+  });
+  return out.map((r, i) => ({ ...r, _stt: i + 1 }));
 }
+// Số dòng của từng chip — lệnh in ở 2 khu đếm ở CẢ 2 chip (khớp số dòng khi bấm chip; "Tất cả" vẫn 1 dòng).
+export const demChipRelease = (items, tabs, locThem = null) => Object.fromEntries(
+  tabs.map((t) => [t.v, locDsRelease(items, t.v, [], locThem).length])
+);
 
 // ─── BỘ LỌC (26/10/2026, người dùng: "cho thêm bộ lọc, lọc theo code phần") ─────────────────────────────────────
 // Dùng chung 2 chế độ (Danh sách release · Nhật ký in) — `col` = tên thuộc tính hàng của CẢ HAI nguồn (`filterRows`).
@@ -114,10 +187,12 @@ export const LOC_DS_RELEASE = [
   { key: 'lenh', label: 'Mã lệnh SX', col: 'ma_lenh_san_xuat' },
 ];
 // Trường gộp cho bộ lọc + ô tìm (gắn 1 lần lúc tải).
+// `_chuyen` gồm MỌI chuyền lệnh có in trong kỳ (`in_theo_chuyen`) ⇒ tìm / lọc chuyền nào cũng ra lệnh in ở đó.
 export const ganTruongLoc = (r) => ({
   ...r,
   _don_po: [r.ma_don_hang, r.so_po].filter(Boolean).join(' '),
-  _chuyen: [maChuyenIn(r), r.ma_chuyen, r.ten_chuyen].filter(Boolean).join(' '),
+  _chuyen: [...new Set([r, ...(Array.isArray(r.in_theo_chuyen) ? r.in_theo_chuyen : [])]
+    .flatMap((x) => [maChuyenIn(x), x.ma_chuyen, x.ten_chuyen]))].filter(Boolean).join(' '),
   _tho: [r.tho_in, r.tho_in_kh].filter(Boolean).join(' '),
 });
 // Chuỗi cho ô tìm chung (code phần · mã tem · mã lệnh · khách · đơn · mã hàng · màu · kích).
@@ -260,7 +335,8 @@ export const COT_TONG_CHUYEN = [
 ];
 // ⚠ Chuyền của dòng = chuyền IN THẬT của tem trong kỳ (backend, 26/11/2026 — ca bổ sung cộng vào lệnh M3 / M7 rồi đổi chuyền
 //   in ở 1A1B). Lệnh in ở NHIỀU chuyền trong kỳ ⇒ dòng đầu mang `in_theo_chuyen` ⇒ số IN / BS chia về đúng từng chuyền (phần
-//   lệch còn lại về chuyền của dòng); số RELEASE vẫn theo chuyền của dòng.
+//   lệch còn lại về chuyền của dòng); số RELEASE vẫn theo chuyền của dòng. Xem 1 khu ⇒ `rows` đã qua `dongTheoKhu` nên bảng chỉ
+//   còn chuyền của khu đó.
 export function tongTheoChuyen(rows) {
   const nhom = new Map();
   const lay = (k) => {

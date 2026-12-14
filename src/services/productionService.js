@@ -66,6 +66,9 @@ export const getNhatKyKiemHang = (tuNgay, denNgay) =>
 // Báo cáo sửa hàng (09/10/2026) — kết quả sửa · kiểm hàng sửa · tồn sửa · nghẽn theo dây chuyền, khoảng ngày SX.
 export const getBaoCaoSuaHang = (tuNgay, denNgay) =>
   client.get('/production/bao-cao-sua-hang', { params: { tuNgay, denNgay } });
+// Nhật ký kiểm hàng sửa — 1 dòng / tem (xác nhận sửa trong kỳ + tồn chưa xác nhận sửa), cho tờ Excel cùng tên.
+export const getNhatKyKiemHangSua = (tuNgay, denNgay) =>
+  client.get('/production/nhat-ky-kiem-hang-sua', { params: { tuNgay, denNgay } });
 // Báo cáo phân loại lỗi (11/10/2026) — mã lỗi × dây chuyền/chuyền/thợ in/khách hàng (sửa · hủy · % lỗi).
 export const getBaoCaoPhanLoaiLoi = (tuNgay, denNgay) =>
   client.get('/production/bao-cao-phan-loai-loi', { params: { tuNgay, denNgay } });

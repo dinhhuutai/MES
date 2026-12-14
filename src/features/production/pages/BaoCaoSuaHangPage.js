@@ -10,7 +10,7 @@ import Spinner from '../../../components/common/Spinner';
 import Toast from '../../../components/common/Toast';
 import useToast from '../../../hooks/useToast';
 import useSocketReload from '../../../hooks/useSocketReload';
-import { getBaoCaoSuaHang } from '../../../services/productionService';
+import { getBaoCaoSuaHang, getNhatKyKiemHangSua } from '../../../services/productionService';
 import { ngayLocalISO, fmtNum } from '../../../utils/format';
 import { khopNhieu, chuanTuKhoa } from '../../../utils/timKiem';
 import exportBaoCaoSuaHang from '../utils/exportBaoCaoSuaHang';
@@ -27,7 +27,7 @@ import {
 // 06:00→06:00, dựng chờ sửa theo sự kiện, MES ghi sửa 1 bước ⇒ khối kiểm không có tồn/chưa kiểm) ở backend
 // `utils/baoCaoSuaHang.js`.
 //   · Bấm dòng dây chuyền = mở/đóng các chuyền; bấm tên dây chuyền/chuyền = lọc chi tiết bên dưới.
-//   · Ô tìm chỉ lọc bảng chi tiết. Excel = bảng dây chuyền + chi tiết ĐANG HIỆN.
+//   · Ô tìm chỉ lọc bảng chi tiết. Excel = Nhật ký kiểm hàng sửa (khuôn ERP) + bảng dây chuyền + chi tiết ĐANG HIỆN.
 //   · Khoảng ngày chứa hôm nay ⇒ nghe socket, tải ngầm.
 // ⚠ 11/10/2026 — CHIỀU XEM của bảng tổng hợp: Dây chuyền (khuôn tờ xưởng) · Chuyền · Khách hàng · Thợ in · Chi tiết
 //   phần in (chuyền × code phần) + BỘ CHỌN CHUYỀN. Chọn chuyền ⇒ số tổng, bảng tổng hợp lẫn chi tiết tính lại trên
@@ -464,8 +464,11 @@ export default function BaoCaoSuaHangPage() {
     if (!data) return;
     setDangXuat(true);
     try {
+      // Tờ đầu = Nhật ký kiểm hàng sửa (khuôn ERP), lọc đúng như danh sách đang xem.
+      const nk = await getNhatKyKiemHangSua(tu, den);
+      const nhatKy = locChuyen((nk.data && nk.data.items) || [], chonHopLe).filter(hopLoc);
       await exportBaoCaoSuaHang({ ...data, ...bangDayChuyen }, {
-        tems: temLoc, luot: luotLoc,
+        tems: temLoc, luot: luotLoc, nhatKy,
         moTaLoc: [chonHopLe.length ? `chuyền: ${chonHopLe.join(', ')}` : '', nhanLoc, search && `tìm: ${search}`].filter(Boolean).join(' · '),
         // Bảng tổng hợp theo chiều đang xem ⇒ thêm 1 sheet (cột thông tin = đúng cột đang hiện).
         bangChieu: chieu === 'DC' ? null : { ten: chieuDang.label, cot: cotChieu, rows: bangChieu, tong: tongGoc },

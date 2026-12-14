@@ -33,6 +33,7 @@ import HanGiaoCell from '../../../components/common/HanGiaoCell';
 import exportPanelExcel from '../../../components/common/exportPanelExcel';
 import GiaoHangPanel from '../components/GiaoHangPanel';
 import TonKcsModal from '../components/TonKcsModal';
+import TemDaTichChuaGiao from '../components/TemDaTichChuaGiao';
 import exportBaoCaoGiaoHang from '../utils/exportBaoCaoGiaoHang';
 import { printPhieuGiao, laHangRcs, klgSo } from '../utils/printPhieuGiao';
 import TemJourneyPanel from '../../../components/common/TemJourneyPanel';
@@ -755,7 +756,12 @@ export default function GiaoHangPage() {
         //   lỗi đã mắc 09/09/2026 (chỉ sửa TichGiaoPage nên màn này vẫn đòi mở camera).
         //   Máy tính → đầu đọc mã vạch (không dựng camera) · điện thoại → camera · mặc định mã vạch ·
         //   con trỏ nằm sẵn trong ô và tự về ô sau mỗi lần quét (giống quét mã vạch ở READY kỹ thuật).
-        usbBarcode cheDoMacDinh="barcode" tuFocusONhap thuTuQuet
+        usbBarcode cheDoMacDinh="barcode" tuFocusONhap thuTuQuet chiDongBangNut
+        // Tem đã tích lộn mà chưa giao: hủy tích ngay trong modal ⇒ tem về lại Chờ GN tích.
+        nganPhu={{
+          nhanQuet: 'Quét / tích tem', nhan: 'Đã tích, chưa giao',
+          node: <TemDaTichChuaGiao getCodes={maQuetCuaTem} onDaHuy={() => load(true)} />,
+        }}
         help="Máy tính: quét bằng đầu đọc mã vạch (con trỏ đã nằm sẵn trong ô, quét xong tự về ô). Điện thoại: dùng camera. Nhãn 13/15/16/17 đều được. Tem phải đang ở Hệ thống › Chờ GN tích thì mới hiện lên. Quét xong bấm “Tích tem”."
         rows={choTich}
         getId={(r) => r.tem_id}

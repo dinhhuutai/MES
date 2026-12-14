@@ -1,336 +1,476 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
-import Toolbar from '../../../components/common/Toolbar';
-import Badge from '../../../components/common/Badge';
-import Button from '../../../components/common/Button';
-import Toast from '../../../components/common/Toast';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import HangDau from '../../../components/layout/HangDau';
 import Icon from '../../../components/common/Icon';
+import Button from '../../../components/common/Button';
+import Badge from '../../../components/common/Badge';
+import FieldFilters, { FilterToggle, filterRows } from '../../../components/common/FieldFilters';
+import TraVeFilter from '../../../components/common/TraVeFilter';
+import QrScanner from '../../../components/common/QrScanner';
+import Modal from '../../../components/common/Modal';
+import Toast from '../../../components/common/Toast';
 import { Input } from '../../../components/common/controls';
 import useToast from '../../../hooks/useToast';
-import usePermissions from '../../../hooks/usePermissions';
-import { autoPlanCandidates, createDotSanXuat } from '../../../services/planningService';
-import { fmtNum, fmtDate } from '../../../utils/format';
-import { chuanMaChuyen } from '../../../utils/maChuyen';
+import useManHep from '../../../hooks/useManHep';
+import useChiXem from '../../../hooks/useChiXem';
+import useNghenMap from '../../../hooks/useNghenMap';
+import useLyDoNghen from '../../../hooks/useLyDoNghen';
+import useSocketReload from '../../../hooks/useSocketReload';
+import { listUserOptions } from '../../../services/userService';
+import { layKeHoachTuDong, luuCaiDatTuDong, nhapDinhMucMay, layDinhMucErp, xacNhanKhoi, suaKeHoachTuDong, huyKeHoachTuDong, datSlNgay, traPhanInTuDong } from '../../../services/keHoachTuDongService';
+import { khop } from '../../../utils/timKiem';
+import { locTraVe } from '../../../utils/traVeNgay';
+import { fmtNum } from '../../../utils/format';
+import { gomDotCungCodePhan, dotIdsCuaDong } from '../utils/gomDotRelease1';
+import { boGhim, gioChuoi, gioPhut, ngayCua, ngayNgan, phut, taoViec, thuCua, tinhLich } from '../utils/xepLich';
+import { SUA_TRONG, boNhapCung, datCho, donSua, keoSau, suaBan, tachBan, tachNhom, tenChung, thaoTac, timLai, xemDat } from '../utils/thaoTacLich';
+import LichMay, { tenKhoi } from '../components/kehoachtudong/LichMay';
+import ChiTietKhoi, { ChiTietBan } from '../components/kehoachtudong/ChiTietKhoi';
+import { DsXacNhan, DsChuaDinhMuc, DsDeLai, coBtp, khoaBtp } from '../components/kehoachtudong/DanhSachCho';
+import { CachXepModal, ChonPhanInModal, HuyKeHoachModal, LuuThayDoiModal } from '../components/kehoachtudong/ThaoTacModal';
+import TraPhanIn from '../components/kehoachtudong/TraPhanIn';
+import CaiDatTuDongModal from '../components/kehoachtudong/CaiDatTuDongModal';
 
-// Sơ đồ mặt bằng chuyền theo file PDF nhà máy. 'h' = thanh ngang, 'v' = thanh dọc.
-// A: cụm trái (M7..M1 thanh ngang). B: cụm giữa (M8 trên + 1A1B..9A9B thanh dọc).
-// C: RB1..3 thanh dọc. D: cụm phải 2 hàng (trên 10B..14B, dưới 10A..14A).
-const FLOOR = {
-  A: ['M7', 'M6', 'M5', 'M4', 'M3', 'M2', 'M1'],
-  B_top: 'M8',
-  B: ['1A1B', '2A2B', '3A3B', '4A4B', '5A5B', '6A6B', '7A7B', '8A8B', '9A9B'],
-  C: ['RB1', 'RB2', 'RB3'],
-  D_top: ['10B', '11B', '12B', '13B', '14B'],
-  D_bot: ['10A', '11A', '12A', '13A', '14A'],
-};
+// ─────────────────────────────────────────────────────────────────────────────
+// KẾ HOẠCH TỰ ĐỘNG — KHU MÁY (13/12/2026): hệ thống tự xếp đợt vải chờ Release 1 (phương án in Máy) vào máy × ca theo định mức
+//   + hạn giao; người dùng chỉnh bằng kéo thả / ô nhập (khối đã chỉnh = "ghim", các khối còn lại tự xếp quanh nó) rồi bấm Xác nhận.
+// Xác nhận đi qua đúng luật Release 1 ở backend: đợt Ready ⇒ lệnh; chưa Ready ⇒ Kế hoạch tạm.
+// Phần chỉnh tay + thợ + BTP giữ trong phiên trình duyệt (chuyển trang quay lại không mất), chưa ghi gì xuống DB tới khi xác nhận.
+// Thao tác trên lịch (14/12/2026, `utils/thaoTacLich.js`): kéo thả / ghép chạy chung / chèn / đổi chỗ / thay thế / tách — làm được cả trên kế hoạch
+//   ĐÃ XÁC NHẬN chưa chạy; phần đó là NHÁP (`nhap`) tới khi bấm Lưu, vì mỗi lần lưu là ERP hủy kế hoạch cũ + nhận kế hoạch mới.
+// SL MỖI NGÀY (14/12/2026): gán 1 lần, lịch tự xếp mỗi ngày đúng số đó; lưu ở máy chủ nên mọi người cùng thấy. Điện thoại: mặc định là danh sách chờ xác
+//   nhận + nút quét QR code phần (`TraPhanIn`), lịch là cách xem phụ và không kéo thả. Máy tính: bộ lọc như Release 1.
+// ─────────────────────────────────────────────────────────────────────────────
 
-// Mã ô = MÃ ERP; so qua `chuanMaChuyen` ⇒ khớp cả mã cũ `M4A-4B` lẫn mã mới `4A4B` (09/10/2026).
-const norm = (s) => chuanMaChuyen(s);
-
-// 1 ô chuyền trên sơ đồ. info = { chuyenId, chuyen, count, pcs } (null nếu chưa gắn chuyền hệ thống).
-function Box({ code, orient, info, selected, onSelect }) {
-  const mapped = !!(info && info.chuyenId);
-  const has = mapped && info.count > 0;
-  const tone = selected
-    ? 'border-primary bg-primary-wash text-primary ring-2 ring-primary/30'
-    : has ? 'border-primary/60 bg-primary-wash/50 text-ink'
-      : mapped ? 'border-line bg-surface text-ink'
-        : 'border-dashed border-line bg-surface-muted/40 text-ink-soft';
-  const common = `flex items-center justify-center rounded border text-[11px] font-semibold transition ${tone} ${mapped ? 'cursor-pointer hover:border-primary' : 'cursor-default'}`;
-  const label = `${code}${has ? ` · ${info.count}` : ''}`;
-  if (orient === 'v') {
-    return (
-      <button type="button" disabled={!mapped} onClick={() => onSelect(code)}
-        title={info?.chuyen?.ten_chuyen || code}
-        className={`${common} min-h-[190px] w-[30px] px-0.5`}
-        style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>
-        <span className="py-1">{label}</span>
-      </button>
-    );
-  }
-  return (
-    <button type="button" disabled={!mapped} onClick={() => onSelect(code)}
-      title={info?.chuyen?.ten_chuyen || code}
-      className={`${common} h-9 w-full px-2`}>
-      {label}{has ? ' đợt' : ''}
-    </button>
-  );
-}
-
-function FloorMap({ boxInfo, selected, onSelect }) {
-  const b = (code, orient) => (
-    <Box key={code} code={code} orient={orient} info={boxInfo(code)} selected={selected === code} onSelect={onSelect} />
-  );
-  return (
-    <div className="flex items-start gap-6 overflow-x-auto rounded-card border border-line bg-surface p-4">
-      {/* Cụm trái: M7..M1 (thanh ngang) */}
-      <div className="flex w-[188px] shrink-0 flex-col gap-2">
-        {FLOOR.A.map((c) => b(c, 'h'))}
-      </div>
-      {/* Cụm giữa: M8 (ngang) + M1A-1B..M8A-8B (dọc) */}
-      <div className="flex shrink-0 flex-col gap-2">
-        <div className="w-full">{b(FLOOR.B_top, 'h')}</div>
-        <div className="flex gap-1.5">{FLOOR.B.map((c) => b(c, 'v'))}</div>
-      </div>
-      {/* MRB1..3 (dọc) — hạ xuống ngang hàng thanh dọc cụm giữa */}
-      <div className="flex shrink-0 gap-1.5 pt-[46px]">{FLOOR.C.map((c) => b(c, 'v'))}</div>
-      {/* Cụm phải: 2 hàng thanh dọc */}
-      <div className="flex shrink-0 flex-col gap-5">
-        <div className="flex gap-1.5">{FLOOR.D_top.map((c) => b(c, 'v'))}</div>
-        <div className="flex gap-1.5">{FLOOR.D_bot.map((c) => b(c, 'v'))}</div>
-      </div>
-    </div>
-  );
-}
+const ZOOM = [[9, 'Tuần'], [28, 'Ngày'], [60, 'Giờ']];
+const KHOA_LUU = 'ke-hoach-tu-dong';
+const TAI_LAI_MS = 5 * 60 * 1000;
+const docLuu = () => { try { return JSON.parse(sessionStorage.getItem(KHOA_LUU)) || {}; } catch { return {}; } };
+const SO_HOAN_TAC = 30;
+const khoaCaMay = (k) => `${k.ca ? k.ca.khoa : 'NGOAI'}|${k.may}`;
+const KHOA_NGHEN = (r) => ({ phan_in_id: r.phan_in_id, dot_vai_ve_id: r.dot_vai_id, ma: r.ma_phan });
+const TRUONG_LOC = [
+  { key: 'codePhan', label: 'Code phần', col: 'ma_phan' }, { key: 'khach', label: 'Khách hàng', col: 'ten_khach_hang' },
+  { key: 'don', label: 'Đơn hàng', col: 'ma_don_hang' }, { key: 'maHang', label: 'Mã hàng', col: 'ma_hang' },
+  { key: 'mauVai', label: 'Màu vải', col: 'mau_vai' }, { key: 'kichVai', label: 'Kích vải', col: 'kich_vai' }, { key: 'kichPhim', label: 'Kích phim', col: 'kich_phim' },
+];
+const LOC_TRONG = { truong: {}, daReady: false, choReady: false, moiNgay: false, traVe: false, traVeNgay: { from: '', to: '' } };
+const daReady = (r) => (r.trang_thai ? r.trang_thai !== 'KE_HOACH_TAM' : !!r.qc_done); // kế hoạch đã ra lệnh = đợt đã Ready
+const CAO_DAU_TRANG = 156; // thanh trên + hàng đầu + lề dưới của khung module
+const CHU_LOI = (e) => (e && e.message) || 'Không kết nối được máy chủ';
 
 export default function KeHoachTuDongPage() {
-  const { can } = usePermissions();
   const { toast, show } = useToast();
-  const canRelease = can('RELEASE1');
+  const chiXem = useChiXem();
+  const [duLieu, setDuLieu] = useState(null);
+  const [loi, setLoi] = useState('');
+  const [users, setUsers] = useState([]);
+  const [tim, setTim] = useState('');
+  const [loc, setLoc] = useState(LOC_TRONG);
+  const [moLoc, setMoLoc] = useState(false);
+  const manHep = useManHep();
+  const [xemLich, setXemLich] = useState(false); // chỉ điện thoại: đang xem lịch thay vì danh sách
+  const [quet, setQuet] = useState(false);
+  const [tra, setTra] = useState(null); // phần in vừa quét: { ma, ds, chonId, dangTai, loi }
+  const [pxGio, setPxGio] = useState(28);
+  const [luuSua, setSua] = useState(() => ({ ...SUA_TRONG, tho: {}, btp: {}, ...docLuu() }));
+  const { ghim, nhom, nhap, tho, btp } = luuSua;
+  const sua = useMemo(() => ({ ghim, nhom, nhap }), [ghim, nhom, nhap]);
+  const [truocDo, setTruocDo] = useState([]); // các bản `sua` trước đó, cho nút Hoàn tác
+  const [chon, setChon] = useState(null);
+  const [tab, setTab] = useState('CHO');
+  const [nhay, setNhay] = useState(null);
+  const [moCaiDat, setMoCaiDat] = useState(false);
+  const [dangLuu, setDangLuu] = useState('');
+  const [dangGui, setDangGui] = useState(null);
+  const [tienDo, setTienDo] = useState(null);
+  const [hoiNhieu, setHoiNhieu] = useState(null);
+  const [loiGui, setLoiGui] = useState([]);
+  const [hoiXep, setHoiXep] = useState(null); // { nguon, dich }: thả phần in này lên phần in kia
+  const [chonGhep, setChonGhep] = useState(null); // đích đang chọn phần in để đổi / ghép
+  const [hoiLuu, setHoiLuu] = useState(false);
+  const [hoiHuy, setHoiHuy] = useState(null); // dòng kế hoạch đang hỏi hủy
+  const lich = useRef(null);
+  const luot = useRef(0);
+  const guiRef = useRef(false); // chốt bấm đúp: state chỉ khóa nút sau khi vẽ lại
 
-  const [chuyens, setChuyens] = useState([]);
-  const [items, setItems] = useState([]);       // chưa lên KH (đợt chờ Release 1)
-  const [planned, setPlanned] = useState([]);   // đã lên KH (lệnh RELEASE_1/2 chưa chạy)
-  const [viewMode, setViewMode] = useState('chua'); // 'chua' | 'da' | 'all'
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState(null); // chuyen_id đang chọn để lọc list bên phải
-  const [busyId, setBusyId] = useState(null);
-  const [busyChuyen, setBusyChuyen] = useState(null);
-  const [qtyMap, setQtyMap] = useState({}); // dot_vai_id -> SL release nhập (mặc định con_release)
-
-  const conOf = (it) => Number(it.con_release ?? it.so_luong_vai_ve) || 0;
+  const doiSua = useCallback((k, fn) => setSua((c) => ({ ...c, [k]: fn(c[k]) })), []);
+  useEffect(() => { try { sessionStorage.setItem(KHOA_LUU, JSON.stringify(luuSua)); } catch { /* hết chỗ / chặn lưu: bỏ qua */ } }, [luuSua]);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    luot.current += 1; const n = luot.current;
     try {
-      const res = await autoPlanCandidates({ search });
-      setChuyens(res.data.chuyens || []);
-      setItems(res.data.items || []);
-      setPlanned(res.data.planned || []);
-    } catch (e) { show(e.message || 'Lỗi tải', 'error'); } finally { setLoading(false); }
-  }, [search, show]);
+      const r = await layKeHoachTuDong();
+      if (n !== luot.current) return null;
+      setDuLieu(r.data); setLoi('');
+      return r.data;
+    } catch (e) { if (n === luot.current) setLoi(CHU_LOI(e)); return null; }
+  }, []);
+  useEffect(() => { load(); const t = setInterval(load, TAI_LAI_MS); return () => clearInterval(t); }, [load]);
+  useEffect(() => { listUserOptions({ limit: 500 }).then((r) => setUsers(r.data || [])).catch(() => {}); }, []);
+  // Đang gửi hàng loạt thì không tải giữa chừng (mỗi phần in xong là 1 sự kiện) — gửi xong tự tải 1 lần.
+  useSocketReload(['ready:confirmed', 'workflow:updated', 'production:updated', 'ke-hoach-tu-dong:dinh-muc'], () => { if (!guiRef.current) load(); }, 1500);
 
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+  const { statusDot, tgDot } = useNghenMap();
+  const { hoiLyDoNghen, lyDoNghenModal } = useLyDoNghen({
+    maTrang: 'KH_RELEASE1', trangThai: (r) => statusDot(r.dot_vai_id), khoa: KHOA_NGHEN, thoiGian: (r) => tgDot(r.dot_vai_id),
+  });
 
-  // Danh sách hiển thị theo toggle: chưa lên KH / đã lên KH / tất cả.
-  const viewItems = useMemo(() => {
-    if (viewMode === 'chua') return items;
-    if (viewMode === 'da') return planned;
-    return [...items, ...planned];
-  }, [viewMode, items, planned]);
+  const dsViec = useMemo(() => (duLieu ? taoViec(gomDotCungCodePhan(duLieu.viec)) : []), [duLieu]);
+  // Dữ liệu mới về: bỏ bản nháp hết hiệu lực (lệnh đã chạy / đã hủy), đổi mã việc vừa Ready.
+  useEffect(() => { if (duLieu) setSua((c) => donSua(c, dsViec, duLieu.ban)); }, [duLieu, dsViec]);
+  const kq = useMemo(() => (duLieu ? tinhLich(duLieu, dsViec, sua) : null), [duLieu, dsViec, sua]);
 
-  const keyOf = (it) => it.dot_vai_id || `L-${it.id}`;
+  // Khung nhìn: từ ca trước ca hiện tại tới sau việc cuối cùng 1 ngày (tối thiểu 4 ngày).
+  const [tu, den] = useMemo(() => {
+    if (!kq || !duLieu.ca.length) return [0, 1440];
+    const ca = duLieu.ca.map((c) => [phut(c.bd), phut(c.kt)]);
+    const i = Math.max(0, ca.findIndex(([, b]) => b > kq.bayGio) - 1);
+    const cuoi = Math.max(kq.bayGio + 4 * 1440, ...kq.khoi.map((k) => k.kt + 1440), ...kq.may.flatMap((m) => m.ban.map((b) => b.kt)));
+    return [ca[i][0], Math.min(ca[ca.length - 1][1], Math.ceil(cuoi / 1440) * 1440)];
+  }, [kq, duLieu]);
+  // Phần trên khung lịch cao bao nhiêu (bộ lọc mở ra / dải báo) ⇒ trừ khỏi chiều cao lịch.
+  const [caoTren, setCaoTren] = useState(0);
+  const doTren = useRef(null);
+  const phanTren = useCallback((o) => {
+    if (doTren.current) { doTren.current.disconnect(); doTren.current = null; }
+    if (!o || typeof ResizeObserver === 'undefined') return;
+    doTren.current = new ResizeObserver(() => setCaoTren(o.offsetHeight)); doTren.current.observe(o);
+  }, []);
+  const daCuon = useRef(false);
+  useEffect(() => { if (kq && !daCuon.current) { daCuon.current = true; setNhay({ den: kq.bayGio, giua: true }); } }, [kq]);
 
-  // Nhóm đợt theo chuyền được xếp (best_chuyen).
-  const itemsByChuyen = useMemo(() => {
-    const m = {};
-    viewItems.forEach((it) => { const cid = it.best_chuyen && it.best_chuyen.chuyen_id; if (cid) (m[cid] = m[cid] || []).push(it); });
-    return m;
-  }, [viewItems]);
+  // Ô tìm + bộ lọc: lịch làm mờ phần không khớp, các danh sách chỉ giữ phần khớp. Cùng tích / cùng bỏ "Đã Ready" và "Chờ Ready" = lấy cả hai.
+  const soLoc = Object.values(loc.truong).filter(Boolean).length + [loc.daReady, loc.choReady, loc.moiNgay, loc.traVe].filter(Boolean).length;
+  const khopTim = useMemo(() => {
+    const q = tim.trim();
+    if (!q && !soLoc) return null;
+    return (r) => (!q || khop([r.ma_phan, r.ma_hang, r.ten_khach_hang, r.ma_don_hang, r.ma_lenh, r.barcode_hskt, r.mau_vai].filter(Boolean).join(' '), q))
+      && (loc.daReady === loc.choReady || loc.daReady === daReady(r)) && (!loc.moiNgay || r.sl_ngay > 0)
+      && (!loc.traVe || locTraVe([r], loc.traVeNgay).length > 0) && filterRows([r], loc.truong, TRUONG_LOC).length > 0;
+  }, [tim, loc, soLoc]);
+  const doiLoc = (d) => setLoc((c) => ({ ...c, ...d }));
 
-  // Gắn chuyền hệ thống vào ô sơ đồ theo tên (ma_chuyen hoặc ten_chuyen == mã ô).
-  const chuyenByCode = useMemo(() => {
-    const m = {};
-    chuyens.forEach((c) => { m[norm(c.ma_chuyen)] = c; if (c.ten_chuyen) m[norm(c.ten_chuyen)] = m[norm(c.ten_chuyen)] || c; });
-    return m;
-  }, [chuyens]);
+  // ----- QUÉT QR / GÕ MÃ PHẦN IN -----
+  const luotTra = useRef(0);
+  const traMa = useCallback(async (ma0, ngam) => {
+    const ma = String(ma0 || '').trim();
+    if (!ma) return;
+    luotTra.current += 1; const n = luotTra.current;
+    if (!ngam) { setChon(null); setTra({ ma, ds: null, chonId: null, dangTai: true, loi: '' }); }
+    try {
+      const r = await traPhanInTuDong(ma);
+      if (n === luotTra.current) setTra((c) => (c && c.ma === ma ? { ...c, ds: r.data || [], dangTai: false, loi: '' } : c));
+    } catch (e) { if (n === luotTra.current && !ngam) setTra((c) => (c && c.ma === ma ? { ...c, dangTai: false, loi: CHU_LOI(e) } : c)); }
+  }, []);
+  const maTra = useRef(''); maTra.current = tra ? tra.ma : '';
+  useEffect(() => { if (duLieu && maTra.current) traMa(maTra.current, true); }, [duLieu, traMa]); // lịch vừa tải lại ⇒ kế hoạch của phần in đang mở cũng mới theo
 
-  const boxInfo = useCallback((code) => {
-    const c = chuyenByCode[norm(code)];
-    if (!c) return null;
-    const list = itemsByChuyen[c.id] || [];
-    return { chuyenId: c.id, chuyen: c, count: list.length, pcs: list.reduce((s, x) => s + (Number(x.so_luong_vai_ve) || 0), 0) };
-  }, [chuyenByCode, itemsByChuyen]);
+  const khoiChon = chon && chon.loai === 'KHOI' && kq ? kq.khoi.find((k) => k.id === chon.id) : null;
+  // Thanh kế hoạch đã lên máy đang chọn = mọi dòng cùng thanh (cùng giờ, cùng trạng thái) với dòng đầu đã bấm.
+  const banChon = useMemo(() => {
+    if (!chon || chon.loai !== 'BAN' || !kq) return null;
+    const m = kq.may.find((x) => x.ban.some((r) => r.id === chon.ids[0])); const r0 = m && m.ban.find((r) => r.id === chon.ids[0]);
+    if (!r0) return null;
+    const cum = m.khoang.find((k) => k.ids && k.ids.includes(r0.id));
+    return { rows: m.ban.filter((r) => r.tt === r0.tt && r.doi === r0.doi && (r.bd === r0.bd || chon.ids.includes(r.id))), cumNhieu: cum.ids.length > 1, ids: cum.ids };
+  }, [chon, kq]);
+  useEffect(() => { if (chon && kq && !khoiChon && !banChon) setChon(null); }, [chon, kq, khoiChon, banChon]);
+  const banNhap = useMemo(() => (kq ? kq.may.flatMap((m) => m.ban).filter((r) => r.goc) : []), [kq]);
 
-  // Chuyền hệ thống KHÔNG khớp ô sơ đồ nào (vd C01/C02) — hiện dải riêng để vẫn thao tác được.
-  const mappedIds = useMemo(() => {
-    const set = new Set();
-    [...FLOOR.A, FLOOR.B_top, ...FLOOR.B, ...FLOOR.C, ...FLOOR.D_top, ...FLOOR.D_bot].forEach((code) => {
-      const c = chuyenByCode[norm(code)]; if (c) set.add(c.id);
+  const lyDoKhoa = useCallback((k) => {
+    if (k.viec.giuCho) return 'Chờ kế hoạch tạm thành lệnh';
+    if (k.thuTu > 0 && k.dong.some((g) => !g.qc_done)) return 'Đợt chưa Ready: xác nhận phần đầu trước, phần dư xếp lại sau khi Ready';
+    if (kq && k.kt <= kq.bayGio) return 'Khung giờ này đã qua';
+    if (banNhap.some((r) => r.may === k.may || r.goc.may === k.may)) return `${k.may} có kế hoạch đã dời chưa lưu — bấm Lưu trước`;
+    return '';
+  }, [kq, banNhap]);
+
+  const nhomCho = useMemo(() => {
+    const m = new Map();
+    (kq ? kq.khoi : []).forEach((k) => {
+      if (k.viec.giuCho || (khopTim && !k.dong.some(khopTim))) return;
+      const khoa = khoaCaMay(k);
+      if (!m.has(khoa)) m.set(khoa, { khoa, ca: k.ca, may: k.may, khoi: [] });
+      m.get(khoa).khoi.push(k);
     });
-    return set;
-  }, [chuyenByCode]);
-  const unmapped = chuyens.filter((c) => !mappedIds.has(c.id));
+    return [...m.values()].sort((a, b) => (a.ca ? a.ca.bd : Infinity) - (b.ca ? b.ca.bd : Infinity) || a.may.localeCompare(b.may, 'vi', { numeric: true }));
+  }, [kq, khopTim]);
 
-  const selectedChuyen = chuyens.find((c) => c.id === selected) || null;
-  const backlog = selected ? (itemsByChuyen[selected] || []) : viewItems;
-  const backlogReleasable = backlog.filter((it) => !it.planned); // chỉ đợt "chưa lên KH" mới release được
+  // ----- THAO TÁC TRÊN LỊCH -----
+  const ctx = useMemo(() => ({ duLieu, dsViec, kq }), [duLieu, dsViec, kq]);
+  const ghiSua = useCallback((moi) => { setTruocDo((t) => [...t.slice(1 - SO_HOAN_TAC), sua]); setSua((c) => ({ ...c, ghim: moi.ghim, nhom: moi.nhom, nhap: moi.nhap })); }, [sua]);
+  // `fn` = hàm của thaoTacLich; lỗi thì báo, xong thì ghi + chọn lại đúng phần in vừa thao tác.
+  const lam = useCallback((fn, ...a) => {
+    const r = fn(ctx, sua, ...a);
+    if (r.loi) { show(r.loi, 'error'); return null; }
+    ghiSua(r.sua);
+    return r.sua;
+  }, [ctx, sua, ghiSua, show]);
+  const chonSau = useCallback((nguon, moi) => {
+    if (nguon.loai === 'BAN') { setChon(nguon); return; }
+    const k = timLai(kq, tinhLich(duLieu, dsViec, moi), nguon);
+    setChon(k ? { loai: 'KHOI', id: k.id } : null);
+  }, [kq, duLieu, dsViec]);
+  const datLai = useCallback((nguon, doi) => { const moi = lam(datCho, nguon, doi); if (moi) chonSau(nguon, moi); }, [lam, chonSau]);
+  const xem = useCallback((nguon, doi) => xemDat(ctx, sua, nguon, doi), [ctx, sua]);
+  const onKeo = useCallback((nguon, doi, dich) => { if (dich) setHoiXep({ nguon, dich }); else datLai(nguon, doi); }, [datLai]);
+  const xepTheo = (cach) => {
+    const { nguon } = hoiXep; setHoiXep(null);
+    const moi = lam(thaoTac, { cach, ...hoiXep }); if (moi) chonSau(nguon, moi);
+  };
+  const hoanTac = () => {
+    const moi = donSua({ ...truocDo[truocDo.length - 1] }, dsViec, duLieu.ban);
+    setTruocDo((t) => t.slice(0, -1)); setSua((c) => ({ ...c, ghim: moi.ghim, nhom: moi.nhom, nhap: moi.nhap })); setChon(null);
+  };
+  const doiGhim = (fn) => ghiSua({ ...sua, ghim: fn(ghim) });
+  const boNhap = (ids) => ghiSua(ids ? boNhapCung(ctx, sua, ids).sua : { ...sua, nhap: {} });
+  const chonKhoi = useCallback((k) => { setChon({ loai: 'KHOI', id: k.id }); setNhay({ den: k.bd, may: k.may, giua: true, muot: true }); }, []);
 
-  const releaseOne = async (it) => {
-    if (!canRelease) return;
-    const con = conOf(it);
-    const raw = qtyMap[it.dot_vai_id];
-    const qty = raw != null && raw !== '' ? Number(raw) : con;
-    if (!(qty > 0) || qty > con) { show(`SL release phải trong khoảng 1..${fmtNum(con)}`, 'error'); return; }
-    setBusyId(it.dot_vai_id);
+  // ----- XÁC NHẬN -----
+  const guiDs = async (ds) => {
+    if (guiRef.current || !ds.length) return;
+    guiRef.current = true; setHoiNhieu(null); setLoiGui([]);
     try {
-      const res = await createDotSanXuat({
-        items: [{ dotVaiId: it.dot_vai_id, soLuong: qty }],
-        chuyenId: it.best_chuyen.chuyen_id, ngayKeHoach: it.ngay_ke_hoach,
-      });
-      setQtyMap((m) => { const n = { ...m }; delete n[it.dot_vai_id]; return n; });
-      if (res.data?.chi_tam) show(`Chưa Ready → lưu Kế hoạch tạm — ${it.ma_phan}`, 'success');
-      else show(qty < con
-        ? `Đã Release 1 ${fmtNum(qty)}/${fmtNum(con)} — ${it.ma_phan} · còn ${fmtNum(con - qty)}`
-        : `Đã Release 1 — ${it.ma_phan} · ${it.ma_dot_vai}`);
-      load(); // nạp lại để cập nhật phần còn lại (đợt ở lại nếu release chưa đủ)
-    } catch (e) { show(e.message || 'Xác nhận thất bại', 'error'); } finally { setBusyId(null); }
+      if (!(await hoiLyDoNghen(ds.flatMap((k) => k.dong.flatMap((g) => g._dots))))) return;
+      const loiDs = []; let lenh = 0; let tam = 0; let thoChua = false;
+      for (let i = 0; i < ds.length; i += 1) {
+        const k = ds[i];
+        setDangGui(k.id); setTienDo({ xong: i, tong: ds.length });
+        // Chạy chung với kế hoạch đã xác nhận ⇒ cùng giờ kết thúc (phần lâu nhất).
+        const voi = k.chung && kq.may.flatMap((m) => m.ban).find((r) => r.id === k.chung);
+        for (const g of k.dong) {
+          const dm = (k.viec.dmDong ? k.viec.dmDong[g._key] : k.viec.dm)[k.may];
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            const r = await xacNhanKhoi({
+              dotVaiIds: dotIdsCuaDong(g), may: k.may, bd: gioChuoi(k.bd), kt: gioChuoi(Math.max(k.kt, voi ? voi.kt : 0)), soLuong: k.sl[g._key],
+              thoIn: tho[khoaCaMay(k)] || null, btp: !!btp[`${g._key}#${k.thuTu}`], dinhMuc: dm.sp_gio,
+            });
+            lenh += r.data?.created_count || 0; tam += r.data?.ke_hoach_tam_count || 0; thoChua = thoChua || !!r.data?.tho_in_chua_luu;
+          } catch (e) { loiDs.push(`${g.ma_phan}: ${CHU_LOI(e)}`); }
+        }
+      }
+      const xongId = new Set(ds.map((k) => k.viecId));
+      setSua((c) => ({
+        ...c, ghim: Object.fromEntries(Object.entries(c.ghim).filter(([id]) => !xongId.has(id))),
+        btp: Object.fromEntries(Object.entries(c.btp).filter(([id]) => !ds.some((k) => khoaBtp(k).includes(id)))),
+      }));
+      setTruocDo([]);
+      setLoiGui(loiDs);
+      const kqChu = [lenh && `${lenh} lệnh`, tam && `${tam} kế hoạch tạm`].filter(Boolean).join(' + ');
+      if (kqChu) show(`Đã tạo ${kqChu}${thoChua ? ' (chưa lưu được thợ in)' : ''}`);
+      setChon(null);
+      await load();
+    } finally { guiRef.current = false; setDangGui(null); setTienDo(null); }
   };
 
-  const releaseChuyen = async (chuyenId, list) => {
-    if (!canRelease || !list.length) return;
-    setBusyChuyen(chuyenId);
-    let ok = 0; let fail = 0;
-    for (const it of list) {
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        await createDotSanXuat({
-          items: [{ dotVaiId: it.dot_vai_id, soLuong: conOf(it) }], // release hết phần còn lại mỗi đợt
-          chuyenId: it.best_chuyen.chuyen_id, ngayKeHoach: it.ngay_ke_hoach,
-        });
-        ok += 1;
-      } catch (e) { fail += 1; }
-    }
-    show(fail ? `Xác nhận ${ok} đợt, ${fail} lỗi` : `Đã Release 1 ${ok} đợt trên chuyền`, fail ? 'error' : 'success');
-    setBusyChuyen(null);
-    load();
+  // ----- LƯU / HỦY KẾ HOẠCH ĐÃ XÁC NHẬN ----- (1 kế hoạch = 1 lần gọi, lần lượt)
+  const loaiKh = (r) => (r.trang_thai === 'KE_HOACH_TAM' ? 'TAM' : 'LENH');
+  const luuNhap = async (lyDo) => {
+    if (guiRef.current) return;
+    guiRef.current = true; setHoiLuu(false); setLoiGui([]);
+    const loiDs = []; const xong = []; const ds = banNhap;
+    try {
+      for (let i = 0; i < ds.length; i += 1) {
+        const r = ds[i]; const n = nhap[r.id]; const { goc } = r; setTienDo({ xong: i, tong: ds.length });
+        const bd = gioChuoi(n.bd); const kt = gioChuoi(n.kt); const doiMay = n.may !== goc.may;
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          await suaKeHoachTuDong(loaiKh(r), r.id, {
+            ...(doiMay || bd !== goc.bd || kt !== goc.kt ? { may: n.may, bd, kt } : {}), ...(r.sl !== goc.sl ? { soLuong: r.sl } : {}),
+            ...((r.tho_in || '') !== (goc.tho_in || '') ? { thoIn: r.tho_in || '' } : {}), ...(doiMay && r.sp_gio ? { dinhMuc: r.sp_gio } : {}), ...(lyDo ? { lyDo } : {}),
+          });
+          xong.push(r.id);
+        } catch (e) { loiDs.push(`${r.ma_phan}: ${CHU_LOI(e)}`); }
+      }
+      setSua((c) => ({ ...c, nhap: Object.fromEntries(Object.entries(c.nhap).filter(([id]) => !xong.includes(id))) }));
+      setTruocDo([]); setLoiGui(loiDs);
+      if (xong.length) show(`Đã lưu ${xong.length} kế hoạch`);
+      await load();
+    } finally { guiRef.current = false; setTienDo(null); }
   };
+  const huyKeHoach = async (r, lyDo, keo) => {
+    if (guiRef.current) return;
+    guiRef.current = true; setDangLuu('HUY');
+    try {
+      await huyKeHoachTuDong(loaiKh(r), r.id, lyDo);
+      const sau = keo ? keoSau(ctx, sua, [r.id]).sua : sua; const { [r.id]: _bo, ...nhapCon } = sau.nhap;
+      setSua((c) => ({ ...c, nhap: nhapCon })); setTruocDo([]); setHoiHuy(null); setChon(null);
+      const moi = await load();
+      // Phần in vừa hủy về Release 1: để riêng ở mục Để lại, đừng tự xếp lại ngay vào chỗ vừa hủy.
+      const coTruoc = new Set(dsViec.map((v) => v.id));
+      const cua = moi ? taoViec(gomDotCungCodePhan(moi.viec)).filter((v) => v.dong.some((g) => g.phan_in_id === r.phan_in_id)) : [];
+      const ve = cua.filter((v) => !coTruoc.has(v.id));
+      if (ve.length) { doiSua('ghim', (g) => ({ ...g, ...Object.fromEntries(ve.map((v) => [v.id, { bo: true }])) })); setTab('LAI'); } else if (cua.length) setChon({ loai: 'KHOI', id: `${cua[0].id}#0` }); // cùng set với phần đang chờ xếp ⇒ nhập vào khối đó, mở ra cho thấy
+      show(ve.length ? 'Đã hủy kế hoạch — phần in nằm ở mục Để lại' : 'Đã hủy kế hoạch');
+    } catch (e) { show(CHU_LOI(e), 'error'); } finally { guiRef.current = false; setDangLuu(''); }
+  };
+  const khoaHuy = (r) => ((r.goc || r).ngay < ngayCua(kq.bayGio) ? 'Đã qua ngày kế hoạch' : '');
+
+  // ----- ĐỊNH MỨC + CÀI ĐẶT -----
+  const luu = async (ten, goi, xong) => {
+    setDangLuu(ten);
+    try { await goi(); await load(); show(xong); return true; } catch (e) { show(CHU_LOI(e), 'error'); return false; } finally { setDangLuu(''); }
+  };
+  const luuSlNgay = (khoa, n) => luu('SL', () => datSlNgay(khoa, n), n ? `Đã gán ${fmtNum(n)} mỗi ngày` : 'Đã bỏ số lượng mỗi ngày');
+  const luuDinhMuc = (hsktId, b) => luu('DM', () => nhapDinhMucMay({ hsktId, ...b }), 'Đã lưu định mức');
+
+  if (!duLieu) {
+    return (
+      <div className="flex h-60 flex-col items-center justify-center gap-3 text-sm text-ink-soft">
+        {loi ? <><span>{loi}</span><Button chiXemOk variant="secondary" onClick={load}>Tải lại</Button></> : 'Đang xếp lịch…'}
+      </div>
+    );
+  }
+
+  const tichBtp = (k, v) => doiSua('btp', (b) => ({ ...b, ...Object.fromEntries(khoaBtp(k).map((x) => [x, v])) }));
+  const soTre = kq.khoi.filter((k) => k.han === 'TRE').length;
+  const soCho = nhomCho.reduce((s, n) => s + n.khoi.length, 0);
+  const soGhim = Object.keys(ghim).filter((id) => !ghim[id].bo).length;
+  const dich = khoiChon ? { loai: 'KHOI', id: khoiChon.id } : banChon ? { loai: 'BAN', ids: banChon.ids } : null;
+  const TABS = [['CHO', 'Chờ xác nhận', soCho], ['DM', 'Chưa định mức', kq.chuaDinhMuc.length], ['LAI', 'Để lại', kq.deLai.length + kq.chuaXep.length]];
+  const cuonNgay = (n) => { if (lich.current) lich.current.querySelector('.overflow-auto')?.scrollBy({ left: n * 24 * pxGio, behavior: 'smooth' }); };
+  const khopViec = (v) => !khopTim || v.dong.some(khopTim);
+  const doiKieuXem = (v) => { setXemLich(v); if (v) setNhay({ den: kq.bayGio, giua: true }); };
+  const moTrongTra = (nguon, bd, may) => { setChon(nguon); if (!manHep) setNhay({ den: bd, may, giua: true, muot: true }); };
+  const cungCa = hoiNhieu && hoiNhieu.every((k) => khoaCaMay(k) === khoaCaMay(hoiNhieu[0]));
+  const nut = 'flex h-9 items-center justify-center rounded-control border border-line bg-surface px-2.5 text-sm font-medium text-ink-soft hover:bg-surface-muted';
 
   return (
     <div>
-      <Toolbar title="Kế hoạch tự động"
-        subtitle="Sơ đồ chuyền theo mặt bằng nhà máy — chọn 1 chuyền để lọc, xác nhận Release 1 ở danh sách bên phải"
-        search={search} onSearch={setSearch} searchPlaceholder="Tìm code phần, mã hàng, màu/kích, đợt vải...">
-        <Badge tone="info">{items.length} chưa · {planned.length} đã lên KH · {chuyens.length} chuyền</Badge>
-      </Toolbar>
-
-      <div className="mb-3 rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
-        Thông số HSKT hiện là <b>dữ liệu tạm</b> (sẽ lấy từ ERP); <b>số pass</b> cấu hình ở <b>Hệ thống → Chuyền sản xuất</b> (chưa đặt → dùng tạm).
-        Ô sơ đồ tô đậm = chuyền có đợt được xếp; ô nét đứt = vị trí chuyền chưa cấu hình trong hệ thống.
-      </div>
-
-      {loading ? (
-        <div className="py-16 text-center text-ink-soft">Đang tải...</div>
-      ) : (
-        <div className="flex flex-col gap-4 lg:flex-row">
-          {/* Trái: sơ đồ mặt bằng chuyền */}
-          <div className="min-w-0 flex-1">
-            <FloorMap boxInfo={boxInfo} selected={selectedChuyen ? norm(selectedChuyen.ma_chuyen) : null}
-              onSelect={(code) => { const c = chuyenByCode[norm(code)]; if (c) setSelected((p) => (p === c.id ? null : c.id)); }} />
-
-            {unmapped.length > 0 && (
-              <div className="mt-3 rounded-card border border-line bg-surface p-3">
-                <div className="mb-2 text-xs font-semibold text-ink-soft">Chuyền khác (chưa xếp vào sơ đồ)</div>
-                <div className="flex flex-wrap gap-2">
-                  {unmapped.map((c) => {
-                    const n = (itemsByChuyen[c.id] || []).length;
-                    return (
-                      <button key={c.id} type="button" onClick={() => setSelected((p) => (p === c.id ? null : c.id))}
-                        className={`rounded-control border px-3 py-1.5 text-xs font-medium transition ${selected === c.id ? 'border-primary bg-primary-wash text-primary' : n > 0 ? 'border-primary/50 bg-primary-wash/40 text-ink' : 'border-line text-ink-soft'}`}>
-                        {c.ten_chuyen || c.ma_chuyen}{n > 0 ? ` · ${n} đợt` : ''}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+      <HangDau>
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <Button chiXemOk icon="scan-line" onClick={() => setQuet(true)} className="w-full !py-3 !text-base lg:hidden">Quét QR code phần</Button>
+          <div className="relative min-w-0 flex-1 lg:w-60 lg:flex-none">
+            <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+            <Input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Code phần, mã hàng, khách…" className="!h-10 !pl-9 lg:!h-9"
+              enterKeyHint="search" onKeyDown={(e) => { if (e.key === 'Enter' && /\d{3}/.test(tim)) { traMa(tim); e.currentTarget.select(); } }} />
           </div>
-
-          {/* Phải: danh sách đợt chờ xác nhận Release 1 (chưa release) */}
-          <div className="w-full shrink-0 lg:w-[380px]">
-            <div className="flex h-full flex-col rounded-card border border-line bg-surface">
-              <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-ink">
-                    {selectedChuyen ? (selectedChuyen.ten_chuyen || selectedChuyen.ma_chuyen) : 'Danh sách đợt vải'}
-                  </div>
-                  <div className="text-[11px] text-ink-soft">{backlog.length} dòng</div>
-                </div>
-                {selectedChuyen && (
-                  <Button chiXemOk variant="ghost" className="!px-2 !py-1 !text-xs" onClick={() => setSelected(null)}>Bỏ lọc</Button>
-                )}
-              </div>
-
-              {/* Toggle: chưa lên KH (đang ở Release 1) / đã lên KH (đã XN Release 1 → chờ SX) / tất cả */}
-              <div className="flex gap-1 border-b border-line p-1.5">
-                {[['chua', `Chưa lên KH (${items.length})`], ['da', `Đã lên KH (${planned.length})`], ['all', 'Tất cả']].map(([k, label]) => (
-                  <button key={k} type="button" onClick={() => setViewMode(k)}
-                    className={`flex-1 rounded-[8px] px-2 py-1 text-[11px] font-semibold transition ${
-                      viewMode === k ? 'bg-primary-wash text-primary' : 'text-ink-soft hover:bg-surface-muted'
-                    }`}>{label}</button>
-                ))}
-              </div>
-
-              {canRelease && selectedChuyen && backlogReleasable.length > 0 && (
-                <div className="border-b border-line px-3 py-2">
-                  <Button variant="primary" className="w-full !py-1.5 !text-xs" loading={busyChuyen === selected}
-                    onClick={() => releaseChuyen(selected, backlogReleasable)}>Xác nhận cả chuyền ({backlogReleasable.length})</Button>
-                </div>
-              )}
-
-              <div className="flex-1 space-y-1.5 overflow-y-auto p-2.5" style={{ maxHeight: '68vh' }}>
-                {backlog.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-ink-soft">Không có đợt vải nào.</div>
-                ) : backlog.map((it) => {
-                  const bc = it.best_chuyen || {};
-                  // Hàng "đã lên KH" (đã tạo lệnh Release 1/2, chưa chạy) — chỉ hiển thị, không release lại.
-                  if (it.planned) {
-                    return (
-                      <div key={keyOf(it)} className="rounded-control border border-indigo-200 bg-indigo-50/40 p-2.5 dark:border-indigo-900/50 dark:bg-indigo-950/20">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-ink">{it.ma_phan}{it.ten_khach_hang ? ` · ${it.ten_khach_hang}` : ''}</div>
-                          <div className="truncate text-xs text-ink-soft">{[it.ma_hang, it.mau_vai, it.kich_vai, it.kich_phim].filter(Boolean).join(' · ')}{it.tinh_chat_in ? <> · <span className="text-ink">{it.tinh_chat_in}</span></> : null}</div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
-                            <Badge tone="info">{it.ma_lenh_san_xuat}</Badge>
-                            <Badge tone={it.trang_thai === 'RELEASE_2' ? 'success' : 'warning'}>
-                              {it.trang_thai === 'RELEASE_2' ? 'Chờ sản xuất' : 'Đã Release 1'}
-                            </Badge>
-                            <span>SL {fmtNum(it.so_luong_release)}</span>
-                            {bc.ten_chuyen && <span>· {bc.ten_chuyen}</span>}
-                            {it.ngay_ke_hoach && <span className="inline-flex items-center gap-0.5"><Icon name="calendar-days" size={11} />{fmtDate(it.ngay_ke_hoach)}</span>}
-                            {it.han_giao_hang && <span>· hạn {fmtDate(it.han_giao_hang)}</span>}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return (
-                    <div key={keyOf(it)} className="rounded-control border border-line p-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-ink">{it.ma_phan}{it.ten_khach_hang ? ` · ${it.ten_khach_hang}` : ''}</div>
-                          <div className="truncate text-xs text-ink-soft">{[it.ma_hang, it.mau_vai, it.kich_vai, it.kich_phim].filter(Boolean).join(' · ')}{it.tinh_chat_in ? <> · <span className="text-ink">{it.tinh_chat_in}</span></> : null}</div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
-                            <Badge tone="info">{it.ma_dot_vai}</Badge>
-                            {it.qc_done ? <Badge tone="success">Đã Ready</Badge> : <Badge tone="warning">Chờ Ready</Badge>}
-                            <span>SL {fmtNum(it.so_luong_vai_ve)}</span>
-                            <span className="font-medium text-primary">còn {fmtNum(conOf(it))}</span>
-                            {bc.ten_chuyen && <span>· {bc.ten_chuyen}</span>}
-                            {it.ngay_ke_hoach && <span className="inline-flex items-center gap-0.5"><Icon name="calendar-days" size={11} />{fmtDate(it.ngay_ke_hoach)}</span>}
-                            {it.han_giao_hang && <span>· hạn {fmtDate(it.han_giao_hang)}</span>}
-                          </div>
-                          {it.tra_ve_ly_do && <div className="mt-1"><Badge tone="danger" title={it.tra_ve_ly_do}>Test Run trả về</Badge></div>}
-                        </div>
-                        {canRelease && (
-                          <div className="flex shrink-0 flex-col items-end gap-1">
-                            <Input type="number" min="1" max={conOf(it)}
-                              value={qtyMap[it.dot_vai_id] ?? String(conOf(it))}
-                              onChange={(e) => setQtyMap((m) => ({ ...m, [it.dot_vai_id]: e.target.value }))}
-                              className="!w-20 !py-1 text-right text-xs" title="SL release lần này" />
-                            <Button variant="secondary" className="!px-3 !py-1 !text-xs" loading={busyId === it.dot_vai_id}
-                              onClick={() => releaseOne(it)}>Xác nhận</Button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+          <span className="hidden lg:block"><Button chiXemOk variant="secondary" icon="scan-line" onClick={() => setQuet(true)} className="!h-9 !px-3 !py-0">Quét</Button></span>
+          <span className="[&>button]:!h-10 [&>button]:!px-3 [&>button]:!py-0 lg:[&>button]:!h-9"><FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} /></span>
+          <div className="flex w-full overflow-hidden rounded-control border border-line lg:hidden">
+            {[[false, 'Danh sách'], [true, 'Lịch máy']].map(([v, ten]) => (
+              <button key={ten} type="button" onClick={() => doiKieuXem(v)} className={`h-10 flex-1 text-sm font-semibold ${xemLich === v ? 'bg-primary text-white' : 'bg-surface text-ink-soft'}`}>{ten}</button>
+            ))}
           </div>
+          <div className={`${xemLich ? 'flex' : 'hidden'} items-center gap-1 lg:flex`}>
+            <button type="button" className={nut} onClick={() => cuonNgay(-1)} aria-label="Lùi 1 ngày"><Icon name="chevron-left" size={16} /></button>
+            <button type="button" className={nut} onClick={() => setNhay({ den: kq.bayGio, giua: true, muot: true })}>Bây giờ</button>
+            <button type="button" className={nut} onClick={() => cuonNgay(1)} aria-label="Tới 1 ngày"><Icon name="chevron-right" size={16} /></button>
+          </div>
+          <div className={`${xemLich ? 'flex' : 'hidden'} overflow-hidden rounded-control border border-line lg:flex`}>
+            {ZOOM.map(([px, ten]) => (
+              <button key={px} type="button" onClick={() => { setPxGio(px); setNhay({ den: khoiChon ? khoiChon.bd : kq.bayGio, giua: true }); }}
+                className={`h-9 px-3 text-sm font-medium ${pxGio === px ? 'bg-primary text-white' : 'bg-surface text-ink-soft hover:bg-surface-muted'}`}>{ten}</button>
+            ))}
+          </div>
+          {soTre > 0 && <Badge tone="danger">{soTre} trễ hạn giao</Badge>}
+          <div className="ml-auto flex items-center gap-2">
+            {truocDo.length > 0 && <button type="button" className={nut} onClick={hoanTac}><Icon name="undo" size={15} className="mr-1.5" /> Hoàn tác</button>}
+            {soGhim > 0 && <button type="button" className={nut} onClick={() => { ghiSua({ ...sua, nhom: {}, ghim: Object.fromEntries(Object.entries(ghim).filter(([, v]) => v.bo)) }); setChon(null); }}>Xếp lại từ đầu</button>}
+            <button type="button" className={nut} onClick={() => setMoCaiDat(true)} title="Cài đặt" aria-label="Cài đặt"><Icon name="settings" size={17} /></button>
+          </div>
+        </div>
+      </HangDau>
+
+      <div ref={phanTren} className="flow-root">
+      {moLoc && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink">
+          {[['daReady', 'Đã Ready'], ['choReady', 'Chờ Ready'], ['moiNgay', 'Có SL mỗi ngày']].map(([k, ten]) => (
+            <label key={k} className="flex items-center gap-1.5"><input type="checkbox" className="h-4 w-4 accent-primary" checked={loc[k]} onChange={(e) => doiLoc({ [k]: e.target.checked })} /> {ten}</label>
+          ))}
+          <TraVeFilter checked={loc.traVe} onChecked={(v) => doiLoc({ traVe: v })} range={loc.traVeNgay} onRange={(v) => doiLoc({ traVeNgay: v })} />
+          {soLoc > 0 && <button type="button" onClick={() => setLoc(LOC_TRONG)} className="ml-auto text-xs font-medium text-ink-soft underline hover:text-danger">Xóa hết bộ lọc</button>}
+        </div>
+      )}
+      <FieldFilters fields={TRUONG_LOC} values={loc.truong} open={moLoc} onField={(k, v) => setLoc((c) => ({ ...c, truong: { ...c.truong, [k]: v } }))} onClear={() => doiLoc({ truong: {} })} />
+      {loi && <p className="mb-2 rounded-control bg-rose-50 px-3 py-2 text-sm text-rose-700">Chưa tải lại được dữ liệu mới: {loi}</p>}
+      {loiGui.length > 0 && (
+        <div className="mb-2 flex items-start gap-2 rounded-control bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <Icon name="alert-triangle" size={16} className="mt-0.5 shrink-0" />
+          <ul className="min-w-0 flex-1 space-y-0.5">{loiGui.map((l) => <li key={l} className="break-words">{l}</li>)}</ul>
+          <button type="button" onClick={() => setLoiGui([])} aria-label="Đóng"><Icon name="x" size={16} /></button>
         </div>
       )}
 
+      {banNhap.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-control border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm text-amber-900">
+          <span className="mr-auto"><b>{banNhap.length}</b> kế hoạch đã xác nhận đổi chỗ, chưa lưu</span>
+          <Button chiXemOk variant="ghost" disabled={!!tienDo} onClick={() => boNhap(null)} className="!px-3 !py-1.5">Bỏ</Button>
+          <Button icon="save" loading={!!tienDo} onClick={() => setHoiLuu(true)} className="!px-3 !py-1.5">Lưu</Button>
+        </div>
+      )}
+
+      </div>
+
+      {/* `--tren` = chiều cao mọi thứ phía trên khung lịch (bộ lọc, dải báo lỗi, dải chưa lưu) ⇒ lịch luôn vừa màn hình */}
+      <div className="flex flex-col gap-3 lg:h-[calc(100dvh-var(--tren))] lg:min-h-[420px] lg:flex-row" style={{ '--tren': `${CAO_DAU_TRANG + caoTren}px` }}>
+        <div ref={lich} className={`h-[62dvh] min-w-0 lg:block lg:h-full lg:flex-1 ${xemLich ? '' : 'hidden'}`}>
+          <LichMay kq={kq} tu={tu} den={den} pxGio={pxGio} chon={chon} onChon={setChon} onKeo={onKeo} xem={xem} khopTim={khopTim} dangGui={dangGui} chiXem={chiXem || !!tienDo || manHep} nhay={nhay} />
+        </div>
+        <aside data-phai className={`flex min-h-0 flex-col overflow-hidden border-line bg-surface lg:static lg:z-auto lg:w-[336px] lg:shrink-0 lg:rounded-card lg:border lg:p-0 ${chon || tra ? 'fixed inset-0 z-50 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]' : 'rounded-card border'}`}>
+          {khoiChon ? (
+            <ChiTietKhoi khoi={khoiChon} kq={kq} duLieu={duLieu} users={users} tho={tho[khoaCaMay(khoiChon)] || ''} onTho={(v) => doiSua('tho', (t) => ({ ...t, [khoaCaMay(khoiChon)]: v }))}
+              btp={coBtp(btp, khoiChon)} onBtp={(v) => tichBtp(khoiChon, v)} onDat={(doi) => datLai(dich, doi)} onGhep={() => setChonGhep(dich)}
+              chungVoi={khoiChon.chung ? tenChung(kq.may.flatMap((m) => m.ban).filter((r) => r.id === khoiChon.chung)) : ''} onTach={(id) => { if (lam(tachNhom, khoiChon.viecId, id)) setChon(null); }}
+              onTuDong={() => doiGhim((g) => boGhim(g, khoiChon.viecId))} onDeLai={() => { doiGhim((g) => ({ ...g, [khoiChon.viecId]: { bo: true } })); setChon(null); }}
+              onXacNhan={() => guiDs([khoiChon])} dangGui={!!tienDo} lyDoKhoa={lyDoKhoa(khoiChon)} onLuuDinhMuc={luuDinhMuc} dangLuuDm={dangLuu === 'DM'}
+              onSlNgay={luuSlNgay} dangLuuSl={dangLuu === 'SL'} chiXem={chiXem} onLayErp={(id) => luu('DM', () => layDinhMucErp(id), 'Đã lấy định mức từ ERP')} onDong={() => setChon(null)} />
+          ) : banChon ? (
+            <ChiTietBan rows={banChon.rows} kq={kq} users={users} cumNhieu={banChon.cumNhieu} chiXem={chiXem} onDat={(doi) => datLai({ loai: 'BAN', ids: banChon.rows.map((r) => r.id) }, doi)}
+              onSua={(id, d) => lam(suaBan, id, d)} onTach={(id) => { if (lam(tachBan, id)) setChon({ loai: 'BAN', ids: [id] }); }} onHuy={setHoiHuy} khoaHuy={khoaHuy}
+              onGhep={() => setChonGhep(dich)} onLuu={() => setHoiLuu(true)} onBo={() => boNhap(banChon.rows.map((r) => r.id))} dangGui={!!tienDo} onDong={() => setChon(null)} />
+          ) : tra ? (
+            <TraPhanIn tra={tra} kq={kq} chiXem={chiXem} lyDoKhoa={lyDoKhoa} dangGui={!!tienDo} onQuet={() => setQuet(true)} onDong={() => setTra(null)} onTaiLai={() => traMa(tra.ma)}
+              onChonPhanIn={(id) => setTra((c) => ({ ...c, chonId: id }))} onMoKhoi={(k) => moTrongTra({ loai: 'KHOI', id: k.id }, k.bd, k.may)}
+              onMoBan={(id) => { const r = kq.may.flatMap((m) => m.ban).find((b) => b.id === id); moTrongTra({ loai: 'BAN', ids: [id] }, r.bd, r.may); }}
+              onXacNhan={(ds) => (ds.length > 1 ? setHoiNhieu(ds) : guiDs(ds))} onSlNgay={luuSlNgay} dangLuuSl={dangLuu === 'SL'}
+              onXepLai={(id) => doiGhim((g) => boGhim(g, id))} onNhapDinhMuc={() => { setTra(null); setTab('DM'); }} />
+          ) : (
+            <>
+              <div className="flex shrink-0 border-b border-line">
+                {TABS.map(([k, ten, n]) => (
+                  <button key={k} type="button" onClick={() => setTab(k)}
+                    className={`flex-1 whitespace-nowrap border-b-2 px-1.5 py-2.5 text-xs font-semibold ${tab === k ? 'border-primary text-primary' : 'border-transparent text-ink-soft hover:text-ink'}`}>
+                    {ten} <span className={k === 'DM' && n ? 'text-amber-600' : ''}>{n}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {tab === 'CHO' && <DsXacNhan nhom={nhomCho} users={users} tho={tho} onTho={(k, v) => doiSua('tho', (t) => ({ ...t, [k]: v }))} btp={btp} onBtp={tichBtp}
+                  onChon={chonKhoi} chonId={chon && chon.id} onXacNhan={(k) => guiDs([k])} onXacNhanNhieu={(ds) => (ds.length > 1 ? setHoiNhieu(ds) : guiDs(ds))} lyDoKhoa={lyDoKhoa} dangGui={dangGui} />}
+                {tab === 'DM' && <DsChuaDinhMuc viec={kq.chuaDinhMuc.filter(khopViec)} duLieu={duLieu} onLuu={luuDinhMuc} dangLuu={dangLuu === 'DM'} />}
+                {tab === 'LAI' && <DsDeLai deLai={kq.deLai.filter(khopViec)} chuaXep={kq.chuaXep.filter((x) => khopViec(x.viec))} onXepLai={(id) => doiGhim((g) => boGhim(g, id))} />}
+              </div>
+            </>
+          )}
+        </aside>
+      </div>
+
+      {hoiNhieu && (
+        <Modal open onClose={() => setHoiNhieu(null)} size="md" title={cungCa ? `Xác nhận ${hoiNhieu.length} phần in — ${hoiNhieu[0].may}${hoiNhieu[0].ca ? ` · ca ${hoiNhieu[0].ca.ma} ${ngayNgan(hoiNhieu[0].ca.ngay)}` : ''}` : `Xác nhận ${hoiNhieu.length} kế hoạch`}
+          footer={<><Button chiXemOk variant="ghost" onClick={() => setHoiNhieu(null)}>Hủy</Button><Button icon="check" onClick={() => guiDs(hoiNhieu)}>Xác nhận</Button></>}>
+          <div className="divide-y divide-line">
+            {hoiNhieu.map((k) => (
+              <div key={k.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0"><span className="block truncate font-semibold text-ink">{tenKhoi(k)}</span>
+                  <span className="text-xs text-ink-soft">{cungCa ? '' : `${k.may} · ${thuCua(ngayCua(k.bd))} ${ngayNgan(ngayCua(k.bd))} `}{gioPhut(k.bd)} – {gioPhut(k.kt)}{coBtp(btp, k) ? ' · BTP' : ''}{k.canhBao.length ? <span className="text-amber-600"> · {k.canhBao.join(' · ')}</span> : ''}</span></span>
+                <span className="shrink-0 font-semibold tabular-nums">{fmtNum(k.tongSl)}</span>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {tienDo && tienDo.tong > 1 && <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-surface shadow-card-hover">Đang gửi {tienDo.xong + 1}/{tienDo.tong}</div>}
+      <CaiDatTuDongModal open={moCaiDat} onClose={() => setMoCaiDat(false)} duLieu={duLieu} kq={kq} dangLuu={dangLuu === 'CD'}
+        onLuu={(b) => luu('CD', () => luuCaiDatTuDong(b), 'Đã lưu cài đặt').then((ok) => ok && setMoCaiDat(false))} />
+      {hoiXep && <CachXepModal hoi={hoiXep} duLieu={duLieu} dsViec={dsViec} kq={kq} sua={sua} onChon={xepTheo} onDong={() => setHoiXep(null)} />}
+      {chonGhep && <ChonPhanInModal dich={chonGhep} kq={kq} onChon={(nguon) => { setHoiXep({ nguon, dich: chonGhep }); setChonGhep(null); }} onDong={() => setChonGhep(null)} />}
+      {hoiLuu && banNhap.length > 0 && <LuuThayDoiModal rows={banNhap} onLuu={luuNhap} onDong={() => setHoiLuu(false)} />}
+      {hoiHuy && <HuyKeHoachModal row={hoiHuy} dangGui={dangLuu === 'HUY'} onDong={() => setHoiHuy(null)} onHuy={(lyDo, keo) => huyKeHoach(hoiHuy, lyDo, keo)}
+        coSau={Object.keys(keoSau(ctx, sua, [hoiHuy.id]).sua.nhap).length > Object.keys(nhap).length} />}
+      <QrScanner open={quet} onClose={() => setQuet(false)} title="Quét QR code phần" onResult={(ma) => { setQuet(false); traMa(ma); }} />
+      {lyDoNghenModal}
       <Toast toast={toast} />
     </div>
   );

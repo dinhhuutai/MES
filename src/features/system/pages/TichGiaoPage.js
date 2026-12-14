@@ -8,6 +8,7 @@ import Toast from '../../../components/common/Toast';
 import Icon from '../../../components/common/Icon';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import ScanCollectModal from '../../../components/common/ScanCollectModal';
+import TemDaTichChuaGiao from '../../delivery/components/TemDaTichChuaGiao';
 import useToast from '../../../hooks/useToast';
 import useSocketReload from '../../../hooks/useSocketReload';
 import usePermissions from '../../../hooks/usePermissions';
@@ -278,7 +279,12 @@ export default function TichGiaoPage() {
         //   (`IS_TOUCH`) thì cùng chế độ đó lại là CAMERA đọc mã vạch 1D. Bấm "QR" đổi lại được.
         // ⚠ `tuFocusONhap`: mở modal là con trỏ nằm sẵn trong ô, quét xong tự về ô để quét tem kế —
         //   người soạn chuyến cầm đầu đọc, không rảnh tay bấm chuột.
-        usbBarcode cheDoMacDinh="barcode" tuFocusONhap thuTuQuet
+        usbBarcode cheDoMacDinh="barcode" tuFocusONhap thuTuQuet chiDongBangNut
+        // Tem đã tích lộn mà chưa giao: hủy tích ngay trong modal ⇒ tem về lại Chờ GN tích.
+        nganPhu={{
+          nhanQuet: 'Quét / tích tem', nhan: 'Đã tích, chưa giao',
+          node: <TemDaTichChuaGiao getCodes={maQuetCuaTem} onDaHuy={() => load(true)} />,
+        }}
         help="Máy tính: quét bằng đầu đọc mã vạch (con trỏ đã nằm sẵn trong ô, quét xong tự về ô). Điện thoại: dùng camera. Nhãn 13/15/16/17 đều được. Quét xong bấm “Tích tem” để chốt."
         rows={rows}
         getId={(r) => r.tem_id}

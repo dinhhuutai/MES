@@ -1,8 +1,11 @@
-// Xuất Excel BÁO CÁO SỬA HÀNG (09/10/2026) — 3 sheet:
+// Xuất Excel BÁO CÁO SỬA HÀNG:
+//   · "Nhật ký kiểm hàng sửa" (tờ ĐẦU, khuôn ERP): `sheetNhatKyKiemHangSua`.
 //   · "Báo cáo sửa hàng": đúng khuôn tờ xưởng — tiêu đề 3 tầng gộp ô (Kết quả sửa · Kết quả kiểm hàng sửa · Tồn Sửa ·
 //     Nghẽn › Hiện trạng / Kết quả xử lý), 1 dòng / dây chuyền + các chuyền thụt lề + Tổng cộng.
 //   · "Chi tiết theo tem" / "Lượt sửa": đúng danh sách đang lọc trên trang.
 // Ghi SỐ THẬT + numFmt (cộng/lọc tiếp được). `exceljs` LAZY import. Khuôn trình bày = `exportBaoCaoKiemHang`.
+
+import sheetNhatKyKiemHangSua from './sheetNhatKyKiemHangSua';
 
 const XANH = 'FF0058BE';
 const vien = { style: 'thin', color: { argb: 'FFD0D5DD' } };
@@ -105,14 +108,16 @@ const cotTem = (them) => [
 
 // `bangChieu` (11/10/2026, tùy chọn) = bảng tổng hợp theo chiều đang xem ⇒ thêm 1 sheet "Theo <chiều>":
 //   { ten, cot: [{ l, get }] (cột thông tin bên trái đang hiện), rows, tong }.
-export default async function exportBaoCaoSuaHang(data, { tems, luot, moTaLoc = '', bangChieu = null } = {}) {
+export default async function exportBaoCaoSuaHang(data, { tems, luot, moTaLoc = '', bangChieu = null, nhatKy = null } = {}) {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
   const wb = new ExcelJS.Workbook();
   const khoang = data.tu_ngay === data.den_ngay
     ? `Ngày SX ${ngayVN(data.tu_ngay)}` : `Ngày SX ${ngayVN(data.tu_ngay)} → ${ngayVN(data.den_ngay)}`;
   const phuDe = `${khoang} (06:00 → 06:00)${data.sla_phut ? ` · SLA Sửa ${data.sla_phut} phút` : ''} · xuất lúc ${new Date().toLocaleString('vi-VN')}`;
 
-  // ── Sheet 1: Báo cáo sửa hàng ─────────────────────────────────────────────
+  if (nhatKy) sheetNhatKyKiemHangSua(wb, { tu: data.tu_ngay, den: data.den_ngay, rows: nhatKy, moTaLoc });
+
+  // ── Sheet: Báo cáo sửa hàng ─────────────────────────────────────────────
   const cot1 = [{ header: 'Dây chuyền', width: 22, value: (x) => x.ten }, ...COT_SO];
   const ws1 = wb.addWorksheet('Báo cáo sửa hàng');
   ws1.columns = cot1.map((c) => ({ width: c.width }));
