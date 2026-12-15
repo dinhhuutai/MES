@@ -1,5 +1,5 @@
 import { maTemNhan } from '../../../utils/format';
-import { renderPhieu, htmlToPhieu } from './renderMauPhieu';
+import { renderPhieu, htmlToPhieu, khoPhieu } from './renderMauPhieu';
 import { mauChoViTriPhieu } from '../../../services/mauPhieuService';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -222,8 +222,9 @@ function duLieuDong(gh, gop) {
   }));
 }
 
-// Dựng tờ phiếu theo MẪU đã gắn. Trả `null` = chưa gắn mẫu / lỗi → bên gọi lùi về bố cục cứng.
-async function htmlTheoMau(gh, gop, nguoiIn) {
+// Dựng tờ phiếu theo MẪU đã gắn ⇒ { html, kho } (kho = `khoPhieu`: khổ giấy mm). Trả `null` = chưa gắn mẫu / lỗi → bên gọi
+//   lùi về bố cục cứng. `tuIn` = tài liệu tự gọi print (in thật) · false = chỉ xem (modal xem trước).
+async function htmlTheoMau(gh, gop, nguoiIn, tuIn = true) {
   const maViTri = gop ? 'GH_PHIEU_GIAO_GOP' : 'GH_PHIEU_GIAO_CT';
   let boCuc;
   try {
@@ -234,7 +235,7 @@ async function htmlTheoMau(gh, gop, nguoiIn) {
   try {
     const dongs = duLieuDong(gh, gop);
     const than = await renderPhieu(boCuc, duLieuPhieu(gh, gop, dongs.length, nguoiIn), dongs);
-    return htmlToPhieu(boCuc, than, `Phiếu giao ${gh.ma_phieu_giao}`, true);
+    return { html: htmlToPhieu(boCuc, than, `Phiếu giao ${gh.ma_phieu_giao}`, tuIn), kho: khoPhieu(boCuc) };
   } catch (e) {
     console.error('[phieu-giao] Dựng phiếu theo mẫu lỗi, dùng bố cục mặc định:', e);
     return null;
@@ -336,8 +337,19 @@ function moCuaSo(html, tuIn) {
 export async function printPhieuGiao(gh, { gop = false, nguoiIn = '' } = {}) {
   if (!gh) return;
   const theoMau = await htmlTheoMau(gh, gop, nguoiIn);
-  if (theoMau) { moCuaSo(theoMau, false); return; }
+  if (theoMau) { moCuaSo(theoMau.html, false); return; }
   moCuaSo(htmlCung(gh, gop, nguoiIn), true);
+}
+
+// Tài liệu XEM TRƯỚC 1 phiếu giao (không tự in) — modal In phiếu giao. Đi ĐÚNG đường in ở trên (mẫu đã gắn ⇒ mẫu, chưa gắn ⇒
+//   bố cục cứng A4 dọc) ⇒ xem sao in vậy. Trả { html, theoMau, rongMm, caoMm }.
+// Chỉ thêm CSS `@media screen` (không ảnh hưởng bản in): mỗi tờ cao đủ khổ giấy + vạch đứt giữa 2 tờ cho dễ hình dung.
+export async function htmlPhieuGiaoXem(gh, { gop = false, nguoiIn = '' } = {}) {
+  const m = await htmlTheoMau(gh, gop, nguoiIn, false);
+  const [html, rongMm, caoMm, cssXem] = m
+    ? [m.html, m.kho.rongGiay, m.kho.caoGiay, `.to{min-height:${m.kho.caoGiay}mm}.to+.to{border-top:1px dashed #94a3b8}`]
+    : [htmlCung(gh, gop, nguoiIn), 210, 297, 'html{min-height:297mm}'];
+  return { html: html.replace('</head>', `<style>@media screen{${cssXem}}</style></head>`), theoMau: !!m, rongMm, caoMm };
 }
 
 // Dựng tài liệu XEM TRƯỚC (không tự in) — dùng ở màn Thiết kế phiếu.

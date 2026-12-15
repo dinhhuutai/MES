@@ -4,8 +4,11 @@ export const listTemSanSang = (params) => client.get('/giao-hang/tem-san-sang', 
 // Tem tồn từ KCS — đã kiểm phẩm, chưa giao (modal màn Giao hàng, 14/10/2026).
 export const listTonKcs = () => client.get('/giao-hang/ton-kcs');
 export const createGiaoHang = (body) => client.post('/giao-hang', body);
-// Đơn hàng của các tem đang chọn ⇒ [{ id, ma_don_hang, ten_khach_hang, so_tem }] — ≥ 2 đơn thì modal in hỏi chọn 1 đơn hiển thị.
+// Đơn hàng của các tem đang chọn ⇒ [{ id, ma_don_hang, khach_hang_id, ten_khach_hang, so_tem, tem_ids }] — ≥ 2 KHÁCH thì modal in hỏi
+//   chọn khách đại diện (cùng khách khác đơn thì BE tự lấy đơn nhiều tem nhất).
 export const donHangCuaTem = (temIds) => client.post('/giao-hang/don-hang-cua-tem', { temIds });
+// Dữ liệu phiếu XEM TRƯỚC lúc lập (chưa ghi gì) — cùng dạng `getGiaoHang` ⇒ dựng tờ bằng chính đường in.
+export const xemTruocPhieuGiao = (body) => client.post('/giao-hang/xem-truoc-phieu', body);
 export const listGiaoHang = (params) => client.get('/giao-hang', { params });
 // Người đã lập phiếu giao ⇒ [{ id, ho_ten, ten_dang_nhap, so_phieu }] — ô lọc "Người lập" tab Phiếu giao.
 export const nguoiLapPhieuGiao = () => client.get('/giao-hang/nguoi-lap');

@@ -22,7 +22,7 @@ import { evalSla, slaRowClass } from '../../../utils/sla';
 import useLyDoNghen from '../../../hooks/useLyDoNghen';
 import { trangThaiSla } from '../../../utils/nghen';
 import {
-  listTemSanSang, createGiaoHang, donHangCuaTem, listGiaoHang, nguoiLapPhieuGiao, getGiaoHang,
+  listTemSanSang, createGiaoHang, donHangCuaTem, xemTruocPhieuGiao, listGiaoHang, nguoiLapPhieuGiao, getGiaoHang,
   listTemChoTich, tichTemGiao, traCuuTemTich, historyGiao, doneGiao, datGiaoHangTai, datKlgPhieu, huyPhieuGiao,
 } from '../../../services/deliveryService';
 import { Field, Textarea } from '../../../components/common/controls';
@@ -32,6 +32,7 @@ import exportCheckpointExcel, { moTaBoLoc } from '../../../utils/exportCheckpoin
 import HanGiaoCell from '../../../components/common/HanGiaoCell';
 import exportPanelExcel from '../../../components/common/exportPanelExcel';
 import GiaoHangPanel from '../components/GiaoHangPanel';
+import PhieuGiaoXemTruoc from '../components/PhieuGiaoXemTruoc';
 import TonKcsModal from '../components/TonKcsModal';
 import TemDaTichChuaGiao from '../components/TemDaTichChuaGiao';
 import exportBaoCaoGiaoHang from '../utils/exportBaoCaoGiaoHang';
@@ -163,10 +164,13 @@ export default function GiaoHangPage() {
   // ⚠ Địa điểm này lưu vào PHIẾU (mig 099) nên in lại vẫn ra đúng; bỏ trống vẫn in được bình thường.
   const [inForm, setInForm] = useState(null);
   const [giaoTai, setGiaoTai] = useState('');
-  // Phiếu gom tem NHIỀU đơn hàng (15/12/2026) ⇒ người lập chọn 1 đơn để phiếu hiển thị (khách · đơn ở danh sách / phiếu in).
-  //   `donDs` = null đang tải · [] lỗi/không cần · mảng đơn của các tem đang chọn; `donChon` = id đơn đã chọn.
+  // Phiếu gom tem NHIỀU KHÁCH ⇒ người lập chọn khách đại diện (khách · đơn ở danh sách / phiếu in); cùng khách khác đơn thì
+  //   KHÔNG hỏi (BE tự lấy đơn nhiều tem nhất — `delivery.service.donHienThi`).
+  //   `donDs` = null đang tải · [] lỗi/không cần · mảng đơn của các tem đang chọn; `donChon` = id đơn đại diện của khách đã chọn.
   const [donDs, setDonDs] = useState([]);
   const [donChon, setDonChon] = useState('');
+  // Dữ liệu phiếu XEM TRƯỚC lúc lập mới (BE dựng như phiếu thật, chưa ghi) — null đang tải · { loi } lỗi.
+  const [ghMoi, setGhMoi] = useState(null);
   // KLG (kg/pcs) hàng RCS nhập lúc in — khóa: `_key` dòng chọn (tạo phiếu) · `giao_hang_tem.id` (in lại).
   const [klgMap, setKlgMap] = useState({});
   const [journey, setJourney] = useState(null);
@@ -306,7 +310,7 @@ export default function GiaoHangPage() {
   // `gop`: false = in CHI TIẾT (1 dòng/tem) · true = in GỘP theo code phần.
   // Mở modal in phiếu MỚI: tải đơn hàng của các tem đang chọn (BE — lệnh gộp có thể trải nhiều đơn, bảng không đủ biết).
   const moInMoi = async (gop) => {
-    setGiaoTai(''); setKlgMap({}); setDonChon(''); setDonDs(null); setInForm({ gop });
+    setGiaoTai(''); setKlgMap({}); setDonChon(''); setDonDs(null); setGhMoi(null); setInForm({ gop });
     try {
       const r = await donHangCuaTem([...new Set(selectedList.map((x) => x.row.tem_id))]);
       setDonDs(Array.isArray(r.data) ? r.data : []);
@@ -315,7 +319,42 @@ export default function GiaoHangPage() {
       show(`${e.message || 'Không tải được đơn hàng của tem'} — phiếu vẫn lập được, chỉ không chọn được đơn hiển thị`, 'error');
     }
   };
-  const canChonDon = !inForm?.id && Array.isArray(donDs) && donDs.length >= 2;
+  // Gom đơn theo KHÁCH (đơn nhiều tem nhất đứng đầu mỗi khách — BE đã xếp `so_tem` giảm dần) ⇒ chỉ hỏi khi ≥ 2 khách.
+  //   Số tem của khách đếm KHÔNG TRÙNG (`tem_ids`): tem của lệnh gộp trải 2 đơn có mặt ở cả 2 đơn.
+  const khachDs = useMemo(() => {
+    const m = new Map();
+    (Array.isArray(donDs) ? donDs : []).forEach((d) => {
+      const k = String(d.khach_hang_id ?? '');
+      if (!m.has(k)) m.set(k, { khoa: k, ten: d.ten_khach_hang, dons: [], tem: new Set() });
+      const g = m.get(k); g.dons.push(d);
+      (d.tem_ids || []).forEach((id) => g.tem.add(String(id)));
+    });
+    return [...m.values()].map((g) => ({ ...g, soTem: g.tem.size || g.dons[0].so_tem }));
+  }, [donDs]);
+  const canChonDon = !inForm?.id && khachDs.length >= 2;
+
+  // Tải dữ liệu xem trước phiếu MỚI: mở modal · đổi khách đại diện (đầu phiếu đổi theo). Tem/SL không đổi khi modal mở.
+  const itemsXem = useMemo(() => selectedList.map((x) => ({ temId: x.row.tem_id, nguon: x.row.nguon, soLuong: Number(x.qty) || 0 })), [selectedList]);
+  useEffect(() => {
+    if (!inForm || inForm.id || donDs === null || !itemsXem.length) return undefined;
+    let huy = false;
+    xemTruocPhieuGiao({ items: itemsXem, ...(canChonDon && donChon ? { donHangId: donChon } : {}) })
+      .then((r) => { if (!huy) setGhMoi(r.data); })
+      .catch((e) => { if (!huy) setGhMoi({ loi: e.message || 'Không tải được dữ liệu xem trước' }); });
+    return () => { huy = true; };
+  }, [inForm, donDs, donChon, canChonDon, itemsXem]);
+  // Phiếu đưa vào khung xem trước = dữ liệu phiếu + ô đang gõ (Giao hàng tại · KLG). ⚠ `useMemo`: trang vẽ lại mỗi giây
+  //   (`useNow`), object mới mỗi lần sẽ làm khung dựng lại phiếu liên tục.
+  //   KLG: lập mới khóa theo `_key` dòng chọn (= `id` dòng xem trước `<tem_id>-<nguon>`) · in lại theo `giao_hang_tem.id`.
+  const ghXem = useMemo(() => {
+    if (!inForm) return null;
+    const goc = inForm.id ? inForm.gh : ghMoi;
+    if (!goc || goc.loi) return null;
+    return {
+      ...goc, ...(inForm.id ? {} : { ma_phieu_giao: '(số cấp khi lưu)' }), giao_hang_tai: (giaoTai || '').trim(),
+      tems: (goc.tems || []).map((t) => (laHangRcs(t.ma_hang) ? { ...t, klg: klgSo(klgMap[t.id]) } : t)),
+    };
+  }, [inForm, ghMoi, giaoTai, klgMap]);
 
   const doInPhieu = async (gop, giaoHangTai = '', donHangId = '') => {
     // Tem quá SLA ⇒ nhập lý do nghẽn trước khi xác nhận giao (mig 106).
@@ -838,6 +877,7 @@ export default function GiaoHangPage() {
         open={!!inForm}
         onClose={() => setInForm(null)}
         title={`${inForm?.id ? 'In lại phiếu giao' : 'In phiếu giao'} ${inForm?.gop ? '(gộp theo phần in)' : '(chi tiết)'}`}
+        size="xl" caoCoDinh="75vh"
         footer={
           <>
             <Button chiXemOk variant="ghost" onClick={() => setInForm(null)}>Đóng</Button>
@@ -852,6 +892,9 @@ export default function GiaoHangPage() {
           </>
         }
       >
+        {/* 2 cột: trái = thông tin in · phải = phiếu xem trước (dựng bằng chính đường in). Điện thoại: xếp chồng. */}
+        <div className="flex flex-col gap-4 lg:h-full lg:flex-row">
+        <div className="lg:w-[380px] lg:shrink-0 lg:overflow-y-auto lg:pr-1">
         {inForm?.id ? (
           <div className="mb-3 rounded-control bg-surface-muted px-3 py-2 text-xs text-ink-soft">
             Phiếu <b className="text-ink">{inForm.gh?.ma_phieu_giao}</b> · {inForm.gh?.tems?.length || 0} tem.
@@ -869,21 +912,28 @@ export default function GiaoHangPage() {
         )}
         {canChonDon && (
           <div className="mb-3">
-            <div className="mb-1 text-sm font-medium text-ink">Đơn hàng hiển thị trên phiếu <span className="text-red-600">*</span></div>
+            <div className="mb-1 text-sm font-medium text-ink">Khách hàng đại diện trên phiếu <span className="text-red-600">*</span></div>
             <p className="mb-2 text-xs text-ink-soft">
-              Các tem thuộc <b>{donDs.length}</b> đơn hàng — chọn 1 đơn để phiếu hiện khách hàng và mã đơn.
+              Các tem thuộc <b>{khachDs.length}</b> khách hàng — chọn 1 khách để phiếu hiện tên khách và mã đơn.
             </p>
             <div className="max-h-56 overflow-auto rounded-control border border-line">
-              {donDs.map((d) => (
-                <label key={d.id}
-                  className={`flex cursor-pointer items-center gap-2 border-t border-line px-3 py-2 text-sm first:border-t-0 ${String(donChon) === String(d.id) ? 'bg-primary/5' : 'hover:bg-surface-muted'}`}>
-                  <input type="radio" name="don-hien-thi" checked={String(donChon) === String(d.id)}
-                    onChange={() => setDonChon(String(d.id))} />
-                  <span className="font-medium text-ink">{d.ma_don_hang || '—'}</span>
-                  <span className="text-ink-soft">· {d.ten_khach_hang || 'không rõ khách'}</span>
-                  <span className="ml-auto text-xs text-ink-soft">{d.so_tem} tem</span>
-                </label>
-              ))}
+              {khachDs.map((k) => {
+                const dai = String(k.dons[0].id);
+                const dangChon = k.dons.some((d) => String(d.id) === String(donChon));
+                return (
+                  <label key={k.khoa}
+                    className={`flex cursor-pointer items-start gap-2 border-t border-line px-3 py-2 text-sm first:border-t-0 ${dangChon ? 'bg-primary/5' : 'hover:bg-surface-muted'}`}>
+                    <input type="radio" name="khach-dai-dien" className="mt-1" checked={dangChon} onChange={() => setDonChon(dai)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium text-ink">{k.ten || 'không rõ khách'}</span>
+                      <span className="block truncate text-xs text-ink-soft" title={k.dons.map((d) => d.ma_don_hang).join(', ')}>
+                        {k.dons.length > 1 ? `${k.dons.length} đơn: ` : 'Đơn '}{k.dons.map((d) => d.ma_don_hang || '—').join(', ')}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs text-ink-soft">{k.soTem} tem</span>
+                  </label>
+                );
+              })}
             </div>
           </div>
         )}
@@ -926,6 +976,17 @@ export default function GiaoHangPage() {
             </div>
           </div>
         )}
+        </div>
+        <div className="h-[70vh] min-w-0 flex-1 lg:h-full">
+          {ghMoi && ghMoi.loi && !inForm?.id ? (
+            <div className="rounded-control border border-danger/40 bg-danger/5 p-3 text-sm text-danger">{ghMoi.loi} — phiếu vẫn lập được, chỉ không xem trước được.</div>
+          ) : ghXem ? (
+            <PhieuGiaoXemTruoc gh={ghXem} gop={!!inForm?.gop} nguoiIn={nguoiIn} />
+          ) : (
+            <div className="flex h-full items-center justify-center rounded-control bg-surface-muted text-sm text-ink-soft">Đang dựng phiếu…</div>
+          )}
+        </div>
+        </div>
       </Modal>
 
       <Toast toast={toast} />

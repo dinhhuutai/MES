@@ -26,15 +26,19 @@ const TOAN_MAN_DT = new Set(['lg', 'xl', 'full']);
 //
 // `chiDongBangNut` = bấm ra NGOÀI modal / phím Esc KHÔNG đóng, chỉ nút X (và nút ở chân modal) mới đóng. Dùng cho modal
 //   đang dồn dữ liệu chưa lưu (vd quét tem). Mặc định `false` ⇒ mọi modal khác KHÔNG đổi.
+//
+// `caoCoDinh` (vd '75vh') = modal CAO ĐÚNG mức này trên máy tính dù nội dung ít (điện thoại: trọn màn hình); thân vẫn tự
+//   cuộn, con muốn tự lo cuộn thì dùng `h-full`. Dùng cho modal In phiếu giao (cột xem trước phiếu). Mặc định `null` ⇒ mọi
+//   modal khác KHÔNG đổi.
 const KHONG_LAM_GI = () => {};
 
-export default function Modal({ open, onClose, title, children, footer, size = 'md', canhTren = null, lapDay = false, gon = false, chiDongBangNut = false }) {
+export default function Modal({ open, onClose, title, children, footer, size = 'md', canhTren = null, lapDay = false, gon = false, chiDongBangNut = false, caoCoDinh = null }) {
   const neoTren = canhTren != null;
   const toanMan = TOAN_MAN_DT.has(size) || lapDay;
   // Neo trên: trừ luôn khoảng cách trên + lề dưới khỏi chiều cao để hộp không tràn đáy.
-  const caoCss = neoTren ? `calc(100vh - ${canhTren + 16}px)` : '90vh';
+  const caoCss = caoCoDinh || (neoTren ? `calc(100vh - ${canhTren + 16}px)` : '90vh');
   const bien = { '--modal-cao': caoCss, '--modal-tren': `${neoTren ? canhTren : 16}px` };
-  const caoLop = lapDay
+  const caoLop = lapDay || caoCoDinh
     ? (toanMan ? 'h-[100dvh] sm:h-[var(--modal-cao)]' : 'h-[var(--modal-cao)]')
     : (toanMan ? 'max-h-[100dvh] sm:max-h-[var(--modal-cao)]' : 'max-h-[92dvh] sm:max-h-[var(--modal-cao)]');
   return (
