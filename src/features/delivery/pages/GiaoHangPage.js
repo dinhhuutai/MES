@@ -22,7 +22,7 @@ import { evalSla, slaRowClass } from '../../../utils/sla';
 import useLyDoNghen from '../../../hooks/useLyDoNghen';
 import { trangThaiSla } from '../../../utils/nghen';
 import {
-  listTemSanSang, createGiaoHang, donHangCuaTem, listGiaoHang, getGiaoHang,
+  listTemSanSang, createGiaoHang, donHangCuaTem, listGiaoHang, nguoiLapPhieuGiao, getGiaoHang,
   listTemChoTich, tichTemGiao, traCuuTemTich, historyGiao, doneGiao, datGiaoHangTai, datKlgPhieu, huyPhieuGiao,
 } from '../../../services/deliveryService';
 import { Field, Textarea } from '../../../components/common/controls';
@@ -186,6 +186,12 @@ export default function GiaoHangPage() {
   const [pSearch, setPSearch] = useState('');
   const [pTrangThai, setPTrangThai] = useState('');
   const [pRange, setPRange] = useState(() => ({ from: '', to: '' }));
+  // Lọc theo NGƯỜI LẬP phiếu (id người dùng) — danh sách người lấy từ BE (ai từng lập phiếu), tải 1 lần.
+  const [pNguoi, setPNguoi] = useState('');
+  const [dsNguoiLap, setDsNguoiLap] = useState([]);
+  useEffect(() => {
+    nguoiLapPhieuGiao().then((r) => setDsNguoiLap(Array.isArray(r.data) ? r.data : [])).catch(() => setDsNguoiLap([]));
+  }, []);
 
   // Dải "Theo dõi" (sĩ số) bám ô tìm + panel lọc của màn này.
   useSiSoLoc({ ...filters });
@@ -199,7 +205,7 @@ export default function GiaoHangPage() {
   const clearFilters = () => setFilters({});
 
   const pKey = useMemo(
-    () => `${pSearch}|${pTrangThai}|${pRange.from || ''}|${pRange.to || ''}`, [pSearch, pTrangThai, pRange]
+    () => `${pSearch}|${pTrangThai}|${pNguoi}|${pRange.from || ''}|${pRange.to || ''}`, [pSearch, pTrangThai, pNguoi, pRange]
   );
 
   const load = useCallback(async (silent = false) => {
@@ -214,7 +220,7 @@ export default function GiaoHangPage() {
       const [t, p] = await Promise.all([
         listTemSanSang(params),
         listGiaoHang({
-          search: pSearch || undefined, trangThai: pTrangThai || undefined,
+          search: pSearch || undefined, trangThai: pTrangThai || undefined, nguoiTao: pNguoi || undefined,
           ngayTu: pRange.from || undefined, ngayDen: pRange.to || undefined,
         }),
       ]);
@@ -457,6 +463,7 @@ export default function GiaoHangPage() {
     moTaLoc: moTaBoLoc({
       'tìm kiếm': pSearch,
       'trạng thái': pTrangThai ? (TT_PHIEU[pTrangThai] || [pTrangThai])[0] : '',
+      'người lập': pNguoi ? ((dsNguoiLap.find((n) => n.id === pNguoi) || {}).ho_ten || '') : '',
       'ngày lập': [pRange.from, pRange.to].filter(Boolean).join(' → '),
     }),
   });
@@ -681,6 +688,11 @@ export default function GiaoHangPage() {
                 <option value="TAO">Chờ giao</option>
                 <option value="DA_GIAO">Đã giao</option>
                 <option value="HUY">Đã hủy</option>
+              </select>
+              <select value={pNguoi} onChange={(e) => setPNguoi(e.target.value)} aria-label="Người lập phiếu"
+                className={`${O_GON} max-w-[12rem] pr-7`}>
+                <option value="">Mọi người lập</option>
+                {dsNguoiLap.map((n) => <option key={n.id} value={n.id}>{n.ho_ten || n.ten_dang_nhap} ({fmtNum(n.so_phieu)})</option>)}
               </select>
               <span className={`${NHAN_NHO} ml-1`}>Ngày lập</span>
               <DateRangePicker gon value={pRange} onChange={setPRange} placeholder="Ngày lập phiếu" />

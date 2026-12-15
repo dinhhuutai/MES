@@ -7,6 +7,8 @@ export const createGiaoHang = (body) => client.post('/giao-hang', body);
 // Đơn hàng của các tem đang chọn ⇒ [{ id, ma_don_hang, ten_khach_hang, so_tem }] — ≥ 2 đơn thì modal in hỏi chọn 1 đơn hiển thị.
 export const donHangCuaTem = (temIds) => client.post('/giao-hang/don-hang-cua-tem', { temIds });
 export const listGiaoHang = (params) => client.get('/giao-hang', { params });
+// Người đã lập phiếu giao ⇒ [{ id, ho_ten, ten_dang_nhap, so_phieu }] — ô lọc "Người lập" tab Phiếu giao.
+export const nguoiLapPhieuGiao = () => client.get('/giao-hang/nguoi-lap');
 export const getGiaoHang = (id) => client.get(`/giao-hang/${id}`);
 export const confirmGiao = (id) => client.post(`/giao-hang/${id}/confirm`);
 // Gửi LẠI phiếu sang ERP khi lượt gửi ngầm lúc xác nhận giao bị trượt (ERP lỗi / API đang tắt).
