@@ -13,6 +13,7 @@ import { getGiaoHang, confirmGiao, guiLaiErpPhieuGiao, datGiaoHangTai, boTemPhie
 import { getTemHanhTrinh } from '../../../services/qualityService';
 import { fmtNum, fmtDate, maTemNhan } from '../../../utils/format';
 import { printPhieuGiao } from '../utils/printPhieuGiao';
+import PhieuGiaoXemTruoc from './PhieuGiaoXemTruoc';
 
 // ⚠⚠ Mã tem hiện trên phiếu = mã NGƯỜI CẦM NHÃN nhìn thấy. Tem con (mig 091) đã mang sẵn `17…` ⇒ in
 //   thẳng; tem gốc / dữ liệu cũ mới ghép tiền tố theo nguồn. Dùng `temCode()` — bản cũ nối chuỗi
@@ -39,6 +40,8 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
   // Bỏ 1 tem khỏi phiếu (tích nhầm): dòng đang hỏi lý do + lý do. null = đóng.
   const [boDong, setBoDong] = useState(null);
   const [lyDoBo, setLyDoBo] = useState('');
+  // Kiểu xem trước tờ phiếu trong panel: false = chi tiết từng tem · true = gộp theo code phần.
+  const [xemGop, setXemGop] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -140,7 +143,7 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
     <SidePanel
       open={!!giaoHangId}
       onClose={onClose}
-      width="max-w-full md:max-w-[50vw]"
+      width="max-w-full md:max-w-[75vw]"
       title={gh ? `Phiếu giao ${gh.ma_phieu_giao}` : 'Phiếu giao'}
       subtitle={gh?.ten_khach_hang}
       footer={
@@ -160,7 +163,9 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
       {loading || !gh ? (
         <div className="py-10 text-center text-ink-soft">Đang tải...</div>
       ) : (
-        <div className="space-y-5">
+        // 2 cột (màn rộng): trái = thông tin + tem · phải = tờ phiếu xem trước (dựng bằng chính đường in). Hẹp: xếp chồng.
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+        <div className="space-y-5 xl:w-[440px] xl:shrink-0">
           <section className="space-y-1 text-sm">
             <div className="flex justify-between"><span className="text-ink-soft">Trạng thái</span>
               {daHuy ? <Badge tone="danger">Đã hủy</Badge> : daGiao ? <Badge tone="success">Đã giao</Badge> : <Badge tone="warning">Chờ giao</Badge>}</div>
@@ -172,10 +177,11 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft">Tem giao ({gh.tems.length})</h3>
             <div className="space-y-1.5">
               {gh.tems.map((t) => (
-                <div key={t.id} className="flex items-center justify-between gap-2 rounded-control border border-line px-3 py-2 text-sm">
+                <div key={t.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-line px-3 py-2 text-sm">
                   <span className="font-medium text-ink">{maHien(t)}</span>
                   {t.nguon && <Badge tone={t.nguon === 'SUA' || t.la_tem_sua ? 'warning' : 'info'}>{t.nguon === 'SUA' || t.la_tem_sua ? 'Sửa' : 'KCS'}</Badge>}
-                  <span className="text-ink-soft">{t.phan_list || t.ma_lenh_san_xuat}</span>
+                  {/* Code phần (lệnh gom set có thể rất dài) xuống dòng riêng — cột trái panel hẹp khi có tờ xem trước bên phải. */}
+                  <span className="order-last w-full break-words text-xs text-ink-soft">{t.phan_list || t.ma_lenh_san_xuat}</span>
                   <span className="ml-auto tabular-nums">{fmtNum(t.so_luong_giao)}</span>
                   <button type="button" onClick={() => setJourney({ temId: t.tem_id, maTem: t.ma_tem })}
                     className="rounded-control border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-surface-muted">Hành trình</button>
@@ -189,6 +195,18 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
               ))}
             </div>
           </section>
+        </div>
+        <section className="min-w-0 flex-1 border-t border-line pt-4 xl:sticky xl:top-0 xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0">
+          <div className="mb-2 inline-flex rounded-control border border-line p-0.5 text-xs">
+            {[[false, 'Chi tiết'], [true, 'Gộp theo phần in']].map(([g, ten]) => (
+              <button key={ten} type="button" onClick={() => setXemGop(g)}
+                className={`rounded px-2.5 py-1 font-medium ${xemGop === g ? 'bg-primary text-white' : 'text-ink-soft hover:bg-surface-muted'}`}>{ten}</button>
+            ))}
+          </div>
+          <div className="h-[calc(100vh-14rem)] min-h-[420px]">
+            <PhieuGiaoXemTruoc gh={gh} gop={xemGop} nguoiIn={nguoiIn} />
+          </div>
+        </section>
         </div>
       )}
       {journey && (
