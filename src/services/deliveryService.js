@@ -32,6 +32,9 @@ export const listPhieuGiaoCancelable = (params) => client.get('/giao-hang/huy/ca
 export const huyPhieuGiao = (id, lyDo) => client.post(`/giao-hang/${id}/huy`, { lyDo });
 // Bỏ 1 tem (dòng `giao_hang_tem.id`) khỏi phiếu — BE trừ sổ cái + gửi lại phiếu sang ERP; còn 1 tem ⇒ hủy cả phiếu.
 export const boTemPhieuGiao = (id, dongId, lyDo) => client.post(`/giao-hang/${id}/tem/${dongId}/bo`, { lyDo });
+// Thêm tem (đã GN tích, còn giao) vào phiếu đã lập — items [{ temId, nguon, soLuong }]. Phiếu đã giao ⇒ BE cộng sổ cái + gửi lại ERP
+//   (kết quả ở `erp`: { ok, loi }).
+export const themTemPhieuGiao = (id, items) => client.post(`/giao-hang/${id}/tem`, { items });
 
 // DONE DELIVERY theo phần in (19/11/2026): `cheDo` DONE | CHUA · xác nhận DONE (SL giao < SLĐH) · admin hủy xác nhận.
 export const getDoneDelivery = (tuNgay, denNgay, cheDo, heThong = false) =>

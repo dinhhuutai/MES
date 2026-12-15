@@ -8,12 +8,14 @@ import useToast from '../../../hooks/useToast';
 import usePermissions from '../../../hooks/usePermissions';
 import TemJourneyPanel from '../../../components/common/TemJourneyPanel';
 import Modal from '../../../components/common/Modal';
+import Icon from '../../../components/common/Icon';
 import { Field, Textarea } from '../../../components/common/controls';
 import { getGiaoHang, confirmGiao, guiLaiErpPhieuGiao, datGiaoHangTai, boTemPhieuGiao } from '../../../services/deliveryService';
 import { getTemHanhTrinh } from '../../../services/qualityService';
 import { fmtNum, fmtDate, maTemNhan } from '../../../utils/format';
 import { printPhieuGiao } from '../utils/printPhieuGiao';
 import PhieuGiaoXemTruoc from './PhieuGiaoXemTruoc';
+import ThemTemPhieuModal from './ThemTemPhieuModal';
 
 // ⚠⚠ Mã tem hiện trên phiếu = mã NGƯỜI CẦM NHÃN nhìn thấy. Tem con (mig 091) đã mang sẵn `17…` ⇒ in
 //   thẳng; tem gốc / dữ liệu cũ mới ghép tiền tố theo nguồn. Dùng `temCode()` — bản cũ nối chuỗi
@@ -42,6 +44,8 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
   const [lyDoBo, setLyDoBo] = useState('');
   // Kiểu xem trước tờ phiếu trong panel: false = chi tiết từng tem · true = gộp theo code phần.
   const [xemGop, setXemGop] = useState(false);
+  // Modal "Thêm tem vào phiếu" (nút + cạnh tiêu đề Tem giao) — ngược với Bỏ tem.
+  const [themOpen, setThemOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,6 +140,15 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
     }
   };
 
+  // BE: phiếu đã giao ⇒ cộng sổ cái tem mới + gửi lại phiếu sang ERP với đủ tem.
+  const sauThemTem = async (kq, n) => {
+    setThemOpen(false);
+    if (kq.erp && !kq.erp.ok) show(`Đã thêm ${n} tem — nhưng ERP chưa nhận phiếu mới: ${kq.erp.loi}. Bấm "Gửi lại ERP" sau.`, 'error');
+    else show(`Đã thêm ${n} tem vào phiếu${kq.erp ? ' — đã gửi lại phiếu sang ERP' : ''}`);
+    await load();
+    onChanged?.();
+  };
+
   const daGiao = gh?.trang_thai === 'DA_GIAO';
   const daHuy = gh?.trang_thai === 'HUY';
 
@@ -174,7 +187,14 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
             <div className="flex justify-between"><span className="text-ink-soft">Tổng</span><span className="font-medium text-ink">{fmtNum(gh.tong_sl)} ({gh.so_tem} tem)</span></div>
           </section>
           <section className="border-t border-line pt-4">
-            <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft">Tem giao ({gh.tems.length})</h3>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-ink-soft">Tem giao ({gh.tems.length})</h3>
+              {canManage && !daHuy && (
+                <button type="button" onClick={() => setThemOpen(true)} title="Thêm tem vào phiếu này (tích hoặc quét mã tem)"
+                  className="inline-flex items-center gap-1 rounded-control border border-primary/40 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/5">
+                  <Icon name="plus" size={13} />Thêm tem</button>
+              )}
+            </div>
             <div className="space-y-1.5">
               {gh.tems.map((t) => (
                 <div key={t.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-line px-3 py-2 text-sm">
@@ -265,6 +285,8 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
           <Textarea rows={2} value={lyDoBo} onChange={(e) => setLyDoBo(e.target.value)} placeholder="Vd: tích nhầm tem" />
         </Field>
       </Modal>
+
+      <ThemTemPhieuModal open={themOpen} onClose={() => setThemOpen(false)} gh={gh} onDaThem={sauThemTem} show={show} />
 
       <Toast toast={toast} />
     </SidePanel>

@@ -27,7 +27,8 @@ import {
 } from '../../../services/deliveryService';
 import { Field, Textarea } from '../../../components/common/controls';
 import DateRangePicker from '../../../components/common/DateRangePicker';
-import { fmtNum, fmtDate, fmtDateTime, temCode, maTemNhan, laMaTemRieng, ngayLocalISO } from '../../../utils/format';
+import { fmtNum, fmtDate, fmtDateTime, ngayLocalISO } from '../../../utils/format';
+import { maHienTemGiao, maQuetCuaTem, tachDongTheoNguon } from '../utils/dongTemGiao';
 import exportCheckpointExcel, { moTaBoLoc } from '../../../utils/exportCheckpointExcel';
 import HanGiaoCell from '../../../components/common/HanGiaoCell';
 import exportPanelExcel from '../../../components/common/exportPanelExcel';
@@ -56,28 +57,14 @@ import CodePhanCongDoan, { CongDoanDuoiTem } from '../../../components/common/Co
 //   và là thứ dùng đối soát về sau — tờ giấy không số thì kho cầm ra cổng mà hệ thống không biết gì.
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 
-// ⚠ Giống màn OQC (mig 091): TEM CON đã mang sẵn mã `17…` ⇒ hiện THẲNG; tem gốc / dữ liệu cũ mới
-//   ghép tiền tố theo nguồn. Dùng `temCode()` chứ không nối chuỗi — mã ERP 12 số phải THAY 2 số đầu.
-// ⚠⚠ TEM 13 GIA CÔNG cũng mang mã riêng `13…` (06/09/2026) và đi ở nguồn KCS ⇒ ghép `15` sẽ
-//   biến nó thành mã KHÔNG có thật, in lên phiếu giao là quét không ra. `maTemNhan` chặn ca đó.
-const maHien = (r, nguon) => maTemNhan(r.ma_tem, nguon === 'SUA' ? 17 : 15, null, r.la_tem_sua);
+// Mã hiện / mã quét / tách dòng theo nguồn: `../utils/dongTemGiao` (dùng chung modal Thêm tem vào phiếu).
+const maHien = maHienTemGiao;
 
 // Đầu trang GỌN (01/12/2026, cùng kiểu Xác nhận chạy): nút / ô thấp + chữ nhỏ ở laptop, lớn dần ở PC (2xl).
 //   Ô nhập điện thoại giữ chữ 16px (`text-base`) — nhỏ hơn thì iOS tự phóng to khi chạm.
 const NUT_GON = '!h-8 !gap-1.5 !px-2.5 !py-0 !text-xs whitespace-nowrap 2xl:!h-9 2xl:!px-3 2xl:!text-sm';
 const O_GON = 'h-8 rounded-control border border-line bg-surface px-2.5 text-base text-ink outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 md:text-xs 2xl:h-9 2xl:text-sm';
 const NHAN_NHO = 'whitespace-nowrap text-[11px] text-ink-soft 2xl:text-xs';
-
-// Mã quét được của 1 tem — khai ĐỦ biến thể tiền tố để `ScanCollectModal` khớp exact ngay lượt đầu.
-// ⚠⚠ CHỈ sinh biến thể cho TEM GỐC (dãy `15`). Tem 17 (sửa đạt) và tem 13 (gia công về) mang mã
-//   RIÊNG do ERP cấp — bịa biến thể `15…` từ chúng là tạo ra mã của DÃY KHÁC, có thể va vào tem thật
-//   của lô khác rồi đưa nhầm hàng đi giao. (Cùng luật với `TichGiaoPage.maQuetCuaTem`.)
-const maQuetCuaTem = (r) => {
-  if (!r || !r.ma_tem) return [];
-  const ma = String(r.ma_tem);
-  if (r.la_tem_sua || laMaTemRieng(ma)) return [ma];
-  return [...new Set([ma, ...[13, 15, 16, 17].map((p) => temCode(ma, p))].filter(Boolean))];
-};
 
 // SIDEBAR "ĐÃ HOÀN THÀNH" — CHI TIẾT TỪNG DÒNG PHIẾU (14/10/2026, người dùng yêu cầu thêm màu vải, kích vải, kích phim…):
 // backend `doneGiaoByDate` trả `dong` (tem × nguồn) ⇒ đưa vào `phan_in_list` để DonePanel tách 1 dòng / tem (ô mức
@@ -270,22 +257,8 @@ export default function GiaoHangPage() {
     : selectedList.filter((x) => laHangRcs(x.row.ma_hang))
       .map((x) => ({ key: x.row._key, ma: x.row.ma_tem_display || x.row.ma_tem, maHang: x.row.ma_hang, sl: Number(x.qty) || 0 }));
 
-  // TÁCH mỗi tem theo NGUỒN: KCS (15-) + Sửa (17-) — như màn OQC, KHÔNG gộp 1 dòng.
-  // _key = tem_id + nguồn; con_src = SL còn giao của đúng nguồn đó.
-  const displayRows = useMemo(() => {
-    const out = [];
-    (tems || []).forEach((r) => {
-      const kcs = Number(r.con_giao_kcs);
-      const sua = Number(r.con_giao_sua);
-      if (r.con_giao_kcs == null && r.con_giao_sua == null) { // backend cũ chưa tách → 1 dòng tổng
-        out.push({ ...r, _key: `${r.tem_id}-KCS`, nguon: 'KCS', con_src: Number(r.con_giao) || 0, ma_tem_display: r.ma_tem });
-        return;
-      }
-      if (kcs > 0) out.push({ ...r, _key: `${r.tem_id}-KCS`, nguon: 'KCS', con_src: kcs, ma_tem_display: maHien(r, 'KCS'), la_sua: !!r.la_tem_sua });
-      if (sua > 0) out.push({ ...r, _key: `${r.tem_id}-SUA`, nguon: 'SUA', con_src: sua, ma_tem_display: maHien(r, 'SUA'), la_sua: true });
-    });
-    return out;
-  }, [tems]);
+  // TÁCH mỗi tem theo NGUỒN (KCS 15 / Sửa 17) — `tachDongTheoNguon` (utils/dongTemGiao).
+  const displayRows = useMemo(() => tachDongTheoNguon(tems), [tems]);
 
   // Mỗi dòng chọn = { row, qty } — qty = SL giao lần này (mặc định = còn giao nguồn đó).
   const toggle = (row) =>

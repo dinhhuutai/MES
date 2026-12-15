@@ -7,6 +7,7 @@ import { fmtNum } from '../../utils/format';
 
 // Nhãn + màu cho từng công đoạn trên hành trình.
 const LOAI = {
+  IN: { label: 'In', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300' },
   KCS: { label: 'KCS', cls: 'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' },
   SUA: { label: 'Sửa', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' },
   OQC: { label: 'OQC', cls: 'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300' },
@@ -14,7 +15,7 @@ const LOAI = {
 };
 const fmtTs = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '');
 
-// Panel "Hành trình theo tem": gộp mọi lần KCS / Sửa / OQC / Giao của 1 tem theo thời gian.
+// Panel "Hành trình theo tem": In → KCS → Sửa → OQC → Giao của 1 tem theo thời gian (chữ từng bước dựng ở BE `temHanhTrinh`).
 // fetcher(temId) -> { data: { tem, events:[{loai,tg,nguoi,chi_tiet}] } }.
 // `title` (tùy chọn) thay tiêu đề mặc định — Giao hàng dùng làm "Chi tiết tem" (thông tin tem ở `headerExtra` + hành trình).
 export default function TemJourneyPanel({ temId, maTem, fetcher, onClose, side = 'right', footer, headerExtra, title }) {
