@@ -11,3 +11,6 @@ export const getKpiCot = () => client.get('/kpi-ready/cot');
 // Hệ thống > Chọn đơn hàng (KPI) — quyền KPI_DON_HANG_MANAGE.
 export const listDonHangKpi = (params) => client.get('/kpi-ready/cau-hinh/don-hang', { params });
 export const saveDonHangKpi = (ids) => client.put('/kpi-ready/cau-hinh/don-hang', { ids });
+// Công tắc "Lấy toàn bộ đơn hàng": { lay_toan_bo }.
+export const getPhamViKpi = () => client.get('/kpi-ready/cau-hinh/pham-vi');
+export const savePhamViKpi = (layToanBo) => client.put('/kpi-ready/cau-hinh/pham-vi', { lay_toan_bo: layToanBo });

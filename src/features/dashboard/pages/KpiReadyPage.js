@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Badge from '../../../components/common/Badge';
 import Toast from '../../../components/common/Toast';
 import Button from '../../../components/common/Button';
@@ -19,11 +19,13 @@ import exportTheoDoiPo from '../utils/exportTheoDoiPo';
 import { cotPo, mucPo, dongPo, dongTongPo } from '../utils/bangPo';
 import { fmtPt, fmtPhut } from '../utils/kpiReadyTable';
 
-// THEO DÕI PO — phạm vi = đơn chọn ở Hệ thống → Chọn đơn hàng (KPI). Bảng theo khuôn tờ xưởng (cột + luật gộp: `utils/bangPo`):
+// THEO DÕI PO — phạm vi = đơn chọn ở Hệ thống → Chọn đơn hàng (KPI), hoặc MỌI đơn khi bật "Lấy toàn bộ" ở đó. Bảng theo khuôn tờ xưởng (cột + luật gộp: `utils/bangPo`):
 //   "Theo khách hàng" (1 dòng / đơn) · "Chi tiết" (1 dòng / phần in) · nút "Có đợt" tách dòng theo đợt vải ở cả 2 chế độ.
 //   Bấm mã đơn ⇒ Chi tiết của đơn đó. Mọi chế độ + Excel dùng CHUNG `data.rows` (1 dòng / phần in).
 
 const PAGE_SIZE = { DON: 20, CHI_TIET: 50 };
+// Lấy toàn bộ (~12k phần in, vài giây/lượt) ⇒ tải ngầm theo socket tối đa 1 lần mỗi 30 s.
+const NHIP_TAI_TOAN_BO = 30000;
 
 export default function KpiReadyPage() {
   const { toast, show } = useToast();
@@ -38,7 +40,11 @@ export default function KpiReadyPage() {
   const [page, setPage] = useState(1);
   const [drill, setDrill] = useState(null); // mã KPI đang xem chi tiết (KPI_DRILL)
 
+  const lanTai = useRef(0);    // mốc lượt tải gần nhất (giãn nhịp khi Lấy toàn bộ)
+  const henTai = useRef(null);
+
   const load = useCallback(async (silent = false) => {
+    lanTai.current = Date.now();
     if (!silent) setLoading(true);
     try {
       const r = await getKpiReady({
@@ -54,10 +60,18 @@ export default function KpiReadyPage() {
   }, [donLoc, loaiNgay, range.from, range.to, show]);
 
   useEffect(() => { load(); }, [load]);
+  const loadRef = useRef(load);   // hẹn giờ gọi bản `load` MỚI NHẤT (đổi bộ lọc trong lúc chờ)
+  loadRef.current = load;
   // ⚠ Tải NGẦM khi có xác nhận ở nơi khác: `load(true)` không bật spinner (bảng không bị thay
   //   bằng khối "Đang tải") và không bắn toast đỏ khi người dùng không hề bấm gì.
-  useSocketReload(['ready:confirmed', 'workflow:updated', 'quality:updated', 'delivery:updated'],
-    () => load(true));
+  // ⚠ Lấy toàn bộ: giãn nhịp (`NHIP_TAI_TOAN_BO`) — xưởng xác nhận liên tục, mỗi lượt tải lại cả nghìn phần in.
+  useEffect(() => () => clearTimeout(henTai.current), []);
+  useSocketReload(['ready:confirmed', 'workflow:updated', 'quality:updated', 'delivery:updated'], () => {
+    if (!data?.lay_toan_bo) { load(true); return; }
+    if (henTai.current) return;
+    const cho = Math.max(0, lanTai.current + NHIP_TAI_TOAN_BO - Date.now());
+    henTai.current = setTimeout(() => { henTai.current = null; loadRef.current(true); }, cho);
+  });
 
   // Người phụ trách từng cột (gán ở Hệ thống → Owner checkpoint/checklist) — hiện ở tooltip tiêu đề.
   const owner = useMemo(() => Object.fromEntries((data?.cot || []).map((c) => [c.ma, c.owner])), [data]);
@@ -82,9 +96,22 @@ export default function KpiReadyPage() {
     { cheDo, coDot, batDau: (trang - 1) * coTrang, tatCa: rows }), [muc, trang, coTrang, cheDo, coDot, rows]);
   const tong = useMemo(() => dongTongPo(rows), [rows]);
   const kpi = data?.kpi;
-  const dsDon = data?.don_hang || [];
-
-  const toggleDon = (id) => setDonLoc((cu) => (cu.includes(id) ? cu.filter((x) => x !== id) : [...cu, id]));
+  const toanBo = !!data?.lay_toan_bo;
+  // Đơn đang lọc (bấm mã đơn ở "Theo khách hàng") — tên lấy từ dòng đã tải.
+  const donDangLoc = useMemo(() => {
+    if (!donLoc.length) return null;
+    const r = (data?.rows || []).find((x) => donLoc.includes(x.don_hang_id));
+    return r ? r.ma_don_hang : `${donLoc.length} đơn`;
+  }, [donLoc, data]);
+  const trong = (() => {
+    if (loading) return 'Đang tải...';
+    if (data && !toanBo && !(data.don_hang || []).length) {
+      return data.co_bang === false
+        ? 'Chưa chạy migration 093 — bảng kpi_don_hang chưa tồn tại.'
+        : 'Chưa chọn đơn hàng nào. Vào Hệ thống → Chọn đơn hàng (KPI) để tích đơn hoặc bật Lấy toàn bộ.';
+    }
+    return 'Không có dữ liệu trong phạm vi đang chọn';
+  })();
 
   // Bấm mã đơn ở "Theo khách hàng" ⇒ xem từng phần in của đơn đó.
   const xemDon = (id) => { setDonLoc([id]); setCheDo('CHI_TIET'); };
@@ -107,48 +134,16 @@ export default function KpiReadyPage() {
         <div>
           <h1 className="text-2xl font-bold text-ink">Theo dõi PO</h1>
           <p className="mt-0.5 text-sm text-ink-soft">
-            Theo dõi phần in đi qua từng checklist, trên phạm vi các đơn hàng được chọn ở
-            {' '}<span className="font-medium">Hệ thống → Chọn đơn hàng (KPI)</span>.
+            Theo dõi phần in đi qua từng checklist —{' '}
+            {data ? (
+              <span className="font-medium text-ink">
+                {toanBo ? `toàn bộ đơn hàng (${fmtNum(data.so_don_pham_vi)} đơn)`
+                  : `${fmtNum(data.so_don_pham_vi)} đơn chọn ở Hệ thống → Chọn đơn hàng (KPI)`}
+              </span>
+            ) : 'đang tải phạm vi'}.
           </p>
         </div>
         <Badge tone="success">Realtime</Badge>
-      </div>
-
-      {/* ===== Phạm vi: các đơn hàng đang lấy số liệu ===== */}
-      <div className="card mb-4 p-3">
-        <div className="mb-2 flex items-center gap-2">
-          <Icon name="package" size={15} className="text-ink-soft" />
-          <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
-            Đơn hàng đang lấy số liệu ({dsDon.length})
-          </span>
-          {donLoc.length > 0 && (
-            <button type="button" className="text-xs text-primary hover:underline"
-              onClick={() => setDonLoc([])}>Bỏ lọc đơn</button>
-          )}
-        </div>
-        {dsDon.length === 0 ? (
-          <div className="rounded-control border border-dashed border-line px-3 py-2.5 text-sm text-ink-soft">
-            {data && data.co_bang === false
-              ? 'Chưa chạy migration 093 — bảng kpi_don_hang chưa tồn tại. Trang vẫn mở được nhưng chưa có phạm vi.'
-              : 'Chưa chọn đơn hàng nào. Vào Hệ thống → Chọn đơn hàng (KPI) để tích các đơn cần theo dõi.'}
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {dsDon.map((d) => {
-              const on = donLoc.length === 0 || donLoc.includes(d.id);
-              return (
-                <button key={d.id} type="button" onClick={() => toggleDon(d.id)}
-                  title={`${d.ten_khach_hang}${d.ten_don_hang ? ` · ${d.ten_don_hang}` : ''}`}
-                  className={`rounded-full border px-2.5 py-1 text-xs transition ${on
-                    ? 'border-primary bg-primary/10 font-medium text-primary'
-                    : 'border-line text-ink-soft hover:bg-surface-muted'}`}>
-                  {d.ma_don_hang}
-                  <span className="ml-1 opacity-70">· {d.ten_khach_hang}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* ===== 5 KPI ===== */}
@@ -194,6 +189,13 @@ export default function KpiReadyPage() {
         <input value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Tìm khách, đơn, mã hàng, code phần, màu..."
           className="h-10 w-full max-w-xs rounded-control border border-line px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
+        {donDangLoc && (
+          <button type="button" onClick={() => setDonLoc([])} title="Bỏ lọc đơn"
+            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-primary bg-primary/10 px-3 text-sm font-medium text-primary">
+            Đơn: {donDangLoc}
+            <Icon name="x" size={14} />
+          </button>
+        )}
         <div className="ml-auto flex items-center gap-2">
           {loading && <Spinner size={16} />}
           <Button chiXemOk variant="secondary" icon="download" onClick={doExport} disabled={!rows.length}>
@@ -204,7 +206,7 @@ export default function KpiReadyPage() {
 
       {/* ===== Bảng ===== */}
       <BangTheoDoiPo cols={cols} dongs={dongs} tong={tong} owner={owner} onChonDon={xemDon}
-        trong={loading ? 'Đang tải...' : 'Không có dữ liệu trong phạm vi đang chọn'} />
+        trong={trong} />
       <Pagination page={trang} totalPages={totalPages} total={muc.length} onPage={setPage} />
 
       {/* Bấm 1 ô KPI → danh sách phần in tạo nên con số đó (nguồn = `data.rows`, cùng tập tính KPI). */}

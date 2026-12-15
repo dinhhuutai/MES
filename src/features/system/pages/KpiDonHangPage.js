@@ -6,7 +6,9 @@ import Toast from '../../../components/common/Toast';
 import Spinner from '../../../components/common/Spinner';
 import Pagination from '../../../components/common/Pagination';
 import useToast from '../../../hooks/useToast';
-import { listDonHangKpi, saveDonHangKpi } from '../../../services/kpiReadyService';
+import {
+  listDonHangKpi, saveDonHangKpi, getPhamViKpi, savePhamViKpi,
+} from '../../../services/kpiReadyService';
 import { fmtNum, fmtDate } from '../../../utils/format';
 
 const PAGE_SIZE = 20;
@@ -29,6 +31,29 @@ export default function KpiDonHangPage() {
   //   RA, còn lựa chọn áp cho MỌI đơn — nạp đè mỗi lần gõ ô tìm sẽ XÓA MẤT thứ người dùng vừa tích
   //   ở từ khóa trước (và họ không hề biết vì đơn đó đang bị bộ lọc ẩn đi).
   const daNapChon = useRef(false);
+  // Công tắc "Lấy toàn bộ": bật ⇒ Theo dõi PO lấy MỌI đơn, danh sách tích bên dưới tạm không dùng (vẫn giữ).
+  // ⚠ Lưu NGAY khi bấm, tách khỏi nút Lưu danh sách. `null` = chưa tải xong.
+  const [toanBo, setToanBo] = useState(null);
+  const [luuToanBo, setLuuToanBo] = useState(false);
+
+  useEffect(() => {
+    getPhamViKpi().then((r) => setToanBo(!!r.data.lay_toan_bo))
+      .catch((e) => show(e.message || 'Lỗi tải phạm vi', 'error'));
+  }, [show]);
+
+  const doiToanBo = async () => {
+    setLuuToanBo(true);
+    try {
+      const r = await savePhamViKpi(!toanBo);
+      setToanBo(!!r.data.lay_toan_bo);
+      show(r.data.lay_toan_bo ? 'Theo dõi PO đã lấy toàn bộ đơn hàng'
+        : 'Theo dõi PO về lại các đơn hàng được tích');
+    } catch (e) {
+      show(e.message || 'Lỗi lưu phạm vi', 'error');
+    } finally {
+      setLuuToanBo(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,6 +122,15 @@ export default function KpiDonHangPage() {
         subtitle="Trang Dashboard → Theo dõi PO chỉ lấy số liệu của những đơn hàng được tích ở đây."
         search={search} onSearch={setSearch}
         searchPlaceholder="Tìm mã đơn, PO, tên đơn, khách hàng...">
+        <button type="button" onClick={doiToanBo} disabled={toanBo === null || luuToanBo}
+          aria-pressed={!!toanBo} title="Bật: Theo dõi PO lấy mọi đơn hàng, bỏ qua danh sách tích"
+          className={`inline-flex h-10 items-center gap-2 rounded-control border px-3 text-sm font-medium transition disabled:opacity-50 ${toanBo
+            ? 'border-primary bg-primary text-white' : 'border-line text-ink hover:bg-surface-muted'}`}>
+          {luuToanBo ? <Spinner size={14} /> : (
+            <span className={`h-4 w-4 rounded-full border-2 ${toanBo ? 'border-white bg-white/90' : 'border-line'}`} />
+          )}
+          Lấy toàn bộ
+        </button>
         <label className="flex items-center gap-2 rounded-control border border-line px-3 py-2 text-sm text-ink">
           <input type="checkbox" checked={chiDaChon} onChange={(e) => setChiDaChon(e.target.checked)}
             className="h-4 w-4 accent-[#0058be]" />
@@ -108,9 +142,18 @@ export default function KpiDonHangPage() {
       </Toolbar>
 
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <Badge tone={chon.size ? 'success' : 'warning'}>
-          {chon.size ? `${fmtNum(chon.size)} đơn đang lấy số liệu` : 'Chưa chọn đơn nào'}
-        </Badge>
+        {toanBo ? (
+          <>
+            <Badge tone="success">Đang lấy TOÀN BỘ đơn hàng</Badge>
+            <span className="text-ink-soft">
+              Danh sách tích ({fmtNum(chon.size)} đơn) tạm không dùng — tắt Lấy toàn bộ là về lại.
+            </span>
+          </>
+        ) : (
+          <Badge tone={chon.size ? 'success' : 'warning'}>
+            {chon.size ? `${fmtNum(chon.size)} đơn đang lấy số liệu` : 'Chưa chọn đơn nào'}
+          </Badge>
+        )}
         {doiKhac && <Badge tone="warning">Có thay đổi chưa lưu</Badge>}
         {loading && <Spinner size={16} />}
         <span className="text-ink-soft">Hiển thị {fmtNum(rows.length)} đơn</span>
