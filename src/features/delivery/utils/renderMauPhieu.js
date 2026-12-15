@@ -123,28 +123,7 @@ export function boCot(khung, an) {
 
 // `an` = tập cột ẩn đã tính trên TOÀN BỘ dòng của phiếu — phiếu nhiều tờ thì mọi tờ phải cùng bộ cột
 //   (tính theo dòng của riêng từng tờ là tờ có cột KLG, tờ không).
-// `tong` (15/12/2026 — phiếu nhiều tờ): `{ nhan, sl, caoMm, coChuMm }` ⇒ thêm 1 dòng CỘNG TỜ cuối bảng: ô trái ghi `nhan`
-//   (tờ i/n + mã phiếu — tờ rời ra vẫn biết thuộc phiếu nào), Σ SL giao đặt ĐÚNG cột có trường `so_luong_giao`; mẫu không có
-//   cột đó ⇒ 1 ô gộp cả dòng ghi luôn SL.
-function dongTongTo(khung, tong) {
-  const n = Number(khung.so_cot);
-  let cotSl = -1;
-  Object.entries(khung.o || {}).forEach(([k, cell]) => {
-    const [r, c] = k.split(',').map(Number);
-    if (r === 1 && (cell.phan || []).some((ph) => ph && ph.ma === 'so_luong_giao')) cotSl = c;
-  });
-  const sl = Number(tong.sl || 0).toLocaleString('vi-VN');
-  const td = (cs, noi, canh) => `<td colspan="${cs}" style="border:0.2mm solid #000;font-weight:700;`
-    + `font-size:${tong.coChuMm}mm;text-align:${canh};white-space:nowrap;overflow:hidden">${noi}</td>`;
-  const nhan = esc(tong.nhan);
-  const o = cotSl > 0
-    ? td(cotSl, nhan, 'right') + td(1, sl, 'center') + (n - cotSl - 1 > 0 ? td(n - cotSl - 1, '', 'left') : '')
-    : td(n, `${nhan} · SL ${sl}`, 'right');
-  return `<tr class="tong-to" style="height:${tong.caoMm}mm">${o}</tr>`;
-}
-const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-function khoiLap(khung0, dongs, an = null, tong = null) {
+function khoiLap(khung0, dongs, an = null) {
   if (!khung0 || !khung0.so_cot || !Array.isArray(khung0.hang) || khung0.hang.length < 2) return '';
   const khung = boCot(khung0, an || cotAnTheoDieuKien(khung0, dongs));
   if (!khung.so_cot) return '';
@@ -173,8 +152,7 @@ function khoiLap(khung0, dongs, an = null, tong = null) {
   const kTieuDe = motHang(0);
   const kDong = motHang(1);
   const body = (dongs && dongs.length ? dongs : [{}]).map((d) => trCua(kDong, d)).join('');
-  return `<table class="mt-luoi">${colgroup}<thead>${trCua(kTieuDe, {})}</thead><tbody>${body}${
-    tong ? dongTongTo(khung, tong) : ''}</tbody></table>`;
+  return `<table class="mt-luoi">${colgroup}<thead>${trCua(kTieuDe, {})}</thead><tbody>${body}</tbody></table>`;
 }
 
 // ─── CHIA TỜ + NÉN CHIỀU CAO (02/10/2026 — "tối đa 15 tem trên 1 tờ A5") ──────────────────────
@@ -183,15 +161,15 @@ function khoiLap(khung0, dongs, an = null, tong = null) {
 // Cách làm — KHÔNG sửa mẫu người dùng đã thiết kế, chỉ xử lý lúc dựng:
 //   1. CHIA TỜ: mỗi tờ tối đa `soDongMoiTo` dòng (≥ 15, hoặc nhiều hơn nếu mẫu vốn chứa vừa nhiều hơn
 //      — vd A4 dọc). Khối ĐẦU (tiêu đề phiếu) CHỈ ở tờ 1 (15/12/2026, người dùng: "từ trang 2 trở đi không cần hiện tiêu
-//      đề") ⇒ tờ sau chứa nhiều dòng hơn; hàng tiêu đề CỘT của vùng lặp vẫn ở mọi tờ. Khối CUỐI (tổng, chữ ký) chỉ ở tờ
-//      cuối. STT chạy liên tục qua các tờ.
+//      đề", từ tên công ty tới "Giao hàng tại") ⇒ tờ sau chứa nhiều dòng hơn; hàng tiêu đề CỘT của vùng lặp vẫn ở mọi tờ.
+//      Khối CUỐI (TỔNG CỘNG của CẢ phiếu + ký bên giao / bên nhận) ở MỌI tờ (15/12/2026, người dùng chốt) — tờ nào rời ra
+//      cũng có tổng toàn phiếu để ghép và có chữ ký. STT chạy liên tục qua các tờ.
 //   2. NÉN: tờ nào cao hơn vùng nội dung thì nhân MỌI chiều cao hàng (đầu · vùng lặp · cuối) với cùng
 //      một hệ số ⇒ bề ngang giữ nguyên, chữ tự co theo ô (`tu_co`, mặc định bật). Không nén dưới
 //      `NEN_TOI_THIEU` — mẫu quá cao thì thà ít dòng/tờ hơn còn hơn chữ không đọc nổi.
 // ⚠ Chiều cao mỗi hàng là mm CỐ ĐỊNH (`renderKhung`) nên tổng chiều cao tính trước được chính xác —
 //   đó là lý do nén được bằng phép tính thay vì đo DOM.
 export const TEM_TOI_DA_MOT_TO = 15;
-export const CAO_DONG_TONG_TO = 6; // mm — dòng "Cộng tờ i/n" của phiếu nhiều tờ
 export const NEN_TOI_THIEU = 0.6;
 const DU_PHONG_MM = 1.5; // nét viền + làm tròn — để tờ không bao giờ đội quá vùng nội dung
 
@@ -214,35 +192,29 @@ export function keHoachChiaTo(boCuc, soDong) {
   const lap = caoCacHang(boCuc.lap);
   const caoTieuDe = lap[0] || 0;
   const caoDong = lap[1] || CAO_HANG_MAC_DINH;
-  // Sức chứa 1 tờ theo phần cố định của tờ đó (tờ 1 có khối đầu, tờ sau không). Vẫn chừa chỗ khối cuối ở MỌI tờ như
-  //   trước (chưa biết tờ nào là cuối khi chia) — tờ cuối thiếu chỗ thì nén. Phiếu NHIỀU tờ ⇒ mỗi tờ thêm dòng cộng tờ
-  //   (`CAO_DONG_TONG_TO`): chia thử không có dòng tổng, ra > 1 tờ thì chia lại có chừa chỗ.
-  const chia = (caoTong) => {
-    const sucChua = (dau) => {
-      const coDinh = dau + caoTieuDe + caoCuoi + caoTong;
-      const vuaTuNhien = Math.floor((vung - coDinh) / caoDong);
-      const vuaKhiNen = Math.floor((vung / NEN_TOI_THIEU - coDinh) / caoDong);
-      return Math.max(1, vuaTuNhien, Math.min(TEM_TOI_DA_MOT_TO, vuaKhiNen));
-    };
-    const soDongMoiTo = sucChua(caoDau);
-    const soDongToSau = sucChua(0);
-    const n = Math.max(1, soDong);
-    const to = [];
-    for (let tu = 0; tu < n;) {
-      const coDau = to.length === 0;
-      const den = Math.min(n, tu + (coDau ? soDongMoiTo : soDongToSau));
-      to.push({ tu, den, coDau });
-      tu = den;
-    }
-    to.forEach((t, i) => {
-      t.cuoi = i === to.length - 1;
-      const can = (t.coDau ? caoDau : 0) + caoTieuDe + (t.den - t.tu) * caoDong + caoTong + (t.cuoi ? caoCuoi : 0);
-      t.heSoNen = can > vung ? Math.max(NEN_TOI_THIEU, vung / can) : 1;
-    });
-    return { soDongMoiTo, soDongToSau, to, coTongTo: caoTong > 0 };
+  // Sức chứa 1 tờ: khối đầu chỉ tờ 1, khối cuối MỌI tờ.
+  const sucChua = (dau) => {
+    const coDinh = dau + caoTieuDe + caoCuoi;
+    const vuaTuNhien = Math.floor((vung - coDinh) / caoDong);
+    const vuaKhiNen = Math.floor((vung / NEN_TOI_THIEU - coDinh) / caoDong);
+    return Math.max(1, vuaTuNhien, Math.min(TEM_TOI_DA_MOT_TO, vuaKhiNen));
   };
-  const mot = chia(0);
-  return mot.to.length > 1 ? chia(CAO_DONG_TONG_TO) : mot;
+  const soDongMoiTo = sucChua(caoDau);
+  const soDongToSau = sucChua(0);
+  const n = Math.max(1, soDong);
+  const to = [];
+  for (let tu = 0; tu < n;) {
+    const coDau = to.length === 0;
+    const den = Math.min(n, tu + (coDau ? soDongMoiTo : soDongToSau));
+    to.push({ tu, den, coDau });
+    tu = den;
+  }
+  to.forEach((t, i) => {
+    t.cuoi = i === to.length - 1;
+    const can = (t.coDau ? caoDau : 0) + caoTieuDe + (t.den - t.tu) * caoDong + caoCuoi;
+    t.heSoNen = can > vung ? Math.max(NEN_TOI_THIEU, vung / can) : 1;
+  });
+  return { soDongMoiTo, soDongToSau, to };
 }
 
 // Dựng HTML thân phiếu (chưa gồm <html>/<style>) — MỘT hoặc NHIỀU tờ `.to`.
@@ -255,19 +227,14 @@ export async function renderPhieu(boCuc, data, dongs) {
     boCuc.cuoi ? dungAnhMa(boCuc.cuoi, data) : Promise.resolve({}),
   ]);
   const ds = dongs && dongs.length ? dongs : [];
-  const { to, coTongTo } = keHoachChiaTo(boCuc, ds.length);
-  const maPhieu = (data && data.ma_phieu_giao) || '';
+  const { to } = keHoachChiaTo(boCuc, ds.length);
   const anCot = boCuc.lap && boCuc.lap.so_cot ? cotAnTheoDieuKien(boCuc.lap, ds) : null;
-  return to.map((t, i) => '<div class="to">'
+  return to.map((t) => '<div class="to">'
     + (t.coDau ? khoiLuoi(nenKhung(boCuc.dau, t.heSoNen), data, aDau) : '')
     // Phiếu rỗng ⇒ mảng rỗng ⇒ `khoiLap` tự dựng 1 dòng trống như trước.
-    + khoiLap(nenKhung(boCuc.lap, t.heSoNen), ds.slice(t.tu, t.den), anCot, !coTongTo ? null : {
-      nhan: `Cộng tờ ${i + 1}/${to.length}${maPhieu ? ` · Phiếu ${maPhieu}` : ''}`,
-      sl: ds.slice(t.tu, t.den).reduce((s, d) => s + (Number(d && d.so_luong_giao) || 0), 0),
-      caoMm: Math.round(CAO_DONG_TONG_TO * t.heSoNen * 100) / 100,
-      coChuMm: Math.round(3 * t.heSoNen * 100) / 100,
-    })
-    + (t.cuoi ? khoiLuoi(nenKhung(boCuc.cuoi, t.heSoNen), data, aCuoi) : '')
+    + khoiLap(nenKhung(boCuc.lap, t.heSoNen), ds.slice(t.tu, t.den), anCot)
+    // Khối cuối (TỔNG CỘNG cả phiếu `tong_sl` + ký) ở MỌI tờ.
+    + khoiLuoi(nenKhung(boCuc.cuoi, t.heSoNen), data, aCuoi)
     + '</div>').join('');
 }
 
