@@ -11,14 +11,14 @@ export const MODULES = [
     mau: 'bg-blue-50 text-blue-600',
     children: [
       { ten: 'Danh sách phần in vải về', route: '/don-hang/phan-in', perm: 'ORDER_VIEW' },
+      // Theo dõi PO (dời từ Dashboard 15/12/2026; route cũ `/dashboard/kpi-ready` chuyển hướng ở `App.js ROUTE_CU`).
+      // ⚠ Quyền GIỮ `KPI_READY_VIEW` / `KPI_DON_HANG_MANAGE` (không đòi ORDER_VIEW) — vào module xét theo trang con.
+      { ten: 'Theo dõi PO', route: '/don-hang/theo-doi-po', perm: ['KPI_READY_VIEW', 'KPI_DON_HANG_MANAGE'] },
       // Ghi nhận file phần in xuống Phòng KT (17/11/2026, mig 136) — quét: `FILE_KT_GHI_NHAN`; `ORDER_VIEW` chỉ xem. BE `/api/file-kt`.
       { ten: 'Ghi nhận file xuống KT', route: '/don-hang/ghi-nhan-file-kt', perm: ['FILE_KT_GHI_NHAN', 'ORDER_VIEW'] },
       { ten: 'Phần in chờ sửa thông tin', route: '/don-hang/cho-sua-thong-tin', perm: ['GN_SUA_THONG_TIN', 'ORDER_VIEW', 'READY_VIEW', 'READY_QC'] },
       // Lịch sử thao tác 1 phần in (16/11/2026) — BE `/api/lich-su-phan-in` gác cùng 2 quyền.
       { ten: 'Lịch sử phần in', route: '/don-hang/lich-su-phan-in', perm: ['ORDER_VIEW', 'PHAN_IN_ADMIN'] },
-      // Theo dõi PO (dời từ Dashboard 15/12/2026; route cũ `/dashboard/kpi-ready` chuyển hướng ở `App.js ROUTE_CU`).
-      // ⚠ Quyền GIỮ `KPI_READY_VIEW` / `KPI_DON_HANG_MANAGE` (không đòi ORDER_VIEW) — vào module xét theo trang con.
-      { ten: 'Theo dõi PO', route: '/don-hang/theo-doi-po', perm: ['KPI_READY_VIEW', 'KPI_DON_HANG_MANAGE'] },
     ],
   },
   {

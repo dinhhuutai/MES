@@ -11,13 +11,15 @@ const TH = 'border-b border-r border-line bg-surface-muted px-1 py-1 text-center
 // 3 cột đầu dính trái từ màn md trở lên (điện thoại không đủ bề ngang).
 const DINH = { stt: 'md:sticky md:left-0', khach: 'md:sticky md:left-[40px]', don: 'md:sticky md:left-[130px]' };
 const MO = <span className="text-ink-soft/60">—</span>;
+// Số 0 hiện "-" cho bảng dễ nhìn (Excel vẫn ghi số 0).
+const SO_KHONG = <span className="text-ink-soft/60">-</span>;
 
 function OGiaTri({ cot, dong }) {
   const v = giaTri(cot, dong);
   switch (cot.loai) {
     case 'so':
       if (v === null) return MO;
-      if (!v) return <span className="text-ink-soft/60">0</span>;
+      if (!v) return SO_KHONG;
       return <span className={cot.xau ? 'font-medium text-rose-600 dark:text-rose-400' : ''}>{fmtNum(v)}</span>;
     case 'moc': {
       if ('t' in v) return v.t ? <span className="text-emerald-600 dark:text-emerald-400" title={fmtDateTime(v.t)}>✓</span> : MO;
@@ -31,6 +33,7 @@ function OGiaTri({ cot, dong }) {
     case 'ngay': case 'dot': return v ? ngayVN(v) : MO;
     case 'trong': return MO;
     case 'ghi_chu': return v ? <div className="line-clamp-2 whitespace-normal text-ink-soft" title={v}>{v}</div> : null;
+    case 'dem': return v ? fmtNum(v) : SO_KHONG;
     default: return v === null || v === undefined || v === '' ? MO : v;
   }
 }
