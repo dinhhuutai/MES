@@ -28,6 +28,24 @@ function ghiO(o, cot, dong) {
   }
 }
 
+// ⚠⚠ GỘP Ô NHANH: `ws.mergeCells` của exceljs dò MỌI ô đã gộp trước đó mỗi lần gọi ⇒ O(n²). Chi tiết + Có đợt
+//   với cả nghìn phần in có hàng trăm nghìn lượt gộp (3.574 phần in = 51 s, 12k ≈ 10 phút — trình duyệt như treo).
+//   Ô gộp ở đây do code dựng, KHÔNG BAO GIỜ chồng nhau ⇒ mỗi lượt cho exceljs thấy `_merges` rỗng rồi trả lại.
+//   `_merges` là trường nội bộ: không có thì quay về cách thường (chậm nhưng đúng).
+function gopNhanh(ws, ds) {
+  const giu = ws._merges;
+  if (!giu || typeof giu !== 'object') { ds.forEach((g) => ws.mergeCells(...g)); return; }
+  try {
+    ds.forEach((g) => {
+      ws._merges = {};
+      ws.mergeCells(...g);
+      Object.assign(giu, ws._merges);
+    });
+  } finally {
+    ws._merges = giu;
+  }
+}
+
 export default async function exportTheoDoiPo({ rows, cheDo, coDot, moTa = '' }) {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
   const wb = new ExcelJS.Workbook();
@@ -102,7 +120,7 @@ export default async function exportTheoDoiPo({ rows, cheDo, coDot, moTa = '' })
       });
     }
   });
-  gop.forEach((g) => ws.mergeCells(...g));
+  gopNhanh(ws, gop);
 
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

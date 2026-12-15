@@ -9,7 +9,7 @@ import usePermissions from '../../../hooks/usePermissions';
 import TemJourneyPanel from '../../../components/common/TemJourneyPanel';
 import Modal from '../../../components/common/Modal';
 import { Field, Textarea } from '../../../components/common/controls';
-import { getGiaoHang, confirmGiao, guiLaiErpPhieuGiao, datGiaoHangTai } from '../../../services/deliveryService';
+import { getGiaoHang, confirmGiao, guiLaiErpPhieuGiao, datGiaoHangTai, boTemPhieuGiao } from '../../../services/deliveryService';
 import { getTemHanhTrinh } from '../../../services/qualityService';
 import { fmtNum, fmtDate, maTemNhan } from '../../../utils/format';
 import { printPhieuGiao } from '../utils/printPhieuGiao';
@@ -36,6 +36,9 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
   // Modal hỏi "Giao hàng tại" trước khi in — `inGop` = kiểu in đang chờ (false/true), null = đóng.
   const [inGop, setInGop] = useState(null);
   const [giaoTai, setGiaoTai] = useState('');
+  // Bỏ 1 tem khỏi phiếu (tích nhầm): dòng đang hỏi lý do + lý do. null = đóng.
+  const [boDong, setBoDong] = useState(null);
+  const [lyDoBo, setLyDoBo] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -109,12 +112,35 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
     }
   };
 
+  // BE: phiếu đã giao ⇒ trừ sổ cái tem + gửi lại phiếu sang ERP (tem còn lại); còn 1 tem ⇒ hủy cả phiếu.
+  const doBoTem = async () => {
+    const ly = lyDoBo.trim();
+    if (!ly) { show('Nhập lý do bỏ tem', 'error'); return; }
+    setBusy(true);
+    try {
+      const r = await boTemPhieuGiao(giaoHangId, boDong.id, ly);
+      const kq = r.data || {};
+      setBoDong(null);
+      if (kq.huy_ca_phieu) show('Phiếu chỉ còn 1 tem — đã HỦY cả phiếu, đã báo ERP hủy');
+      else if (kq.erp && !kq.erp.ok) show(`Đã bỏ tem ${maHien(boDong)} — nhưng ERP chưa nhận phiếu mới: ${kq.erp.loi}. Bấm "Gửi lại ERP" sau.`, 'error');
+      else show(`Đã bỏ tem ${maHien(boDong)}${kq.erp ? ' — đã gửi lại phiếu sang ERP' : ''}`);
+      await load();
+      onChanged?.();
+    } catch (e) {
+      show(e.message || 'Không bỏ được tem', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const daGiao = gh?.trang_thai === 'DA_GIAO';
+  const daHuy = gh?.trang_thai === 'HUY';
 
   return (
     <SidePanel
       open={!!giaoHangId}
       onClose={onClose}
+      width="max-w-full md:max-w-[50vw]"
       title={gh ? `Phiếu giao ${gh.ma_phieu_giao}` : 'Phiếu giao'}
       subtitle={gh?.ten_khach_hang}
       footer={
@@ -137,7 +163,7 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
         <div className="space-y-5">
           <section className="space-y-1 text-sm">
             <div className="flex justify-between"><span className="text-ink-soft">Trạng thái</span>
-              {daGiao ? <Badge tone="success">Đã giao</Badge> : <Badge tone="warning">Chờ giao</Badge>}</div>
+              {daHuy ? <Badge tone="danger">Đã hủy</Badge> : daGiao ? <Badge tone="success">Đã giao</Badge> : <Badge tone="warning">Chờ giao</Badge>}</div>
             <div className="flex justify-between"><span className="text-ink-soft">Đơn hàng</span><span className="font-medium text-ink">{gh.ma_don_hang || '—'}</span></div>
             <div className="flex justify-between"><span className="text-ink-soft">Ngày giao</span><span>{fmtDate(gh.ngay_giao)}</span></div>
             <div className="flex justify-between"><span className="text-ink-soft">Tổng</span><span className="font-medium text-ink">{fmtNum(gh.tong_sl)} ({gh.so_tem} tem)</span></div>
@@ -153,6 +179,12 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
                   <span className="ml-auto tabular-nums">{fmtNum(t.so_luong_giao)}</span>
                   <button type="button" onClick={() => setJourney({ temId: t.tem_id, maTem: t.ma_tem })}
                     className="rounded-control border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-surface-muted">Hành trình</button>
+                  {canManage && !daHuy && (
+                    <button type="button" onClick={() => { setLyDoBo(''); setBoDong(t); }}
+                      title="Bỏ tem này khỏi phiếu (tích nhầm) — gửi lại phiếu sang ERP"
+                      className="rounded-control border border-rose-200 px-2 py-0.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40">
+                      Bỏ tem</button>
+                  )}
                 </div>
               ))}
             </div>
@@ -183,6 +215,36 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
         <Field label="Giao hàng tại">
           <Textarea rows={2} value={giaoTai} onChange={(e) => setGiaoTai(e.target.value)}
             placeholder="Vd: Kho B — Lô A1, KCN Long An (để trống nếu không cần in địa điểm)" />
+        </Field>
+      </Modal>
+
+      <Modal
+        open={!!boDong}
+        onClose={() => setBoDong(null)}
+        title={boDong ? `Bỏ tem ${maHien(boDong)} khỏi phiếu` : 'Bỏ tem'}
+        footer={
+          <>
+            <Button chiXemOk variant="ghost" onClick={() => setBoDong(null)}>Đóng</Button>
+            <Button variant="danger" loading={busy} onClick={doBoTem} disabled={!lyDoBo.trim()}>
+              {gh?.tems?.length <= 1 ? 'Hủy cả phiếu' : 'Bỏ tem'}
+            </Button>
+          </>
+        }
+      >
+        {boDong && (
+          <div className="mb-3 space-y-1 rounded-control bg-surface-muted px-3 py-2 text-xs text-ink-soft">
+            <div>Phiếu <b className="text-ink">{gh?.ma_phieu_giao}</b> · tem <b className="text-ink">{maHien(boDong)}</b> · SL <b className="text-ink">{fmtNum(boDong.so_luong_giao)}</b></div>
+            {gh?.tems?.length <= 1 ? (
+              <div className="font-medium text-rose-600">Phiếu chỉ còn tem này ⇒ bỏ tem = HỦY CẢ PHIẾU và báo ERP hủy.</div>
+            ) : (
+              <div>
+                Tem về lại <b>Danh sách tem giao</b> (vẫn giữ tích){daGiao ? <>, phiếu được <b>gửi lại ERP</b> với {gh.tems.length - 1} tem còn lại</> : null}.
+              </div>
+            )}
+          </div>
+        )}
+        <Field label="Lý do (bắt buộc)">
+          <Textarea rows={2} value={lyDoBo} onChange={(e) => setLyDoBo(e.target.value)} placeholder="Vd: tích nhầm tem" />
         </Field>
       </Modal>
 

@@ -4,6 +4,8 @@ export const listTemSanSang = (params) => client.get('/giao-hang/tem-san-sang', 
 // Tem tồn từ KCS — đã kiểm phẩm, chưa giao (modal màn Giao hàng, 14/10/2026).
 export const listTonKcs = () => client.get('/giao-hang/ton-kcs');
 export const createGiaoHang = (body) => client.post('/giao-hang', body);
+// Đơn hàng của các tem đang chọn ⇒ [{ id, ma_don_hang, ten_khach_hang, so_tem }] — ≥ 2 đơn thì modal in hỏi chọn 1 đơn hiển thị.
+export const donHangCuaTem = (temIds) => client.post('/giao-hang/don-hang-cua-tem', { temIds });
 export const listGiaoHang = (params) => client.get('/giao-hang', { params });
 export const getGiaoHang = (id) => client.get(`/giao-hang/${id}`);
 export const confirmGiao = (id) => client.post(`/giao-hang/${id}/confirm`);
@@ -23,6 +25,8 @@ export const doneGiao = (date) => client.get('/giao-hang/done', { params: { date
 // Hủy phiếu giao (tab ở *Hệ thống → Hủy lệnh xác nhận*) — đảo sổ cái đã giao, tem quay lại màn Giao.
 export const listPhieuGiaoCancelable = (params) => client.get('/giao-hang/huy/cancelable', { params });
 export const huyPhieuGiao = (id, lyDo) => client.post(`/giao-hang/${id}/huy`, { lyDo });
+// Bỏ 1 tem (dòng `giao_hang_tem.id`) khỏi phiếu — BE trừ sổ cái + gửi lại phiếu sang ERP; còn 1 tem ⇒ hủy cả phiếu.
+export const boTemPhieuGiao = (id, dongId, lyDo) => client.post(`/giao-hang/${id}/tem/${dongId}/bo`, { lyDo });
 
 // DONE DELIVERY theo phần in (19/11/2026): `cheDo` DONE | CHUA · xác nhận DONE (SL giao < SLĐH) · admin hủy xác nhận.
 export const getDoneDelivery = (tuNgay, denNgay, cheDo, heThong = false) =>
