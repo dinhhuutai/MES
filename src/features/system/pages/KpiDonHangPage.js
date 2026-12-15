@@ -119,7 +119,7 @@ export default function KpiDonHangPage() {
     <div>
       <Toolbar
         title="Chọn đơn hàng (Theo dõi PO)"
-        subtitle="Trang Dashboard → Theo dõi PO chỉ lấy số liệu của những đơn hàng được tích ở đây."
+        subtitle="Trang Đơn hàng → Theo dõi PO chỉ lấy số liệu của những đơn hàng được tích ở đây."
         search={search} onSearch={setSearch}
         searchPlaceholder="Tìm mã đơn, PO, tên đơn, khách hàng...">
         <button type="button" onClick={doiToanBo} disabled={toanBo === null || luuToanBo}

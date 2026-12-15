@@ -16,6 +16,9 @@ export const MODULES = [
       { ten: 'Phần in chờ sửa thông tin', route: '/don-hang/cho-sua-thong-tin', perm: ['GN_SUA_THONG_TIN', 'ORDER_VIEW', 'READY_VIEW', 'READY_QC'] },
       // Lịch sử thao tác 1 phần in (16/11/2026) — BE `/api/lich-su-phan-in` gác cùng 2 quyền.
       { ten: 'Lịch sử phần in', route: '/don-hang/lich-su-phan-in', perm: ['ORDER_VIEW', 'PHAN_IN_ADMIN'] },
+      // Theo dõi PO (dời từ Dashboard 15/12/2026; route cũ `/dashboard/kpi-ready` chuyển hướng ở `App.js ROUTE_CU`).
+      // ⚠ Quyền GIỮ `KPI_READY_VIEW` / `KPI_DON_HANG_MANAGE` (không đòi ORDER_VIEW) — vào module xét theo trang con.
+      { ten: 'Theo dõi PO', route: '/don-hang/theo-doi-po', perm: ['KPI_READY_VIEW', 'KPI_DON_HANG_MANAGE'] },
     ],
   },
   {
@@ -153,12 +156,6 @@ export const MODULES = [
     mau: 'bg-sky-50 text-sky-600',
     children: [
       { ten: 'Tổng quan', route: '/dashboard' },
-      // ⚠ Trang DUY NHẤT của module Dashboard có gác quyền (mig 093) — 3 trang kia mở cho mọi
-      //   người đăng nhập. Người chọn đơn hàng cũng phải xem được kết quả ⇒ nhận cả 2 quyền.
-      // ⚠ Nhãn đổi "KPI READY" → "Theo dõi PO" (20/09/2026). **ROUTE · QUYỀN · API GIỮ NGUYÊN** —
-      //   đổi route là gãy link/bookmark cũ, đổi mã quyền là phải gán lại cho mọi vai trò (cùng cách
-      //   đã làm khi đổi nhãn "Tình trạng theo trạm" → "Sơ đồ phần in").
-      { ten: 'Theo dõi PO', route: '/dashboard/kpi-ready', perm: ['KPI_READY_VIEW', 'KPI_DON_HANG_MANAGE'] },
       { ten: 'Thời gian trạm', route: '/dashboard/thoi-gian-tram' },
       { ten: 'Lịch sử nghẽn', route: '/dashboard/lich-su-nghen' },
       { ten: 'Sơ đồ phần in', route: '/dashboard/tinh-trang-tram' },

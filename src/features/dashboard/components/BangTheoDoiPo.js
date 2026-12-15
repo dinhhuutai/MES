@@ -35,6 +35,21 @@ function OGiaTri({ cot, dong }) {
   }
 }
 
+// Chữ của ô dòng TỔNG (cùng cách `OGiaTri` vẽ) — chỉ để đo bề ngang cột.
+function chuoiTong(cot, dong) {
+  const v = giaTri(cot, dong);
+  if (v === null || v === undefined) return '';
+  switch (cot.loai) {
+    case 'so': case 'dem': return fmtNum(v);
+    case 'moc': return 't' in v ? '' : `${fmtNum(v.qua)}/${fmtNum(v.tong)}`;
+    case 'pt': return fmtPt(v);
+    case 'co': return chuCo(v);
+    default: return '';
+  }
+}
+// ~7 px / ký tự chữ 12px + 14 px đệm. Số dài (lấy toàn bộ đơn) không xuống dòng được ⇒ nới cột thay vì để tràn đè ô bên.
+const rongCanCho = (chu) => Math.ceil(chu.length * 7 + 14);
+
 const canLe = (c) => {
   if (c.loai === 'so' || c.loai === 'dem') return 'text-right tabular-nums';
   if (c.loai === 'chu' || c.loai === 'ghi_chu') return 'text-left';
@@ -43,7 +58,10 @@ const canLe = (c) => {
 
 export default function BangTheoDoiPo({ cols, dongs, tong, owner, onChonDon, trong }) {
   const tieuDe = useMemo(() => dungTieuDe(cols), [cols]);
-  const rong = cols.reduce((a, c) => a + c.w, 0);
+  // Bề ngang thật của từng cột = max(khai ở `bangPo`, đủ chứa số ở dòng tổng).
+  const ws = useMemo(() => cols.map((c) => (tong && !['stt', 'khach', 'don'].includes(c.ma)
+    ? Math.max(c.w, rongCanCho(chuoiTong(c, tong))) : c.w)), [cols, tong]);
+  const rong = ws.reduce((a, w) => a + w, 0);
 
   const oDong = (d, c) => {
     const nenDam = d.tong || d.congKhach;
@@ -89,7 +107,7 @@ export default function BangTheoDoiPo({ cols, dongs, tong, owner, onChonDon, tro
     <div className="card overflow-hidden">
       <div className="overflow-auto" style={{ maxHeight: 'calc(100vh - 14rem)' }}>
         <table className="table-fixed border-separate border-spacing-0 text-left text-ink" style={{ width: rong, minWidth: '100%' }}>
-          <colgroup>{cols.map((c) => <col key={c.ma} style={{ width: c.w }} />)}</colgroup>
+          <colgroup>{cols.map((c, i) => <col key={c.ma} style={{ width: ws[i] }} />)}</colgroup>
           <thead className="sticky top-0 z-20">
             {[0, 1, 2].map((hang) => (
               <tr key={hang}>

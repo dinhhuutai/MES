@@ -26,6 +26,30 @@ import { fmtPt, fmtPhut } from '../utils/kpiReadyTable';
 const PAGE_SIZE = { DON: 20, CHI_TIET: 50 };
 // Lấy toàn bộ (~12k phần in, vài giây/lượt) ⇒ tải ngầm theo socket tối đa 1 lần mỗi 30 s.
 const NHIP_TAI_TOAN_BO = 30000;
+// Tải theo NHÓM đơn (BE `lo`/`coLo`, thứ tự khách → đơn) ⇒ bảng hiện dần thay vì xoay tới khi đủ cả phạm vi.
+const CO_LO = 40;
+
+// Cộng KPI của 2 nhóm: mọi ô đều là phép đếm (tử/mẫu, tổng phút/số phần in) ⇒ cộng rồi tính lại tỉ lệ.
+const pt = (tu, mau) => (mau > 0 ? Math.round((tu / mau) * 1000) / 10 : null);
+function congKpi(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const rt = { tu_so: a.ready_truoc_release.tu_so + b.ready_truoc_release.tu_so,
+    mau_so: a.ready_truoc_release.mau_so + b.ready_truoc_release.mau_so };
+  const bt = { tu_so: a.bat_thuong.tu_so + b.bat_thuong.tu_so, mau_so: a.bat_thuong.mau_so + b.bat_thuong.mau_so };
+  const ld = { tong_phut: a.lead_time.tong_phut + b.lead_time.tong_phut,
+    so_phan_in: a.lead_time.so_phan_in + b.lead_time.so_phan_in };
+  return {
+    ready_truoc_release: { ...rt, pt: pt(rt.tu_so, rt.mau_so) },
+    thieu_sau_release: { so_lan: a.thieu_sau_release.so_lan + b.thieu_sau_release.so_lan,
+      mau_so: a.thieu_sau_release.mau_so + b.thieu_sau_release.mau_so },
+    rework: { so_lan: a.rework.so_lan + b.rework.so_lan, so_phan_in: a.rework.so_phan_in + b.rework.so_phan_in },
+    lead_time: { ...ld, tb_phut: ld.so_phan_in ? Math.round(ld.tong_phut / ld.so_phan_in) : null },
+    bat_thuong: { ...bt, pt: pt(bt.tu_so, bt.mau_so), nguong: b.bat_thuong.nguong },
+    tong_phan_in: a.tong_phan_in + b.tong_phan_in,
+  };
+}
+const gopLo = (a, b) => (a ? { ...b, rows: [...a.rows, ...b.rows], kpi: congKpi(a.kpi, b.kpi) } : b);
 
 export default function KpiReadyPage() {
   const { toast, show } = useToast();
@@ -39,23 +63,37 @@ export default function KpiReadyPage() {
   const [donLoc, setDonLoc] = useState([]);      // [] = mọi đơn trong phạm vi
   const [page, setPage] = useState(1);
   const [drill, setDrill] = useState(null); // mã KPI đang xem chi tiết (KPI_DRILL)
+  const [tienDo, setTienDo] = useState(null); // { xong, tong } nhóm đơn đã tải — null = không tải dở
 
   const lanTai = useRef(0);    // mốc lượt tải gần nhất (giãn nhịp khi Lấy toàn bộ)
   const henTai = useRef(null);
 
+  const theHe = useRef(0);      // lượt tải mới nhất — lượt cũ (đổi bộ lọc giữa chừng) tự dừng
+
+  // ⚠ Tải thường: hiện NGAY từng nhóm (bảng dài dần). Tải ngầm (socket): gom đủ rồi mới thay một lần
+  //   — thay dần sẽ làm bảng đang xem co lại rồi dài ra.
   const load = useCallback(async (silent = false) => {
+    const luot = ++theHe.current;
     lanTai.current = Date.now();
     if (!silent) setLoading(true);
+    const thamSo = { donHangIds: donLoc.join(','), loaiNgay, ngayTu: range.from || '', ngayDen: range.to || '', coLo: CO_LO };
     try {
-      const r = await getKpiReady({
-        donHangIds: donLoc.join(','),
-        loaiNgay, ngayTu: range.from || '', ngayDen: range.to || '',
-      });
-      setData(r.data);
+      let gop = null;
+      for (let lo = 0, soLo = 1; lo < soLo; lo += 1) {
+        const r = await getKpiReady({ ...thamSo, lo });
+        if (luot !== theHe.current) return;
+        gop = gopLo(gop, r.data);
+        soLo = r.data.so_lo || 1;
+        if (!silent) {
+          setData(gop);
+          setTienDo(lo + 1 < soLo ? { xong: lo + 1, tong: soLo } : null);
+        }
+      }
+      if (silent) setData(gop);
     } catch (e) {
-      if (!silent) show(e.message || 'Lỗi tải Theo dõi PO', 'error');
+      if (!silent && luot === theHe.current) show(e.message || 'Lỗi tải Theo dõi PO', 'error');
     } finally {
-      setLoading(false);
+      if (luot === theHe.current) { setLoading(false); setTienDo(null); }
     }
   }, [donLoc, loaiNgay, range.from, range.to, show]);
 
@@ -198,7 +236,12 @@ export default function KpiReadyPage() {
         )}
         <div className="ml-auto flex items-center gap-2">
           {loading && <Spinner size={16} />}
-          <Button chiXemOk variant="secondary" icon="download" onClick={doExport} disabled={!rows.length}>
+          {tienDo && (
+            <span className="text-xs text-ink-soft tabular-nums">
+              Đang tải {fmtNum(tienDo.xong * CO_LO)}/{fmtNum(data?.so_don_pham_vi)} đơn
+            </span>
+          )}
+          <Button chiXemOk variant="secondary" icon="download" onClick={doExport} disabled={!rows.length || loading}>
             Excel
           </Button>
         </div>

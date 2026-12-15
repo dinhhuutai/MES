@@ -153,7 +153,7 @@ const PAGES = {
   '/dashboard/lich-su-nghen': <LichSuNghenPage />,
   '/dashboard/thoi-gian-tram': <ThoiGianTramPage />,
   '/dashboard/tinh-trang-tram': <TinhTrangTramPage />,
-  '/dashboard/kpi-ready': <KpiReadyPage />,
+  '/don-hang/theo-doi-po': <KpiReadyPage />,
   '/bao-cao': <MyReportsPage />,
   '/bao-cao/phong-ban': <ReportByDeptPage />,
   '/he-thong/nguoi-dung': <UsersPage />,
@@ -204,6 +204,7 @@ const ROUTE_CU = {
   '/san-xuat/bien-phap': '/san-xuat/danh-muc?tab=bien-phap',
   '/san-xuat/ly-do-ngung': '/san-xuat/danh-muc?tab=ly-do-ngung',
   '/san-xuat/ly-do-bo-sung': '/san-xuat/danh-muc?tab=ly-do-bo-sung',
+  '/dashboard/kpi-ready': '/don-hang/theo-doi-po',
 };
 
 const moduleRoutes = MODULES.flatMap((m) =>
