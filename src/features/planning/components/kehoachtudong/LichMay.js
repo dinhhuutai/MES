@@ -19,6 +19,8 @@ const CAO_4_DONG = 70;
 const KHE = 4;
 const DAU_NGAY = 24;
 const DAU_CA = 22;
+const DAU_GIO = 18; // dòng mốc giờ dưới dòng ca
+const DAU = DAU_NGAY + DAU_CA + DAU_GIO;
 const BAT_DINH = 15; // phút: kéo tới gần đầu ca thì hít vào đầu ca
 const SOC = (mau) => `repeating-linear-gradient(135deg, ${mau} 0 5px, transparent 5px 10px)`;
 
@@ -144,7 +146,7 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
     return () => q.disconnect();
   }, []);
   const tongLan = hang.reduce((t, h) => t + h.soLan, 0);
-  const cao = Math.max(CAO_MIN, Math.min(CAO_MAX, Math.floor((caoKhung - DAU_NGAY - DAU_CA - 2 - hang.length * (KHE + 1)) / Math.max(1, tongLan)) - KHE));
+  const cao = Math.max(CAO_MIN, Math.min(CAO_MAX, Math.floor((caoKhung - DAU - 2 - hang.length * (KHE + 1)) / Math.max(1, tongLan)) - KHE));
 
   // Ca dùng cho dòng tiêu đề (mọi máy chung khung ca).
   const caHien = useMemo(() => ((kq.may[0] && kq.may[0].ca) || []).filter((c) => c.kt > tu && c.bd < den), [kq, tu, den]);
@@ -234,8 +236,8 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
     <div className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface">
     <div ref={cuon} className="min-h-0 flex-1 overflow-auto overscroll-x-contain">
       <div className="relative" style={{ width: COT_MAY + rong, minWidth: '100%' }}>
-        {/* Tiêu đề: ngày + ca */}
-        <div className="sticky top-0 z-30 flex border-b border-line bg-surface" style={{ height: DAU_NGAY + DAU_CA }}>
+        {/* Tiêu đề: ngày + ca + giờ */}
+        <div className="sticky top-0 z-30 flex border-b border-line bg-surface" style={{ height: DAU }}>
           <div className="sticky left-0 z-10 flex shrink-0 items-end border-r border-line bg-surface px-3 pb-1 text-xs font-medium text-ink-soft" style={{ width: COT_MAY }}>Máy</div>
           <div className="relative" style={{ width: rong }}>
             {ngay.map((n) => (
@@ -251,6 +253,13 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
                 <span className="truncate px-1">{c.ma} · {ngayNgan(c.ngay)}</span>
               </div>
             ))}
+            <div className="absolute inset-x-0 border-t border-line" style={{ top: DAU_NGAY + DAU_CA, height: DAU_GIO }}>
+              {vachGio.map((g) => (
+                <span key={g} className="absolute inset-y-0 border-l border-line pl-0.5 text-[10px] leading-[17px] tabular-nums text-ink-soft" style={{ left: (g - tu) * px }}>
+                  {gioPhut(g)}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -316,7 +325,7 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
         })}
         {/* Vạch bây giờ */}
         {kq.bayGio >= tu && kq.bayGio < den && (
-          <div className="pointer-events-none absolute bottom-0 z-10 w-0.5 bg-danger" style={{ left: COT_MAY + (kq.bayGio - tu) * px, top: DAU_NGAY + DAU_CA }} />
+          <div className="pointer-events-none absolute bottom-0 z-10 w-0.5 bg-danger" style={{ left: COT_MAY + (kq.bayGio - tu) * px, top: DAU }} />
         )}
       </div>
     </div>

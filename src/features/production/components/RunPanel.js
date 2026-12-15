@@ -16,6 +16,7 @@ import { getRun, printTem, printTemBatch, reprintTem, getTemLabel, getTemLogs, f
 import { khoaNgc } from '../../../utils/nhaGiaCong';
 import ChuyenPicker from '../../../components/common/ChuyenPicker';
 import TraVeKeHoachModal from './TraVeKeHoachModal';
+import { MocNgayGio, loiMocNgung, homNayISO } from './NgungMocFields';
 import { listUserOptions } from '../../../services/userService';
 import printTemLabel, { printTemLabelNhieu, moSanCuaSoIn, dongCuaSoIn } from '../utils/printTemLabel';
 import { fmtNum, fmtDate } from '../../../utils/format';
@@ -823,6 +824,10 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
   const [stopGioBd, setStopGioBd] = useState('');
   const [stopGioKt, setStopGioKt] = useState('');   // giờ kết thúc khi bấm "Chuyền hoạt động lại"
   const [stopKtLucTao, setStopKtLucTao] = useState(''); // giờ kết thúc nhập NGAY lúc tạo (ghi bù sự cố đã xong)
+  // NGÀY đi kèm từng ô giờ (mặc định hôm nay) — hết cảnh hệ thống tự hiểu "qua ngày hôm sau / hôm qua".
+  const [stopNgayBd, setStopNgayBd] = useState(homNayISO);
+  const [stopNgayKtTao, setStopNgayKtTao] = useState(homNayISO);
+  const [stopNgayKt, setStopNgayKt] = useState(homNayISO); // ngày hoạt động lại
   const [reprint, setReprint] = useState(null); // tem đang in lại
   const [reprintReason, setReprintReason] = useState('');
   const [logsOpen, setLogsOpen] = useState(false);
@@ -856,6 +861,9 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
   const running = phieu?.trang_thai === 'DANG_CHAY';
   const ngungActive = data?.ngung_active || null;
   const ngungList = data?.ngung_list || [];
+  // Báo NGAY dưới ô khi kết thúc / hoạt động lại không sau bắt đầu (bấm nút cũng chặn + toast).
+  const loiMocTao = loiMocNgung({ ngayBd: stopNgayBd, gioBd: stopGioBd, ngayKt: stopNgayKtTao, gioKt: stopKtLucTao });
+  const loiMocResume = loiMocNgung({ coBatDau: false, ngayKt: stopNgayKt, gioKt: stopGioKt, mocBd: ngungActive?.tg_bd_ngung });
   const dotVaiList = data?.dot_vai || [];
   // Đợt vải loại BỔ SUNG (ERP `loaikd = 5I`) — nhận diện bằng MÃ danh mục, không so tên hiển thị.
   const dotVaiBoSung = dotVaiList.filter((d) => d.ma_loai_dot_vai === 'BO_SUNG');
@@ -1258,13 +1266,17 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
       show(lyDoNgungDs.length ? 'Chọn lý do ngừng chuyền' : 'Nhập lý do ngừng chuyền', 'error');
       return;
     }
+    const loiMoc = loiMocNgung({ ngayBd: stopNgayBd, gioBd: stopGioBd, ngayKt: stopNgayKtTao, gioKt: stopKtLucTao });
+    if (loiMoc) { show(loiMoc, 'error'); return; }
     setBusy(true);
     try {
       // `stopKtLucTao` = giờ kết thúc nhập NGAY lúc tạo (sự cố đã xong mới ngồi ghi lại) ⇒ bản ghi
       // vào thẳng "đã hoạt động lại". Bỏ trống thì y như cũ, phải bấm "Chuyền hoạt động lại" sau.
-      await stopLine(phieu.id, stopReason.trim(), stopGioBd || null, stopLyDoId || null, stopKtLucTao || null);
+      await stopLine(phieu.id, stopReason.trim(), stopGioBd || null, stopLyDoId || null, stopKtLucTao || null,
+        stopNgayBd || null, stopNgayKtTao || null);
       show(stopKtLucTao ? `Đã ghi ngừng chuyền ${stopGioBd || 'bây giờ'} → ${stopKtLucTao}` : 'Đã ngừng chuyền');
       setStopReason(''); setStopGioBd(''); setStopLyDoId(''); setStopKtLucTao('');
+      setStopNgayBd(homNayISO()); setStopNgayKtTao(homNayISO());
       await load();
       onChanged?.();
     } catch (e) {
@@ -1408,11 +1420,13 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
   };
 
   const doResume = async () => {
+    const loiMoc = loiMocNgung({ coBatDau: false, ngayKt: stopNgayKt, gioKt: stopGioKt, mocBd: ngungActive?.tg_bd_ngung });
+    if (loiMoc) { show(loiMoc, 'error'); return; }
     setBusy(true);
     try {
-      await resumeLine(phieu.id, stopGioKt || null);
+      await resumeLine(phieu.id, stopGioKt || null, stopNgayKt || null);
       show('Chuyền hoạt động lại');
-      setStopGioKt('');
+      setStopGioKt(''); setStopNgayKt(homNayISO());
       await load();
       onChanged?.();
     } catch (e) {
@@ -1880,11 +1894,10 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
                   {ngungActive.ly_do && <div className="mt-0.5 text-xs text-ink">Lý do: {ngungActive.ly_do}</div>}
                   {canRun && (
                     <div className="mt-2 space-y-2">
-                      {/* Giờ KẾT THÚC ngừng — bỏ trống = giờ hệ thống. Số phút ngừng tự tính lại theo 2 mốc. */}
-                      <label className="block">
-                        <span className="mb-1 block text-xs font-medium text-ink-soft">Giờ hoạt động lại (bỏ trống = bây giờ)</span>
-                        <TimeSelect value={stopGioKt} onChange={setStopGioKt} minuteStep={1} />
-                      </label>
+                      {/* NGÀY + GIỜ hoạt động lại — giờ trống = bây giờ. Trước mốc bắt đầu ngừng ⇒ báo, không gửi. */}
+                      <MocNgayGio nhan="hoạt động lại" goiYGio="trống = bây giờ" ngay={stopNgayKt} gio={stopGioKt}
+                        onNgay={setStopNgayKt} onGio={setStopGioKt} />
+                      {loiMocResume && <p className="text-xs font-medium text-danger">{loiMocResume}</p>}
                       <Button className="w-full" onClick={doResume} loading={busy}>Chuyền hoạt động lại</Button>
                     </div>
                   )}
@@ -1917,20 +1930,16 @@ export default function RunPanel({ lenhId, onClose, onChanged, truocXacNhan, pha
                     placeholder={lyDoNgungDs.length
                       ? 'Ghi chú thêm (tùy chọn)'
                       : 'Lý do ngừng chuyền (vd: hết mực, kẹt vải, đổi khuôn...)'} />
-                  {/* Giờ BẮT ĐẦU ngừng — bỏ trống = giờ hệ thống. Nhập giờ lớn hơn bây giờ ⇒ hiểu là HÔM QUA (ca đêm). */}
+                  {/* NGÀY + GIỜ BẮT ĐẦU / KẾT THÚC — ngày mặc định hôm nay, giờ ghép ĐÚNG ngày đã chọn (không tự
+                      đoán hôm qua / qua đêm). Giờ bắt đầu trống = bây giờ. Giờ kết thúc nhập ngay lúc tạo cho ca
+                      sự cố đã xong mới ngồi ghi lại; trống ⇒ chuyền vào ĐANG NGỪNG như cũ. Kết thúc ≤ bắt đầu ⇒ báo. */}
                   <div className="grid grid-cols-2 gap-2">
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-ink-soft">Giờ bắt đầu (trống = bây giờ)</span>
-                      <TimeSelect value={stopGioBd} onChange={setStopGioBd} minuteStep={1} />
-                    </label>
-                    {/* GIỜ KẾT THÚC NGAY LÚC TẠO — cho ca sự cố đã xong rồi mới ngồi ghi lại: khỏi phải
-                        bấm Ngừng rồi bấm tiếp "Hoạt động lại". Bỏ trống ⇒ chuyền vào trạng thái ĐANG
-                        NGỪNG như cũ. Sớm hơn giờ bắt đầu ⇒ backend hiểu là qua đêm (+1 ngày). */}
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-ink-soft">Giờ kết thúc (trống = chưa xong)</span>
-                      <TimeSelect value={stopKtLucTao} onChange={setStopKtLucTao} minuteStep={1} />
-                    </label>
+                    <MocNgayGio nhan="bắt đầu" goiYGio="trống = bây giờ" ngay={stopNgayBd} gio={stopGioBd}
+                      onNgay={setStopNgayBd} onGio={setStopGioBd} />
+                    <MocNgayGio nhan="kết thúc" goiYGio="trống = chưa xong" ngay={stopNgayKtTao} gio={stopKtLucTao}
+                      onNgay={setStopNgayKtTao} onGio={setStopKtLucTao} />
                   </div>
+                  {loiMocTao && <p className="text-xs font-medium text-danger">{loiMocTao}</p>}
                   <Button variant="danger" className="w-full" onClick={doStop} loading={busy}
                     disabled={lyDoNgungDs.length ? !stopLyDoId : !stopReason.trim()}>
                     {stopKtLucTao ? 'Ghi lần ngừng (đã kết thúc)' : 'Ngừng chuyền'}

@@ -27,7 +27,7 @@ import {
 } from '../../../services/deliveryService';
 import { Field, Textarea } from '../../../components/common/controls';
 import DateRangePicker from '../../../components/common/DateRangePicker';
-import { fmtNum, fmtDate, fmtDateTime, temCode, maTemNhan, laMaTemRieng } from '../../../utils/format';
+import { fmtNum, fmtDate, fmtDateTime, temCode, maTemNhan, laMaTemRieng, ngayLocalISO } from '../../../utils/format';
 import exportCheckpointExcel, { moTaBoLoc } from '../../../utils/exportCheckpointExcel';
 import HanGiaoCell from '../../../components/common/HanGiaoCell';
 import exportPanelExcel from '../../../components/common/exportPanelExcel';
@@ -185,7 +185,8 @@ export default function GiaoHangPage() {
   // Bộ lọc riêng của tab "Phiếu giao".
   const [pSearch, setPSearch] = useState('');
   const [pTrangThai, setPTrangThai] = useState('');
-  const [pRange, setPRange] = useState(() => ({ from: '', to: '' }));
+  // Mới vào: Ngày lập = HÔM NAY (15/12/2026, người dùng chốt); bấm ✕ ⇒ mọi ngày.
+  const [pRange, setPRange] = useState(() => { const h = ngayLocalISO(new Date()); return { from: h, to: h }; });
   // Lọc theo NGƯỜI LẬP phiếu (id người dùng) — danh sách người lấy từ BE (ai từng lập phiếu), tải 1 lần.
   const [pNguoi, setPNguoi] = useState('');
   const [dsNguoiLap, setDsNguoiLap] = useState([]);

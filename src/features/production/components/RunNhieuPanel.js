@@ -5,7 +5,6 @@ import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
 import Toast from '../../../components/common/Toast';
 import SearchableSelect from '../../../components/common/SearchableSelect';
-import TimeSelect from '../../../components/common/TimeSelect';
 import ChuyenPicker from '../../../components/common/ChuyenPicker';
 import { Field, Textarea } from '../../../components/common/controls';
 import useToast from '../../../hooks/useToast';
@@ -19,6 +18,7 @@ import printTemLabel, { printTemLabelNhieu, moSanCuaSoIn, dongCuaSoIn } from '..
 import { fmtNum } from '../../../utils/format';
 import { TemMetaFields, PhanCongInline, META_MAC_DINH, metaGuiDi, lamMoiMeta, thieuNgayCaCt, CHUA_THO_IN, chuaPhanCongThoIn, useTaiNgamKhiLenhDoi, KiengDong, thieuKieng, laDotCoSlBoSung } from './RunPanel';
 import TraVeKeHoachModal from './TraVeKeHoachModal';
+import { MocNgayGio, loiMocNgung, homNayISO } from './NgungMocFields';
 import CongDoanBadge from '../../../components/common/CongDoanBadge';
 import { kiengCuaDong } from '../../../utils/luongSanXuat';
 import {
@@ -427,8 +427,11 @@ export default function RunNhieuPanel({ lenhIds, onClose, onChanged, onMoLenh, t
   const [users, setUsers] = useState([]);
   const [toInDs, setToInDs] = useState([]);
   const [lyDoNgungDs, setLyDoNgungDs] = useState([]);
-  const [stop, setStop] = useState({ lyDoId: '', ghiChu: '', gioBd: '', gioKt: '' });
+  // NGÀY đi kèm từng ô giờ (mặc định hôm nay) — hết cảnh hệ thống tự hiểu "qua ngày hôm sau / hôm qua".
+  const stopTrong = () => ({ lyDoId: '', ghiChu: '', gioBd: '', gioKt: '', ngayBd: homNayISO(), ngayKt: homNayISO() });
+  const [stop, setStop] = useState(stopTrong);
   const [gioHoatDongLai, setGioHoatDongLai] = useState('');
+  const [ngayHoatDongLai, setNgayHoatDongLai] = useState(homNayISO);
   const [hoanTatOpen, setHoanTatOpen] = useState(false);
   const [traVeOpen, setTraVeOpen] = useState(false);
   const [doiChuyenOpen, setDoiChuyenOpen] = useState(false);
@@ -472,6 +475,13 @@ export default function RunNhieuPanel({ lenhIds, onClose, onChanged, onMoLenh, t
   const chay = runs.filter(dangChay);
   const dangNgung = chay.filter((r) => r.ngung_active);
   const chuaNgung = chay.filter((r) => !r.ngung_active);
+  // Báo NGAY dưới ô khi kết thúc / hoạt động lại không sau bắt đầu. Nhiều lệnh đang ngừng ⇒ so với mốc bắt đầu MUỘN nhất.
+  const loiMocTao = loiMocNgung({ ngayBd: stop.ngayBd, gioBd: stop.gioBd, ngayKt: stop.ngayKt, gioKt: stop.gioKt });
+  const mocBdMuonNhat = dangNgung.reduce((m, r) => {
+    const t = new Date(r.ngung_active.tg_bd_ngung).getTime();
+    return Number.isNaN(t) || (m && m >= t) ? m : t;
+  }, null);
+  const loiMocResume = loiMocNgung({ coBatDau: false, ngayKt: ngayHoatDongLai, gioKt: gioHoatDongLai, mocBd: mocBdMuonNhat });
   // Làm 1 việc cho nhiều phiếu, TUẦN TỰ; lỗi phiếu nào báo phiếu đó (phiếu khác vẫn làm). Trả số phiếu lỗi.
   const lamTungPhieu = async (ds, viec, nhanXong) => {
     setBusy(true);
@@ -497,10 +507,12 @@ export default function RunNhieuPanel({ lenhIds, onClose, onChanged, onMoLenh, t
       show(lyDoNgungDs.length ? 'Chọn lý do ngừng chuyền' : 'Nhập lý do ngừng chuyền', 'error');
       return;
     }
+    if (loiMocTao) { show(loiMocTao, 'error'); return; }
     const n = await lamTungPhieu(chuaNgung,
-      (r) => stopLine(r.phieu.id, stop.ghiChu.trim(), stop.gioBd || null, stop.lyDoId || null, stop.gioKt || null),
+      (r) => stopLine(r.phieu.id, stop.ghiChu.trim(), stop.gioBd || null, stop.lyDoId || null, stop.gioKt || null,
+        stop.ngayBd || null, stop.ngayKt || null),
       stop.gioKt ? `Đã ghi ngừng chuyền ${stop.gioBd || 'bây giờ'} → ${stop.gioKt}` : 'Đã ngừng chuyền');
-    if (!n) setStop({ lyDoId: '', ghiChu: '', gioBd: '', gioKt: '' });
+    if (!n) setStop(stopTrong());
   };
   // CHẠY HOÀN TẤT nhiều lệnh (21/10/2026) — tuần tự từng phiếu (`finishRun`), lỗi lệnh nào báo lệnh đó.
   const doHoanTat = async (ds) => {
@@ -517,8 +529,9 @@ export default function RunNhieuPanel({ lenhIds, onClose, onChanged, onMoLenh, t
   const soDuHoanTat = nhomChay.filter((g) => duHoanTatNhom(g.runs)).length;
 
   const doResume = async () => {
-    const n = await lamTungPhieu(dangNgung, (r) => resumeLine(r.phieu.id, gioHoatDongLai || null), 'Chuyền hoạt động lại');
-    if (!n) setGioHoatDongLai('');
+    if (loiMocResume) { show(loiMocResume, 'error'); return; }
+    const n = await lamTungPhieu(dangNgung, (r) => resumeLine(r.phieu.id, gioHoatDongLai || null, ngayHoatDongLai || null), 'Chuyền hoạt động lại');
+    if (!n) { setGioHoatDongLai(''); setNgayHoatDongLai(homNayISO()); }
   };
 
   // In nhãn mọi tem vào cửa sổ `w` mở sẵn. Lỗi in chỉ báo — tem đã tạo, in lại ở "Tem đã in" của từng lệnh.
@@ -775,10 +788,9 @@ export default function RunNhieuPanel({ lenhIds, onClose, onChanged, onMoLenh, t
                   ))}
                   {canRun && (
                     <div className="mt-2 space-y-2">
-                      <label className="block">
-                        <span className="mb-1 block text-xs font-medium text-ink-soft">Giờ hoạt động lại (bỏ trống = bây giờ)</span>
-                        <TimeSelect value={gioHoatDongLai} onChange={setGioHoatDongLai} minuteStep={1} />
-                      </label>
+                      <MocNgayGio nhan="hoạt động lại" goiYGio="trống = bây giờ" ngay={ngayHoatDongLai} gio={gioHoatDongLai}
+                        onNgay={setNgayHoatDongLai} onGio={setGioHoatDongLai} />
+                      {loiMocResume && <p className="text-xs font-medium text-danger">{loiMocResume}</p>}
                       <Button className="w-full" onClick={doResume} loading={busy}>Hoạt động lại ({fmtNum(dangNgung.length)} lệnh)</Button>
                     </div>
                   )}
@@ -798,15 +810,12 @@ export default function RunNhieuPanel({ lenhIds, onClose, onChanged, onMoLenh, t
                   <Textarea rows={2} value={stop.ghiChu} onChange={(e) => setStop((s) => ({ ...s, ghiChu: e.target.value }))}
                     placeholder={lyDoNgungDs.length ? 'Ghi chú thêm (tùy chọn)' : 'Lý do ngừng chuyền (vd: hết mực, kẹt vải, đổi khuôn...)'} />
                   <div className="grid grid-cols-2 gap-2">
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-ink-soft">Giờ bắt đầu (trống = bây giờ)</span>
-                      <TimeSelect value={stop.gioBd} onChange={(v) => setStop((s) => ({ ...s, gioBd: v }))} minuteStep={1} />
-                    </label>
-                    <label className="block">
-                      <span className="mb-1 block text-xs font-medium text-ink-soft">Giờ kết thúc (trống = chưa xong)</span>
-                      <TimeSelect value={stop.gioKt} onChange={(v) => setStop((s) => ({ ...s, gioKt: v }))} minuteStep={1} />
-                    </label>
+                    <MocNgayGio nhan="bắt đầu" goiYGio="trống = bây giờ" ngay={stop.ngayBd} gio={stop.gioBd}
+                      onNgay={(v) => setStop((s) => ({ ...s, ngayBd: v }))} onGio={(v) => setStop((s) => ({ ...s, gioBd: v }))} />
+                    <MocNgayGio nhan="kết thúc" goiYGio="trống = chưa xong" ngay={stop.ngayKt} gio={stop.gioKt}
+                      onNgay={(v) => setStop((s) => ({ ...s, ngayKt: v }))} onGio={(v) => setStop((s) => ({ ...s, gioKt: v }))} />
                   </div>
+                  {loiMocTao && <p className="text-xs font-medium text-danger">{loiMocTao}</p>}
                   <Button variant="danger" className="w-full" onClick={doStop} loading={busy}
                     disabled={lyDoNgungDs.length ? !stop.lyDoId : !stop.ghiChu.trim()}>
                     {stop.gioKt ? 'Ghi lần ngừng (đã kết thúc)' : 'Ngừng chuyền'} ({fmtNum(chuaNgung.length)} lệnh)

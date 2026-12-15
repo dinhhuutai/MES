@@ -41,7 +41,9 @@ export const moLaiPhanChay = (phieuId, phan, lyDo) => client.post(`/production/p
 // `lyDoId` = lý do chọn từ danh mục (mig 076); `lyDo` = ghi chú thêm / lý do gõ tay.
 // `gioKt` (tùy chọn): ghi LUÔN giờ kết thúc ngay lúc tạo — bản ghi vào thẳng "đã hoạt động lại".
 // Bỏ trống ⇒ y như cũ: chuyền ở trạng thái đang ngừng, chờ bấm "Chuyền hoạt động lại".
-export const stopLine = (phieuId, lyDo, gioBd, lyDoId, gioKt) => client.post(`/production/phieu/${phieuId}/ngung`, { lyDo, gioBd, lyDoId, gioKt });
+// `ngayBd` / `ngayKt` ('YYYY-MM-DD') đi kèm giờ ⇒ BE ghép đúng ngày đó, không tự đoán qua đêm; kết thúc ≤ bắt đầu ⇒ 422.
+export const stopLine = (phieuId, lyDo, gioBd, lyDoId, gioKt, ngayBd, ngayKt) =>
+  client.post(`/production/phieu/${phieuId}/ngung`, { lyDo, gioBd, lyDoId, gioKt, ngayBd, ngayKt });
 
 // Danh mục LÝ DO NGỪNG CHUYỀN (mig 076)
 export const listLyDoNgung = (params) => client.get('/production/ly-do-ngung', { params });
@@ -87,7 +89,7 @@ export const luuLyDoBoSungDotVai = (dotVaiId, body) => client.post(`/production/
 export const addVaiHuy = (phieuId, body) => client.post(`/production/phieu/${phieuId}/vai-huy`, body);
 // Phân công sản xuất: { caTruongId, chuyenTruong, items: [{ dotVaiId, thoIn, soLuongHuy, soLuongThieu }] }
 export const savePhanCong = (phieuId, body) => client.post(`/production/phieu/${phieuId}/phan-cong`, body);
-export const resumeLine = (phieuId, gioKt) => client.post(`/production/phieu/${phieuId}/hoat-dong-lai`, { gioKt });
+export const resumeLine = (phieuId, gioKt, ngayKt) => client.post(`/production/phieu/${phieuId}/hoat-dong-lai`, { gioKt, ngayKt });
 // Hủy 1 lần ngừng chuyền (05/11/2026): sidebar Sản xuất dùng route `/lich-su`; trang Hủy lệnh xác nhận đòi thêm `HUY_XAC_NHAN`.
 export const listNgungChoHuy = (params) => client.get('/production/huy-ngung/candidates', { params });
 export const huyNgungChuyen = (ngungId, lyDo) => client.post(`/production/huy-ngung/${ngungId}`, { lyDo });
