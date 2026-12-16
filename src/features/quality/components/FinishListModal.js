@@ -14,7 +14,7 @@ import { fmtNum, ngayLocalISO } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
 import { LOAI_TABS, nhanChip } from '../../../utils/khuChuyen';
 import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService';
-import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY } from '../utils/danhSachFinish';
+import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot } from '../utils/danhSachFinish';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
 import NutCoChe from './CoCheFinishDone';
@@ -113,6 +113,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   const [heThong, setHeThong] = useState(false);    // gồm hàng script hệ thống tự chạy đến giao
   const [conLoi, setConLoi] = useState(false);      // chỉ dòng còn SL lỗi chưa xử lý
   const [chiChuyen, setChiChuyen] = useState(false); // chế độ Chưa finish: chỉ dòng chuyển finish được
+  const [locChot, setLocChot] = useState('');        // chế độ Chưa finish: '' | 'THIEU_SL' | 'SUA_DU_SL' (`LOC_CHOT`)
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [chip, setChip] = useState('');
@@ -146,9 +147,13 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   // Lọc: ô tìm + panel từng trường (AND) — áp chung cho dòng finish và tập mục tiêu.
   const quaLoc = useCallback((rows) => filterRows(rows, filters, FILTER_FIELDS).filter((r) => khopNhieu(oTimCols(r), q)),
     [filters, q]);
-  const truocChip = useMemo(() => quaLoc(items)
+  const truocLocChot = useMemo(() => quaLoc(items)
     .filter((r) => !conLoi || r.sl_con_lai > 0)
     .filter((r) => !chua || !chiChuyen || r.duoc_chuyen), [quaLoc, items, conLoi, chua, chiChuyen]);
+  const demLocChot = useMemo(() => Object.fromEntries(LOC_CHOT.map((x) => [x.ma, truocLocChot.filter(x.khop).length])),
+    [truocLocChot]);
+  const truocChip = useMemo(() => (chua ? truocLocChot.filter((r) => khopLocChot(r, locChot)) : truocLocChot),
+    [truocLocChot, chua, locChot]);
   const viewItems = useMemo(() => truocChip.filter((r) => khopChip(r, chip)), [truocChip, chip]);
   const counts = useMemo(() => demChipFinish(truocChip), [truocChip]);
   const mucTieu = useMemo(() => tongHop(quaLoc(mucTieuGoc).filter((r) => khopChip(r, chip))), [quaLoc, mucTieuGoc, chip]);
@@ -175,7 +180,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
 
   // Toggle ở tiêu đề: Đã finish / Chưa finish (chỉ chế độ SX).
   const nutCheDo = (ma, ten) => (
-    <button type="button" onClick={() => { setCheDo(ma); setChiChuyen(false); }}
+    <button type="button" onClick={() => { setCheDo(ma); setChiChuyen(false); setLocChot(''); }}
       className={`rounded-full px-3 py-1 text-xs font-semibold transition ${cheDo === ma
         ? 'bg-primary text-white shadow-sm' : 'text-ink-soft hover:bg-surface-muted'}`}>
       {ten}
@@ -227,6 +232,20 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
               <input type="checkbox" checked={chiChuyen} onChange={(e) => setChiChuyen(e.target.checked)} />
               Chỉ dòng chuyển finish được ({fmtNum(soDuocChuyen)})
             </label>
+          )}
+          {chua && (
+            <span className="inline-flex items-center gap-1 text-xs">
+              <span className="text-ink-soft">Chốt finish:</span>
+              <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
+                {[{ ma: '', ten: 'Tất cả' }, ...LOC_CHOT].map((x) => (
+                  <button key={x.ma || 'tat-ca'} type="button" title={x.giaiThich} onClick={() => setLocChot(x.ma)}
+                    className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold transition ${locChot === x.ma
+                      ? 'bg-primary text-white shadow-sm' : 'text-ink-soft hover:bg-surface-muted'}`}>
+                    {x.ten}{x.ma ? ` (${fmtNum(demLocChot[x.ma])})` : ''}
+                  </button>
+                ))}
+              </span>
+            </span>
           )}
           {!chua && (
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft"
@@ -300,7 +319,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
               <tr><td colSpan={soCot} className="px-3 py-8 text-center text-ink-soft">Đang tải...</td></tr>
             ) : viewItems.length === 0 ? (
               <tr><td colSpan={soCot} className="px-3 py-8 text-center text-ink-soft">
-                {soLoc || conLoi || chiChuyen ? 'Không có dòng nào khớp ô tìm / bộ lọc'
+                {soLoc || conLoi || chiChuyen || locChot ? 'Không có dòng nào khớp ô tìm / bộ lọc'
                   : chip ? `Không có phần in nào thuộc ${nhanChip(chip)} trong khoảng ngày này`
                     : chua ? 'Không có phần in nào xác nhận chạy / chạy hoàn tất mà chưa finish trong khoảng ngày này'
                       : laSx ? 'Chưa có phần in nào finish (tích tem giao đủ điều kiện) trong khoảng ngày này'

@@ -9,22 +9,28 @@ import { maQuetCuaTem, tachDongTheoNguon } from '../utils/dongTemGiao';
 
 // THÊM TEM VÀO PHIẾU GIAO ĐÃ LẬP (15/12/2026) — nút "+" ở panel Phiếu giao, ngược với "Bỏ tem".
 // Nguồn = tem CHỜ GIAO (đã GN tích, còn giao — cùng danh sách màn Giao hàng, tách dòng theo nguồn KCS/Sửa), trừ dòng đã có
-//   trong phiếu. Thêm bằng 2 cách: TÍCH ô ở bảng, hoặc QUÉT / NHẬP mã tem (Enter ⇒ tự tích dòng khớp). SL mặc định = còn giao.
+//   trong phiếu. SL mặc định = còn giao.
+// 1 Ô TÌM duy nhất: gõ xong dừng TRE_TIM ms (hoặc Enter / đầu đọc) là tìm — khớp ĐÚNG 1 mã tem (mọi nhãn 13/15/16/17) ⇒ tự tích
+//   dòng đó + xóa ô để quét tiếp; không thì lọc bảng theo mã tem · khách · đơn · code phần · mã hàng. Còn tích tay ở bảng.
 // BE (`themTemVaoPhieu`) kiểm lại mọi điều kiện sau khi khóa; phiếu đã giao ⇒ cộng sổ cái + gửi lại phiếu sang ERP.
+const TRE_TIM = 400;
 const chuan = (s) => String(s || '').trim().toLowerCase();
-const timKhop = (r, q) => !q || [r.ma_tem, r.ma_tem_display, r.khach_list, r.don_list, r.phan_list, r.ma_hang, r.mau_vai]
+const timKhop = (r, q) => !q || [r.ma_tem_display, r.khach_list, r.don_list, r.phan_list, r.ma_hang, r.mau_vai, ...maQuetCuaTem(r)]
   .some((v) => chuan(v).includes(q));
+const dungMa = (r, code) => chuan(r.ma_tem_display) === code || maQuetCuaTem(r).some((c) => chuan(c) === code);
 
 export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chon, setChon] = useState({});           // _key → { row, qty }
-  const [tim, setTim] = useState('');
+  const [go, setGo] = useState('');               // chữ đang gõ trong ô tìm
+  const [tim, setTim] = useState('');             // từ khóa lọc đã áp (sau khi dừng gõ)
   const [cungKhach, setCungKhach] = useState(true); // chỉ hiện tem cùng khách với phiếu
-  const [ma, setMa] = useState('');
-  const [bao, setBao] = useState(null);           // { ok, text } — kết quả lượt quét gần nhất
-  const oQuet = useRef(null);
+  const [bao, setBao] = useState(null);           // { ok, text } — kết quả lượt tìm mã gần nhất
+  const oTim = useRef(null);
+  const henGio = useRef(null);
+  const xuLyRef = useRef(null);
   const khachPhieu = gh?.ten_khach_hang || '';
   const ghId = gh?.id;
   // Dòng (tem × nguồn) đã nằm trong phiếu ⇒ không cho thêm lần nữa (đổi SL = Bỏ tem rồi thêm lại).
@@ -33,13 +39,13 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
   useEffect(() => {
     if (!open) return undefined;
     let huy = false;
-    setChon({}); setTim(''); setMa(''); setBao(null); setCungKhach(!!khachPhieu);
+    setChon({}); setGo(''); setTim(''); setBao(null); setCungKhach(!!khachPhieu);
     setLoading(true);
     listTemSanSang({})
       .then((r) => { if (!huy) setRows(tachDongTheoNguon(r.data || [])); })
       .catch((e) => { if (!huy) { setRows([]); show?.(e.message || 'Không tải được tem chờ giao', 'error'); } })
       .finally(() => { if (!huy) setLoading(false); });
-    setTimeout(() => oQuet.current?.focus(), 50);
+    setTimeout(() => oTim.current?.focus(), 50);
     return () => { huy = true; };
   }, [open, ghId, khachPhieu, show]);
 
@@ -64,24 +70,41 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
     return n;
   });
 
-  // QUÉT / NHẬP mã: khớp mọi biến thể nhãn (13/15/16/17) của tem chờ giao. Mã đầu 17 ưu tiên dòng nguồn Sửa.
-  const quet = (e) => {
-    e.preventDefault();
-    const code = chuan(ma);
-    setMa('');
-    if (!code) return;
-    const khop = ungVien.filter((r) => maQuetCuaTem(r).some((c) => chuan(c) === code) || chuan(r.ma_tem_display) === code);
-    if (!khop.length) {
-      const daCo = rows.some((r) => khoaDaCo.has(r._key) && maQuetCuaTem(r).some((c) => chuan(c) === code));
-      setBao({ ok: false, text: daCo ? `Tem ${ma.trim()} đã có trong phiếu này`
-        : `Không thấy tem ${ma.trim()} trong danh sách chờ giao (chưa GN tích / chưa OQC đạt / đã giao hết)` });
+  // TÌM (sau khi dừng gõ / Enter): khớp ĐÚNG 1 mã tem (mọi biến thể nhãn) ⇒ tự tích + xóa ô; không thì lọc bảng.
+  //   Mã đầu 17 ưu tiên dòng nguồn Sửa. Mã đúng dạng tem nhưng không có trong danh sách ⇒ báo lý do.
+  const xuLy = (text) => {
+    const goc = String(text || '').trim();
+    const code = chuan(goc);
+    if (!code) { setTim(''); return; }
+    const khop = ungVien.filter((r) => dungMa(r, code));
+    if (khop.length) {
+      const r = khop.find((x) => chuan(x.ma_tem_display) === code) || khop.find((x) => (code.startsWith('17') ? x.nguon === 'SUA' : x.nguon === 'KCS')) || khop[0];
+      setGo(''); setTim('');
+      if (chon[r._key]) { setBao({ ok: true, text: `Tem ${r.ma_tem_display} đã tích rồi` }); return; }
+      setChon((s) => ({ ...s, [r._key]: { row: r, qty: Number(r.con_src) || 0 } }));
+      const khacKhach = khachPhieu && !chuan(r.khach_list).includes(chuan(khachPhieu));
+      setBao({ ok: true, text: `Đã tích ${r.ma_tem_display} · còn giao ${fmtNum(r.con_src)}${khacKhach ? ` · ⚠ khách ${r.khach_list || '?'} khác khách phiếu` : ''}` });
       return;
     }
-    const r = khop.find((x) => chuan(x.ma_tem_display) === code) || khop.find((x) => (code.startsWith('17') ? x.nguon === 'SUA' : x.nguon === 'KCS')) || khop[0];
-    if (chon[r._key]) { setBao({ ok: true, text: `Tem ${r.ma_tem_display} đã tích rồi` }); return; }
-    setChon((s) => ({ ...s, [r._key]: { row: r, qty: Number(r.con_src) || 0 } }));
-    const khacKhach = khachPhieu && !chuan(r.khach_list).includes(chuan(khachPhieu));
-    setBao({ ok: true, text: `Đã tích ${r.ma_tem_display} · còn giao ${fmtNum(r.con_src)}${khacKhach ? ` · ⚠ khách ${r.khach_list || '?'} khác khách phiếu` : ''}` });
+    setTim(goc);
+    if (/^\d{10,}$/.test(code) && !ungVien.some((r) => timKhop(r, code))) {
+      const daCo = rows.some((r) => khoaDaCo.has(r._key) && dungMa(r, code));
+      setBao({ ok: false, text: daCo ? `Tem ${goc} đã có trong phiếu này`
+        : `Không thấy tem ${goc} trong danh sách chờ giao (chưa GN tích / chưa OQC đạt / đã giao hết)` });
+    } else setBao(null);
+  };
+  xuLyRef.current = xuLy;
+
+  useEffect(() => {
+    clearTimeout(henGio.current);
+    henGio.current = setTimeout(() => xuLyRef.current?.(go), TRE_TIM);
+    return () => clearTimeout(henGio.current);
+  }, [go]);
+
+  const nhanEnter = (e) => { // đầu đọc mã vạch gửi Enter ⇒ tìm ngay, không chờ
+    e.preventDefault();
+    clearTimeout(henGio.current);
+    xuLy(go);
   };
 
   const loiSl = dsChon.find((x) => !(Number(x.qty) > 0) || Number(x.qty) > Number(x.row.con_src));
@@ -111,31 +134,28 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
       )}>
       <div className="space-y-3">
         <div className="rounded-control bg-surface-muted px-3 py-2 text-xs text-ink-soft">
-          Tem chờ giao (đã GN tích, còn giao). Tích ô ở bảng hoặc quét / nhập mã tem.
+          Tem chờ giao (đã GN tích, còn giao). Gõ / quét vào ô tìm: đúng mã tem thì tự tích, còn lại thì lọc bảng. Tích tay ở bảng cũng được.
           {gh?.trang_thai === 'DA_GIAO' && <> Phiếu <b className="text-ink">đã giao</b> ⇒ tem thêm vào tính <b>đã giao ngay</b> và phiếu được <b>gửi lại ERP</b>.</>}
         </div>
-        <form onSubmit={quet} className="flex items-center gap-2">
-          <Icon name="scan" size={16} className="shrink-0 text-ink-soft" />
-          <input ref={oQuet} value={ma} onChange={(e) => setMa(e.target.value)} autoComplete="off"
-            placeholder="Quét đầu đọc / nhập mã tem rồi Enter (nhãn 13/15/16/17 đều được)"
-            className="min-w-0 flex-1 rounded-control border border-line bg-surface px-3 py-2 text-base text-ink outline-none focus:border-primary md:text-sm" />
-          <Button type="submit" variant="secondary" disabled={!ma.trim()}>Tích</Button>
-        </form>
-        {bao && (
-          <div className={`flex items-center gap-1.5 text-xs ${bao.ok ? 'text-success' : 'text-danger'}`}>
-            <Icon name={bao.ok ? 'check' : 'x'} size={13} />{bao.text}
+        <form onSubmit={nhanEnter} className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[16rem] flex-1">
+            <Icon name="search" size={16} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
+            <input ref={oTim} value={go} onChange={(e) => setGo(e.target.value)} autoComplete="off"
+              placeholder="Quét / nhập mã tem (13/15/16/17), hoặc khách · đơn · code phần · mã hàng"
+              className="w-full rounded-control border border-line bg-surface py-2 pl-8 pr-3 text-base text-ink outline-none focus:border-primary md:text-sm" />
           </div>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Lọc: mã tem · khách · đơn · code phần · mã hàng"
-            className="min-w-[16rem] flex-1 rounded-control border border-line bg-surface px-3 py-1.5 text-base text-ink outline-none focus:border-primary md:text-sm" />
           {khachPhieu && (
             <label className="flex cursor-pointer items-center gap-1.5 text-sm text-ink">
               <input type="checkbox" className="h-4 w-4 accent-primary" checked={cungKhach} onChange={(e) => setCungKhach(e.target.checked)} />
               Chỉ khách {khachPhieu}
             </label>
           )}
-        </div>
+        </form>
+        {bao && (
+          <div className={`flex items-center gap-1.5 text-xs ${bao.ok ? 'text-success' : 'text-danger'}`}>
+            <Icon name={bao.ok ? 'check' : 'x'} size={13} />{bao.text}
+          </div>
+        )}
         <div className="max-h-[50vh] overflow-auto rounded-control border border-line">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-surface-muted text-left text-[11px] font-bold uppercase tracking-wide text-ink-soft">
