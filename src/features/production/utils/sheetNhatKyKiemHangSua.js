@@ -159,7 +159,7 @@ export default function sheetNhatKyKiemHangSua(wb, { tu, den: denNgay, rows = []
   }
   const gc = ws.getCell(Math.max(5, cuoi) + 3, 1);
   gc.value = `${rows.length} tem: có xác nhận sửa trong kỳ (ngày SX 06:00 → 06:00) hoặc còn tồn chưa xác nhận sửa tới hết kỳ`
-    + `${moTaLoc ? ` · lọc: ${moTaLoc}` : ''}. Kết quả sửa hàng: Tồn cuối = chưa nhận sửa · Kết quả kiểm: Nhận = nhận sửa trong kỳ, Tồn đầu = nhận từ trước kỳ còn tồn đầu kỳ, Tồn cuối = đã nhận sửa, chưa xác nhận`
-    + ' · Tổng tồn = hai phần tồn cộng lại · Thời hạn giao = ngày phân loại lỗi + 2 ngày.';
+    + `${moTaLoc ? ` · lọc: ${moTaLoc}` : ''}. Kết quả sửa hàng (như màn Báo cáo sửa hàng): Phải sửa = phân loại lỗi trong kỳ, Đã sửa = xác nhận sửa trong kỳ, Tồn cuối = chưa xác nhận sửa (chờ nhận + đang sửa) · Kết quả kiểm: Nhận = nhận sửa trong kỳ, Tồn đầu = nhận từ trước kỳ còn tồn đầu kỳ, Tồn cuối = đã nhận sửa, chưa xác nhận`
+    + ' · Tổng tồn = Tồn cuối sửa · Thời hạn giao = ngày phân loại lỗi + 2 ngày.';
   gc.font = { name: 'Times New Roman', italic: true, size: 9 };
 }
