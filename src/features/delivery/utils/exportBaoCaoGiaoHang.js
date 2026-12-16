@@ -14,6 +14,9 @@
 //   · Sochitiet / Soma = 1 (để Pivot đếm) · sophu = trống.
 //   · Ngay     = NGÀY GIAO = hạn giao sớm nhất của lệnh; Tuan = tuần ISO, Thang = tháng, Thu = thứ kiểu Excel WEEKDAY
 //                (CN = 1, Thứ 2 = 2 … Thứ 7 = 7 — tờ mẫu: 12/10/2026 thứ Hai = 2, 13/10 thứ Ba = 3).
+// 16/12/2026: dùng chung cho modal *Danh sách tem chưa giao* (thay "Tồn từ KCS") — modal truyền `soct` (IDMES JQ0 đã gửi
+//   ERP lúc GN tích) và `ngayTheo` = ngày TÍCH (`tg_tich_giao`); tab "Tem chờ giao" giữ Soct trống + Ngay = hạn giao.
+//   Cuối bảng có DÒNG TỔNG (Soluong · Giatri · Sochitiet · Soma) như tờ mẫu.
 // Lazy import exceljs để không phình bundle chính.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -54,15 +57,16 @@ export const thuExcel = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).getUTCDay()
 const dmy = (s) => { const t = tachNgay(s); return t ? `${String(t.dd).padStart(2, '0')}/${String(t.m).padStart(2, '0')}/${t.y}` : ''; };
 
 // Dựng các dòng dữ liệu (hàm thuần — dùng lại để kiểm thử).
-export function dongBaoCaoGiaoHang(rows) {
+// `ngayTheo(r)` (tùy chọn) = ngày của cột Ngay / Tuan / Thang / Thu — mặc định hạn giao.
+export function dongBaoCaoGiaoHang(rows, { ngayTheo = null } = {}) {
   return (rows || []).map((r) => {
     const sl = Number(r.con_src ?? r.con_giao) || 0;
     const gia = r.don_gia == null || r.don_gia === '' ? null : Number(r.don_gia);
     const ma = String(r.ma_tem_display || r.ma_tem || '');
-    const t = tachNgay(r.han_giao_hang);
+    const t = tachNgay(ngayTheo ? ngayTheo(r) : r.han_giao_hang);
     return {
       Muc: mucTheoSoLuong(sl),
-      Soct: '',
+      Soct: r.soct == null ? '' : String(r.soct),
       Maquet: /^\d{12}$/.test(ma) ? Number(ma) : ma,
       Soluong: sl,
       Giatri: gia != null && Number.isFinite(gia) ? Math.round(sl * gia * 100) / 100 : null,
@@ -81,20 +85,32 @@ export function dongBaoCaoGiaoHang(rows) {
   });
 }
 
-const COT = [
+// Dòng TỔNG cuối bảng (tờ mẫu): cộng Soluong · Giatri · Sochitiet · Soma.
+export function tongBaoCaoGiaoHang(dong) {
+  const t = { Soluong: 0, Giatri: 0, Sochitiet: 0, Soma: 0 };
+  (dong || []).forEach((d) => { Object.keys(t).forEach((k) => { t[k] += Number(d[k]) || 0; }); });
+  t.Giatri = Math.round(t.Giatri * 100) / 100;
+  return t;
+}
+
+export const COT_BAO_CAO_GIAO_HANG = [
   { k: 'Muc', w: 16 }, { k: 'Soct', w: 16 }, { k: 'Maquet', w: 15, fmt: '0' }, { k: 'Soluong', w: 9, fmt: '#,##0' },
   { k: 'Giatri', w: 13, fmt: '#,##0' }, { k: 'KhachHang', w: 12 }, { k: 'PO', w: 18 }, { k: 'Mahang', w: 24 },
   { k: 'Nhanvien', w: 22 }, { k: 'Sochitiet', w: 9 }, { k: 'Soma', w: 7 }, { k: 'Tuan', w: 6 }, { k: 'Thang', w: 7 },
   { k: 'Thu', w: 5 }, { k: 'Ngay', w: 11, fmt: 'mm/dd/yyyy' }, { k: 'sophu', w: 8 },
 ];
+const COT = COT_BAO_CAO_GIAO_HANG;
 
 /**
- * @param {Array} rows  dòng đang hiện của tab "Tem chờ giao" (`displayRows`)
- * @param {{tuNgay?: string, denNgay?: string}} khoang  khoảng "Ngày giao" đang lọc ('YYYY-MM-DD'); trống ⇒ suy từ dữ liệu
+ * @param {Array} rows  dòng đang hiện của tab "Tem chờ giao" (`displayRows`) / modal Danh sách tem chưa giao
+ * @param {{tuNgay?: string, denNgay?: string, ngayTheo?: Function, tieuDe?: string, nhanKhongNgay?: string}} khoang
+ *   khoảng ngày đang lọc ('YYYY-MM-DD'); trống ⇒ suy từ dữ liệu. `ngayTheo` — xem `dongBaoCaoGiaoHang`.
  */
-export default async function exportBaoCaoGiaoHang(rows, { tuNgay = '', denNgay = '' } = {}, fileName = 'bao-cao-giao-hang') {
+export default async function exportBaoCaoGiaoHang(rows, {
+  tuNgay = '', denNgay = '', ngayTheo = null, tieuDe = 'BÁO CÁO (TEM ĐANG CHỜ GIAO)', nhanKhongNgay = 'Tất cả ngày giao',
+} = {}, fileName = 'bao-cao-giao-hang') {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
-  const dong = dongBaoCaoGiaoHang(rows);
+  const dong = dongBaoCaoGiaoHang(rows, { ngayTheo });
   // Khoảng ngày trên tiêu đề: theo bộ lọc "Ngày giao"; không lọc ⇒ ngày sớm nhất → muộn nhất của dữ liệu.
   const ngayCo = dong.map((d) => d.Ngay).filter(Boolean).sort((a, b) => a - b);
   const isoCua = (d) => (d ? d.toISOString().slice(0, 10) : '');
@@ -105,8 +121,8 @@ export default async function exportBaoCaoGiaoHang(rows, { tuNgay = '', denNgay 
   const ws = wb.addWorksheet('BaoCaoGiaoHang', { views: [{ state: 'frozen', ySplit: 3 }] });
   ws.columns = COT.map((c) => ({ width: c.w }));
   ws.getCell(1, 1).value = 'BÁO CÁO GIAO HÀNG';
-  ws.getCell(1, 2).value = 'BÁO CÁO (TEM ĐANG CHỜ GIAO)';
-  ws.getCell(1, 3).value = tu || den ? `Từ ngày ${dmy(tu)} đến ngày ${dmy(den)}` : 'Tất cả ngày giao';
+  ws.getCell(1, 2).value = tieuDe;
+  ws.getCell(1, 3).value = tu || den ? `Từ ngày ${dmy(tu)} đến ngày ${dmy(den)}` : nhanKhongNgay;
   ws.getCell(1, 1).font = { bold: true, size: 12 };
   ws.getCell(1, 2).font = { size: 12 };
   ws.getCell(1, 3).font = { size: 12 };
@@ -132,6 +148,19 @@ export default async function exportBaoCaoGiaoHang(rows, { tuNgay = '', denNgay 
       if (c.fmt) cell.numFmt = c.fmt;
       if (typeof cell.value === 'number' || cell.value instanceof Date) cell.alignment = { horizontal: 'right' };
     });
+  });
+  // Dòng tổng (đậm) — ô số dùng định dạng kế toán: 0 hiện "-" như tờ mẫu.
+  const tong = tongBaoCaoGiaoHang(dong);
+  const rowTong = ws.addRow(COT.map((c) => (Object.prototype.hasOwnProperty.call(tong, c.k) ? tong[c.k] : null)));
+  rowTong.eachCell({ includeEmpty: true }, (cell, col) => {
+    const c = COT[col - 1];
+    if (!c) return;
+    cell.border = border;
+    cell.font = { bold: true };
+    if (Object.prototype.hasOwnProperty.call(tong, c.k)) {
+      cell.numFmt = c.k === 'Giatri' ? '#,##0.00;-#,##0.00;"-"' : '#,##0;-#,##0;"-"';
+      cell.alignment = { horizontal: 'right' };
+    }
   });
 
   const buf = await wb.xlsx.writeBuffer();

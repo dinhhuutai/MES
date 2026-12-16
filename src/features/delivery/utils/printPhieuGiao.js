@@ -155,8 +155,7 @@ function duLieuPhieu(gh, gop, soDong, nguoiIn = '') {
     kieu_in: gop ? 'Bản GỘP theo code phần' : 'Bản CHI TIẾT theo từng tem',
     // Địa điểm giao của CHÍNH phiếu (mig 099) — in lại vẫn ra đúng nơi đã giao.
     giao_hang_tai: gh.giao_hang_tai || '',
-    // ⚠ NGƯỜI BẤM IN, không phải người lập phiếu (`nguoi_tao`): in lại phiếu của người khác thì đây
-    //   là người đang cầm tờ giấy. Truyền từ trang gọi — util không đọc redux store.
+    // Người in LẦN ĐẦU (= người lập phiếu) — in lại vẫn giữ tên này (`nguoiInDau`, 16/12/2026).
     nguoi_in: nguoiIn || '',
     ten_khach_hang: gh.ten_khach_hang || '',
     ma_don_hang: gh.ma_don_hang || '',
@@ -334,8 +333,14 @@ function moCuaSo(html, tuIn) {
 // ⚠⚠ HÀM NAY LÀ `async` (từ 08/09/2026 — phải hỏi mẫu đã gắn trước khi dựng). Bên gọi PHẢI `await`,
 //   nếu không lỗi "popup bị chặn" rơi vào promise và try/catch đồng bộ KHÔNG bắt được ⇒ người dùng
 //   bấm in mà không thấy gì, cũng không có toast.
-export async function printPhieuGiao(gh, { gop = false, nguoiIn = '' } = {}) {
+// NGƯỜI IN = NGƯỜI IN LẦN ĐẦU (16/12/2026, người dùng chốt): in lại vẫn giữ tên người in đầu. In phiếu = lập + xác nhận giao
+//   (mọi phiếu lập ngay lúc bấm in) ⇒ người in đầu = người LẬP phiếu (`nguoi_tao`). Phiếu chưa có (xem trước lúc lập / dữ liệu
+//   cũ thiếu) ⇒ người đang bấm.
+const nguoiInDau = (gh, nguoiIn) => (gh && gh.nguoi_tao) || nguoiIn || '';
+
+export async function printPhieuGiao(gh, { gop = false, nguoiIn: nguoiBam = '' } = {}) {
   if (!gh) return;
+  const nguoiIn = nguoiInDau(gh, nguoiBam);
   const theoMau = await htmlTheoMau(gh, gop, nguoiIn);
   if (theoMau) { moCuaSo(theoMau.html, false); return; }
   moCuaSo(htmlCung(gh, gop, nguoiIn), true);
@@ -344,7 +349,8 @@ export async function printPhieuGiao(gh, { gop = false, nguoiIn = '' } = {}) {
 // Tài liệu XEM TRƯỚC 1 phiếu giao (không tự in) — modal In phiếu giao. Đi ĐÚNG đường in ở trên (mẫu đã gắn ⇒ mẫu, chưa gắn ⇒
 //   bố cục cứng A4 dọc) ⇒ xem sao in vậy. Trả { html, theoMau, rongMm, caoMm }.
 // Chỉ thêm CSS `@media screen` (không ảnh hưởng bản in): mỗi tờ cao đủ khổ giấy + vạch đứt giữa 2 tờ cho dễ hình dung.
-export async function htmlPhieuGiaoXem(gh, { gop = false, nguoiIn = '' } = {}) {
+export async function htmlPhieuGiaoXem(gh, { gop = false, nguoiIn: nguoiBam = '' } = {}) {
+  const nguoiIn = nguoiInDau(gh, nguoiBam);
   const m = await htmlTheoMau(gh, gop, nguoiIn, false);
   const [html, rongMm, caoMm, cssXem] = m
     ? [m.html, m.kho.rongGiay, m.kho.caoGiay, `.to{min-height:${m.kho.caoGiay}mm}.to+.to{border-top:1px dashed #94a3b8}`]

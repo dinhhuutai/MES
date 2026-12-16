@@ -41,8 +41,9 @@ import ScanCollectModal from '../../../components/common/ScanCollectModal';
 import PhuongAnInCell from '../../../components/common/PhuongAnInCell';
 import { PHUONG_AN_IN } from '../../../components/common/PhuongAnInBadge';
 import { fmtDateTime, fmtDate, fmtNum } from '../../../utils/format';
+import { PhimCuMoiBadge } from '../components/PhimCuMoi';
 import slDongReady from '../utils/slDongReady';
-import { khuonRequired, mucRequired, hsktRequired, NHAN_KT_YC } from '../constants';
+import { khuonRequired, filmHien, mucRequired, hsktRequired, NHAN_KT_YC } from '../constants';
 import exportReadyExcel from '../utils/exportReadyExcel';
 import useLyDoNghen from '../../../hooks/useLyDoNghen';
 import { trangThaiSla } from '../../../utils/nghen';
@@ -78,14 +79,13 @@ const ITEMS = [
 const DoneCell = (done) =>
   done ? <Badge tone="success">✓</Badge> : <span className="text-ink-soft">–</span>;
 
-// Ô "Film-Khuôn" — 3 trạng thái. Bám theo KHUÔN vì đó là mục quyết định "đủ mục kỹ thuật"
-// (`utils/tech.js` CỐ Ý không xét Film). Ca "mới có Film, chưa Khuôn" hiện VÀNG chứ không hiện ✓ —
-// nếu hiện ✓ thì người dùng tưởng xong trong khi backend vẫn coi là chưa.
-const FilmKhuonCell = (r) => {
-  if (r.khuon_done) return <Badge tone="success">✓</Badge>;
-  if (r.film_done) return <Badge tone="warning" title="Đã xác nhận Film, còn chờ Khuôn">Film</Badge>;
-  return <span className="text-ink-soft">–</span>;
-};
+// Ô Film (16/12/2026 — Film xác nhận riêng): ✓ + nhãn phim cũ / phim mới (BE `utils/phimCuMoi.js`).
+const FilmCell = (r) => (
+  <div className="flex flex-col items-center gap-1">
+    {DoneCell(r.film_done)}
+    <PhimCuMoiBadge row={r} />
+  </div>
+);
 
 export default function ReadyPage() {
   const { can } = usePermissions();
@@ -410,15 +410,14 @@ export default function ReadyPage() {
       <PhuongAnInCell value={r.phuong_an_in} hsktId={r.hskt_id} barcode={r.barcode_hskt}
         disabled={!canDoiPain} show={show} onChanged={refresh} />
     ) },
-    // ⚠ 1 CỘT "Film-Khuôn" (gộp 16/08/2026): xác nhận Khuôn thì backend TỰ đặt Film = ĐẠT nên 2 cột
-    // riêng gần như luôn giống nhau, chỉ tốn bề ngang. Ô này bám theo KHUÔN (đó là mục quyết định
-    // "đủ mục KT"); trường hợp lẻ chỉ mới có Film mà chưa Khuôn thì hiện vàng để không giấu mất.
-    // ⚠ Backend/quyền/checkpoint GIỮ NGUYÊN — Film vẫn là mục thật, vẫn bấm riêng được trong panel.
-    // Hàng GIA CÔNG (II/AD) không làm khuôn lẫn film ⇒ ô này để trống.
-    { key: 'khuon_done', header: `Film-Khuôn${counts.khuon ? ` (${counts.khuon})` : ''}`, className: 'text-center', copy: false,
-      render: (r) => (khuonRequired(r)
-        ? (r.kt_ep ? DoneCell(r.khuon_done) : FilmKhuonCell(r))
-        : <span className="text-ink-soft" title={r.kt_ep ? `Ép/Logo — ${NHAN_KT_YC[r.kt_yc] || ''}` : 'Hàng gia công — không cần xác nhận Film/Khuôn'}>—</span>) },
+    // Film / Khuôn 2 CỘT RIÊNG (16/12/2026 — Film là mục bắt buộc, xác nhận riêng; cột Film kèm nhãn phim cũ / mới).
+    // Hàng GIA CÔNG (II/AD) không làm khuôn lẫn film; Ép/Logo không có Film ⇒ ô để trống.
+    { key: 'film_done', header: `Film${counts.film ? ` (${counts.film})` : ''}`, className: 'text-center', copy: false,
+      render: (r) => (filmHien(r) ? FilmCell(r)
+        : <span className="text-ink-soft" title={r.kt_ep ? 'Ép/Logo — không có Film' : 'Hàng gia công — không cần xác nhận Film'}>—</span>) },
+    { key: 'khuon_done', header: `Khuôn${counts.khuon ? ` (${counts.khuon})` : ''}`, className: 'text-center', copy: false,
+      render: (r) => (khuonRequired(r) ? DoneCell(r.khuon_done)
+        : <span className="text-ink-soft" title={r.kt_ep ? `Ép/Logo — ${NHAN_KT_YC[r.kt_yc] || ''}` : 'Hàng gia công — không cần xác nhận Khuôn'}>—</span>) },
     { key: 'muc_done', header: `Mực${counts.muc ? ` (${counts.muc})` : ''}`, className: 'text-center', copy: false,
       render: (r) => (mucRequired(r) ? DoneCell(r.muc_done)
         : <span className="text-ink-soft" title={`Ép/Logo — ${NHAN_KT_YC[r.kt_yc] || ''}`}>—</span>) },

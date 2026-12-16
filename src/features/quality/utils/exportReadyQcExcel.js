@@ -3,9 +3,10 @@
 
 import { khuonRequired, mucRequired, filmHien, soMucKtCan } from '../../technical-ready/constants';
 import slDongReady from '../../technical-ready/utils/slDongReady';
+import { nhanPhim } from '../../technical-ready/components/PhimCuMoi';
 
 const pad = (n) => String(n).padStart(2, '0');
-// Số mục PHẢI BẤM: gia công 1 (Mực) · còn lại 2 (Khuôn + Mực). Film tự đạt theo Khuôn nên không tính.
+// Số mục PHẢI BẤM: gia công 1 (Mực) · còn lại 3 (Film + Khuôn + Mực) — xem `soMucKtCan`.
 const reqCount = (r) => soMucKtCan(r);
 const fmtDMY = (s) => { if (!s) return ''; const x = new Date(s); return Number.isNaN(+x) ? '' : `${pad(x.getDate())}/${pad(x.getMonth() + 1)}/${x.getFullYear()}`; };
 const daysDiff = (s) => {
@@ -27,6 +28,7 @@ const COLS = [
   { h: 'Loại đợt vải', w: 14, key: (r) => r.loai_dot_vai || '' },
   { h: 'Số lượng', w: 10, key: (r) => slDongReady(r) ?? '' },
   { h: 'Film', w: 8, key: (r) => (!filmHien(r) ? '—' : r.film_done ? '✓' : '–'), center: true, done: (r) => filmHien(r) && r.film_done },
+  { h: 'Phim cũ/mới', w: 15, key: (r) => (filmHien(r) ? nhanPhim(r) : ''), center: true },
   { h: 'Khuôn', w: 8, key: (r) => (!khuonRequired(r) ? '—' : r.khuon_done ? '✓' : '–'), center: true, done: (r) => khuonRequired(r) && r.khuon_done },
   { h: 'Mực', w: 8, key: (r) => (!mucRequired(r) ? '—' : r.muc_done ? '✓' : '–'), center: true, done: (r) => mucRequired(r) && r.muc_done },
   { h: 'Trạng thái KT', w: 16, key: (r) => (r.tech_done ? `Đủ ${reqCount(r)} mục` : `${r.n_tech_done || 0}/${reqCount(r)} mục`), center: true },

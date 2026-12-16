@@ -1,6 +1,6 @@
 // Xuất Excel BÁO CÁO KẾT QUẢ KIỂM HÀNG (02/10/2026) — 2 sheet:
-//   · "Theo dây chuyền": đúng khuôn tờ "KẾT QUẢ KIỂM TRA CLSP THEO DÂY CHUYỀN" của xưởng (Dây chuyền · SL kiểm ·
-//     SL đạt · %Đạt · SL sửa · %Sửa · SL hủy · %Hủy · %K.đạt) + các chuyền thụt lề dưới mỗi dây chuyền + Tổng.
+//   · "Theo dây chuyền": khuôn tờ ERP "KẾT QUẢ CHẤT LƯỢNG SẢN PHẨM" (Dây chuyền · SL kiểm · SL đạt · %Đạt ·
+//     SL chưa đạt · %Chưa đạt · SL sửa · %Sửa · SL hủy · %Hủy; chưa đạt = sửa + hủy) + các chuyền thụt lề + Tổng.
 //   · "Chi tiết": 1 dòng / 1 lượt KCS (đúng danh sách đang lọc trên trang).
 // Ghi SỐ THẬT + numFmt (cộng/lọc tiếp được). `exceljs` LAZY import. Khuôn trình bày = `exportBaoCaoDungChuyen`.
 
@@ -55,11 +55,13 @@ const COT_SO = [
   { header: 'SL kiểm', width: 12, num: true, fmt: SO, value: (x) => x.sl_kiem },
   { header: 'SL đạt', width: 12, num: true, fmt: SO, value: (x) => x.sl_dat },
   { header: '%Đạt', width: 10, num: true, fmt: PT, value: (x) => x.ty_le_dat },
+  // Chưa đạt = sửa + hủy (như tờ ERP: SL KĐ = SL sửa + SL hủy).
+  { header: 'SL chưa đạt', width: 12, num: true, fmt: SO, value: (x) => (Number(x.sl_sua) || 0) + (Number(x.sl_huy) || 0) },
+  { header: '%Chưa đạt', width: 11, num: true, fmt: PT, value: (x) => x.ty_le_khong_dat },
   { header: 'SL sửa', width: 11, num: true, fmt: SO, value: (x) => x.sl_sua },
   { header: '%Sửa', width: 10, num: true, fmt: PT, value: (x) => x.ty_le_sua },
   { header: 'SL hủy', width: 10, num: true, fmt: SO, value: (x) => x.sl_huy },
   { header: '%Hủy', width: 10, num: true, fmt: PT, value: (x) => x.ty_le_huy },
-  { header: '% K.đạt', width: 10, num: true, fmt: PT, value: (x) => x.ty_le_khong_dat },
 ];
 
 // `bangChieu` (11/10/2026, tùy chọn) = bảng tổng hợp theo chiều đang xem trên trang ⇒ thêm 1 sheet "Theo <chiều>":
@@ -83,7 +85,7 @@ export default async function exportBaoCaoKiemHang(data, { chiTiet, moTaLoc = ''
   });
   dong(ws1, cot1, { ...data.tong, ten: 'Tổng' }, { dam: true, nen: 'FFDCE7F7' });
   ws1.addRow([]);
-  ws1.addRow([`SL kiểm = đạt + sửa + hủy · % K.đạt = (sửa + hủy) / kiểm · Sửa/hủy theo phiếu Phân loại lỗi`
+  ws1.addRow([`SL kiểm = đạt + chưa đạt · SL chưa đạt = sửa + hủy · % = SL / SL kiểm · Sửa/hủy theo phiếu Phân loại lỗi`
     + `${data.chua_phan_loai ? ` (${data.chua_phan_loai} lượt có hàng hư CHƯA phân loại — đang tính là sửa)` : ''}`])
     .getCell(1).font = { italic: true, size: 10, color: { argb: 'FF6B7280' } };
 
@@ -110,7 +112,6 @@ export default async function exportBaoCaoKiemHang(data, { chiTiet, moTaLoc = ''
     { header: 'STT', width: 6, value: (x) => x._i },
     { header: 'Ngày SX', width: 12, value: (x) => ngayVN(x.ngay_sx) },
     { header: 'Lúc kiểm', width: 20, value: (x) => gioVN(x.tg_kiem) },
-    { header: 'Mã tem', width: 16, value: (x) => x.ma_tem || '' },
     { header: 'Dây chuyền', width: 11, value: (x) => x.ten_nhom || '' },
     { header: 'Chuyền', width: 12, value: (x) => x.ma_chuyen || '' },
     { header: 'Mã lệnh', width: 14, value: (x) => x.ma_lenh_san_xuat || '' },
@@ -121,6 +122,7 @@ export default async function exportBaoCaoKiemHang(data, { chiTiet, moTaLoc = ''
     { header: 'Màu vải', width: 16, value: (x) => x.mau_vai || '' },
     { header: 'Kích vải', width: 12, value: (x) => x.kich_vai || '' },
     { header: 'Kích phim', width: 12, value: (x) => x.kich_phim || '' },
+    { header: 'Mã tem', width: 16, value: (x) => x.ma_tem || '' },
     { header: 'Thợ in', width: 26, value: (x) => x.tho_ds || '' },
     { header: 'SL kiểm', width: 10, num: true, fmt: SO, value: (x) => x.sl_kiem },
     { header: 'SL đạt', width: 10, num: true, fmt: SO, value: (x) => x.sl_dat },

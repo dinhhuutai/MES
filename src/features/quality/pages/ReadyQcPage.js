@@ -33,7 +33,8 @@ import ScanCollectModal from '../../../components/common/ScanCollectModal';
 import PhuongAnInCell from '../../../components/common/PhuongAnInCell';
 import exportReadyQcExcel from '../utils/exportReadyQcExcel';
 import slDongReady from '../../technical-ready/utils/slDongReady';
-import { khuonRequired, mucRequired, hsktRequired } from '../../technical-ready/constants';
+import { khuonRequired, filmHien, mucRequired, hsktRequired } from '../../technical-ready/constants';
+import { PhimCuMoiBadge } from '../../technical-ready/components/PhimCuMoi';
 import CodePhanCongDoan from '../../../components/common/CodePhanCongDoan';
 import useChiXem from '../../../hooks/useChiXem';
 import { datChoKyTen } from '../../../services/readyService';
@@ -423,17 +424,13 @@ export default function ReadyQcPage() {
         disabled={!canDoiPain} show={show} onChanged={refresh} />
     ) },
     { key: 'han_giao_hang', header: 'Hạn giao', render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
-    // ⚠ Film + Khuôn GỘP thành 1 nhãn "Film-Khuôn" (16/08/2026) — xác nhận Khuôn thì Film tự đạt
-    // theo nên 2 nhãn riêng gần như luôn giống nhau. Bám theo KHUÔN (mục quyết định "đủ mục KT");
-    // ca lẻ chỉ mới có Film thì hiện VÀNG để không giấu mất. Hàng gia công (II/AD) ẩn hẳn nhãn này.
+    // Film / Khuôn 2 nhãn riêng (16/12/2026 — Film xác nhận riêng, kèm nhãn phim cũ / mới). Hàng gia công (II/AD) ẩn cả 2;
+    // Ép/Logo không có Film.
     { key: 'tech', header: 'Kỹ thuật', render: (r) => (
       <div className="flex flex-wrap items-center gap-1">
-        {khuonRequired(r) && (
-          r.khuon_done
-            ? <Badge tone="success">{r.kt_ep ? 'Khuôn' : 'Film-Khuôn'}</Badge>
-            : <Badge tone={r.film_done ? 'warning' : 'default'}
-                title={r.film_done ? 'Đã xác nhận Film, còn chờ Khuôn' : undefined}>{r.kt_ep ? 'Khuôn' : 'Film-Khuôn'}</Badge>
-        )}
+        {filmHien(r) && <Badge tone={r.film_done ? 'success' : 'default'}>Film</Badge>}
+        {filmHien(r) && <PhimCuMoiBadge row={r} />}
+        {khuonRequired(r) && <Badge tone={r.khuon_done ? 'success' : 'default'}>Khuôn</Badge>}
         {mucRequired(r) && <Badge tone={r.muc_done ? 'success' : 'default'}>Mực</Badge>}
         {hsktRequired(r) && <Badge tone={r.hskt_done ? 'success' : 'default'}>HSKT</Badge>}
         {r.kt_yc === 'KHONG' && !hsktRequired(r) && <Badge tone="info">Không qua KT</Badge>}
@@ -444,7 +441,7 @@ export default function ReadyQcPage() {
 
   return (
     <div>
-      <Toolbar title="QC chuẩn bị kỹ thuật" subtitle="Đợt vải mà kỹ thuật đã xác nhận XONG — QC xác nhận THEO TỪNG ĐỢT (xác nhận Khuôn là Film tự đạt theo; hàng gia công II/AD chỉ cần Mực)."
+      <Toolbar title="QC chuẩn bị kỹ thuật" subtitle="Đợt vải mà kỹ thuật đã xác nhận XONG — QC xác nhận THEO TỪNG ĐỢT (Film + Khuôn + Mực; hàng gia công II/AD chỉ cần Mực)."
         search={search} onSearch={setSearch}
         searchPlaceholder="Tìm code phần, mã TDTHĐH, mã hàng, màu/kích vải, kích phim...">
         {/* Làm tươi NGAY khi mở modal quét: phòng trường hợp tab để lâu / mất socket giữa chừng.

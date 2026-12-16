@@ -10,6 +10,7 @@ import Toast from '../../../components/common/Toast';
 import useToast from '../../../hooks/useToast';
 import useSocketReload from '../../../hooks/useSocketReload';
 import { getBaoCaoKiemHang } from '../../../services/productionService';
+import XuatExcelKhoangModal from '../../../components/common/XuatExcelKhoangModal';
 import { ngayLocalISO, fmtNum } from '../../../utils/format';
 import { khopNhieu, chuanTuKhoa } from '../../../utils/timKiem';
 import exportBaoCaoKiemHang from '../utils/exportBaoCaoKiemHang';
@@ -65,6 +66,33 @@ const ngayGio = (t) => (t ? new Date(t).toLocaleString('vi-VN', {
 }) : '');
 const nfPt = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pt = (v) => (v == null ? '—' : `${nfPt.format(v * 100)}%`);
+
+// Tập gốc sau BỘ CHỌN CHUYỀN (+ tên dây chuyền) — dùng chung cho trang và Excel khoảng ngày khác (16/12/2026).
+const tenNhomCua = (d) => new Map((d ? d.theo_day_chuyen : []).map((x) => [x.nhom, x.ten]));
+const gocCua = (d, chon, tenNhom) => locChuyen(d ? d.chi_tiet : [], chon)
+  .map((r) => ({ ...r, ten_nhom: tenNhom.get(r.nhom) || r.nhom }));
+// Bảng tổng hợp theo chiều đang xem (Chuyền / Khách hàng / Thợ in / Chi tiết phần in).
+function bangChieuCua(goc, chieu) {
+  if (chieu === 'CT') {
+    const thongTin = new Map();
+    goc.forEach((r) => {
+      const k = khoaPhan(r);
+      const x = thongTin.get(k) || { ...r, thoSet: new Set() };
+      (r.tho_ds || '').split(',').map((t) => t.trim()).filter(Boolean).forEach((t) => x.thoSet.add(t));
+      thongTin.set(k, x);
+    });
+    return gomKiemHang(goc, khoaPhan).map((d) => {
+      const x = thongTin.get(d.key) || {};
+      return {
+        ...d, ma_chuyen: x.ma_chuyen, khach: x.khach, po: x.po, ma_hang: x.ma_hang, mau_vai: x.mau_vai,
+        kich_vai: x.kich_vai, kich_phim: x.kich_phim, ma_phan: x.ma_phan, tho_ds: [...(x.thoSet || [])].join(', '),
+      };
+    }).sort((a, b) => soTuNhien(a.ma_chuyen, b.ma_chuyen) || soTuNhien(a.khach, b.khach) || soTuNhien(a.ma_phan, b.ma_phan));
+  }
+  return CHIEU[chieu] ? gomKiemHang(goc, CHIEU[chieu].khoa) : [];
+}
+const khopTim = (r, kw) => !kw
+  || khopNhieu([r.ma_tem, r.ma_chuyen, r.ma_lenh_san_xuat, r.ma_phan, r.khach, r.po, r.ma_hang, r.mau_vai, r.nguoi_kiem, r.tho_ds], kw);
 
 const NHANH = [
   { v: 'HOM_NAY', label: 'Hôm nay', tinh: (h) => ({ from: h, to: h }) },
@@ -342,38 +370,16 @@ export default function BaoCaoKiemHangPage() {
   const doiMo = (k) => setMo((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   const cuKhoang = !!data && (data.tu_ngay !== tu || data.den_ngay !== den);
-  const tenNhom = useMemo(() => new Map((data ? data.theo_day_chuyen : []).map((d) => [d.nhom, d.ten])), [data]);
+  const tenNhom = useMemo(() => tenNhomCua(data), [data]);
   const kw = chuanTuKhoa(search);
   // Tập gốc sau BỘ CHỌN CHUYỀN — mọi bảng tổng hợp + ô số tổng tính trên tập này.
   const chuyens = useMemo(() => dsChuyen(data ? data.chi_tiet : []), [data]);
   const chonHopLe = useMemo(() => chuyenChon.filter((ma) => chuyens.some((c) => c.ma === ma)), [chuyenChon, chuyens]);
-  const goc = useMemo(() => locChuyen(data ? data.chi_tiet : [], chonHopLe)
-    .map((r) => ({ ...r, ten_nhom: tenNhom.get(r.nhom) || r.nhom })), [data, chonHopLe, tenNhom]);
+  const goc = useMemo(() => gocCua(data, chonHopLe, tenNhom), [data, chonHopLe, tenNhom]);
   const tongGoc = useMemo(() => tongKiemHang(goc), [goc]);
   const bangDayChuyen = useMemo(() => ({ theo_day_chuyen: dayChuyenKiemHang(goc), tong: tongGoc }), [goc, tongGoc]);
-  const bangChieu = useMemo(() => {
-    if (chieu === 'CT') {
-      const thongTin = new Map();
-      goc.forEach((r) => {
-        const k = khoaPhan(r);
-        const x = thongTin.get(k) || { ...r, thoSet: new Set() };
-        (r.tho_ds || '').split(',').map((t) => t.trim()).filter(Boolean).forEach((t) => x.thoSet.add(t));
-        thongTin.set(k, x);
-      });
-      return gomKiemHang(goc, khoaPhan).map((d) => {
-        const x = thongTin.get(d.key) || {};
-        return {
-          ...d, ma_chuyen: x.ma_chuyen, khach: x.khach, po: x.po, ma_hang: x.ma_hang, mau_vai: x.mau_vai,
-          kich_vai: x.kich_vai, kich_phim: x.kich_phim, ma_phan: x.ma_phan, tho_ds: [...(x.thoSet || [])].join(', '),
-        };
-      }).sort((a, b) => soTuNhien(a.ma_chuyen, b.ma_chuyen) || soTuNhien(a.khach, b.khach) || soTuNhien(a.ma_phan, b.ma_phan));
-    }
-    return CHIEU[chieu] ? gomKiemHang(goc, CHIEU[chieu].khoa) : [];
-  }, [goc, chieu]);
-  const chiTiet = useMemo(() => goc.filter((r) => (
-    hopLoc(r, loc)
-    && (!kw || khopNhieu([r.ma_tem, r.ma_chuyen, r.ma_lenh_san_xuat, r.ma_phan, r.khach, r.po, r.ma_hang, r.mau_vai, r.nguoi_kiem, r.tho_ds], kw))
-  )), [goc, loc, kw]);
+  const bangChieu = useMemo(() => bangChieuCua(goc, chieu), [goc, chieu]);
+  const chiTiet = useMemo(() => goc.filter((r) => hopLoc(r, loc) && khopTim(r, kw)), [goc, loc, kw]);
   const tongLoc = useMemo(() => chiTiet.reduce((s, r) => ({
     kiem: s.kiem + r.sl_kiem, khongDat: s.khongDat + r.sl_sua + r.sl_huy,
   }), { kiem: 0, khongDat: 0 }), [chiTiet]);
@@ -383,16 +389,23 @@ export default function BaoCaoKiemHangPage() {
   const doiChieu = (v) => { setChieu(v); setLoc(null); };
   const chieuDang = DS_CHIEU.find((c) => c.v === chieu) || DS_CHIEU[0];
 
-  const doExcel = async () => {
-    if (!data) return;
+  // Excel (16/12/2026): bấm ⇒ hộp chọn Từ ngày – Đến ngày (điền sẵn khoảng đang xem). Khoảng khác ⇒ tải lại báo cáo của khoảng
+  //   đó rồi dựng bằng CÙNG hàm của trang (bộ chọn chuyền · lọc · ô tìm · chiều đang xem giữ nguyên).
+  const [hopXuat, setHopXuat] = useState(false);
+  const doExcel = async (tuX, denX) => {
     setDangXuat(true);
     try {
-      await exportBaoCaoKiemHang({ ...data, ...bangDayChuyen }, {
-        chiTiet,
+      const cung = !!data && data.tu_ngay === tuX && data.den_ngay === denX;
+      const d = cung ? data : (await getBaoCaoKiemHang(tuX, denX)).data;
+      const g = cung ? goc : gocCua(d, chonHopLe, tenNhomCua(d));
+      const tg = tongKiemHang(g);
+      await exportBaoCaoKiemHang({ ...d, theo_day_chuyen: dayChuyenKiemHang(g), tong: tg }, {
+        chiTiet: g.filter((r) => hopLoc(r, loc) && khopTim(r, kw)),
         moTaLoc: [chonHopLe.length ? `chuyền: ${chonHopLe.join(', ')}` : '', nhanLoc, search && `tìm: ${search}`].filter(Boolean).join(' · '),
         // Bảng tổng hợp theo chiều đang xem (Chuyền / Khách hàng / Thợ in / Chi tiết phần in) ⇒ thêm 1 sheet.
-        bangChieu: chieu === 'DC' ? null : { ten: chieuDang.label, laChiTietPhan: chieu === 'CT', rows: bangChieu, tong: tongGoc },
+        bangChieu: chieu === 'DC' ? null : { ten: chieuDang.label, laChiTietPhan: chieu === 'CT', rows: bangChieuCua(g, chieu), tong: tg },
       });
+      setHopXuat(false);
     } catch (e) {
       show(e.message || 'Xuất Excel thất bại', 'error');
     } finally {
@@ -470,7 +483,7 @@ export default function BaoCaoKiemHangPage() {
         </div>
         <div className="w-60"><DateRangePicker value={khoang} onChange={doiKhoang} placeholder="Khoảng ngày SX" /></div>
         <ChonChuyenNhieu ds={chuyens} value={chonHopLe} onChange={(v) => { setChuyenChon(v); setLoc(null); }} />
-        <Button chiXemOk variant="secondary" icon="download" onClick={doExcel} loading={dangXuat} disabled={!data || cuKhoang}>
+        <Button chiXemOk variant="secondary" icon="download" onClick={() => setHopXuat(true)} loading={dangXuat}>
           Excel
         </Button>
       </Toolbar>
@@ -549,6 +562,9 @@ export default function BaoCaoKiemHangPage() {
           </div>
         ) : null}
       </div>
+      <XuatExcelKhoangModal open={hopXuat} onClose={() => setHopXuat(false)} tu={tu} den={den} dangXuat={dangXuat}
+        onXuat={doExcel} title="Xuất Excel Báo cáo CLSP"
+        ghiChu="Sheet đầu = Nhật ký kiểm hàng theo mẫu ERP (có dòng Tổng); sau đó là các sheet theo dây chuyền / chi tiết. Bộ chọn chuyền, lọc và ô tìm đang dùng được giữ." />
       <Toast toast={toast} />
     </div>
   );

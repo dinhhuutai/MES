@@ -1,8 +1,10 @@
 import client from './axiosClient';
 
 export const listTemSanSang = (params) => client.get('/giao-hang/tem-san-sang', { params });
-// Tem tồn từ KCS — đã kiểm phẩm, chưa giao (modal màn Giao hàng, 14/10/2026).
-export const listTonKcs = () => client.get('/giao-hang/ton-kcs');
+// Danh sách tem chưa giao (GN đã tích, chưa giao) — modal màn Giao hàng thay "Tồn từ KCS" (16/12/2026). `tichTu`/`tichDen` = ngày tích.
+export const listTemChuaGiao = (params) => client.get('/giao-hang/tem-chua-giao', { params });
+// Báo cáo doanh thu (trang Giao hàng) — `cheDo` CHUA_GIAO | DA_GIAO, `tuNgay`/`denNgay` ⇒ { che_do, tu_ngay, den_ngay, items }.
+export const getBaoCaoDoanhThu = (params) => client.get('/giao-hang/bao-cao-doanh-thu', { params });
 export const createGiaoHang = (body) => client.post('/giao-hang', body);
 // Đơn hàng của các tem đang chọn ⇒ [{ id, ma_don_hang, khach_hang_id, ten_khach_hang, so_tem, tem_ids }] — ≥ 2 KHÁCH thì modal in hỏi
 //   chọn khách đại diện (cùng khách khác đơn thì BE tự lấy đơn nhiều tem nhất).

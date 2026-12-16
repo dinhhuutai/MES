@@ -2,12 +2,11 @@
 // Gương của `backend/src/utils/tech.js` (`ktCan`) — **sửa luật phải sửa CẢ HAI**, nếu không giao diện và
 // backend hiểu khác nhau (BE chặn nhưng FE vẫn cho bấm, hoặc ngược lại).
 //
-// LUẬT (chốt 2026-08-14 + 16/11/2026):
-//   · Khách THƯỜNG           → hiện **Khuôn + Film + Mực**, nhưng xác nhận Khuôn thì Film TỰ ĐẠT
-//                               theo (backend làm) ⇒ chỉ cần bấm Khuôn + Mực. Film vẫn hiện để
-//                               nhìn thấy trạng thái, vẫn bấm riêng được.
-//   · Khách HÀNG GIA CÔNG    → **ẨN cả Khuôn LẪN Film**, chỉ còn **Mực**. Nhóm này không làm khuôn,
-//     (`KHUON_OPTIONAL_KH`)     mà Film nay đi theo Khuôn nên giữ lại thì họ mắc kẹt vĩnh viễn.
+// LUẬT (16/12/2026 — thay luật 14/08 "Khuôn kéo theo Film"; + 16/11/2026):
+//   · Khách THƯỜNG           → **Khuôn + Film + Mực**, mỗi mục xác nhận RIÊNG (Khuôn không còn tự đặt Film).
+//                               Giờ xác nhận Film ⇒ nhãn phim cũ / phim mới (BE `utils/phimCuMoi.js`).
+//   · Khách HÀNG GIA CÔNG    → **ẨN cả Khuôn LẪN Film**, chỉ còn **Mực**.
+//     (`KHUON_OPTIONAL_KH`)
 //   · CÔNG ĐOẠN ÉP/LOGO (16/11/2026, mig 133) → KHÔNG có Film; Khuôn / Mực theo cấu hình của tính chất in
 //     (`kt_yc` backend trả theo dòng: KHUON_MUC · KHUON · MUC · KHONG — KHONG = không qua KT). `kt_ep` = dòng ép/logo.
 // Các hàm nhận DÒNG (có `ten_khach_hang`, `kt_yc`, `kt_ep`) hoặc chuỗi tên khách (luật cũ).
@@ -31,15 +30,16 @@ export const mucRequired = (x) => {
   return yc === 'KHUON_MUC' || yc === 'MUC';
 };
 
-// Có HIỆN mục/cột Film không: cần Khuôn và KHÔNG phải công đoạn Ép/Logo.
+// Có mục Film không (hiện + bắt buộc): cần Khuôn và KHÔNG phải công đoạn Ép/Logo.
 export const filmHien = (x) => khuonRequired(x) && !tachDong(x).ep;
 
 // Công đoạn Ép/Logo phải "Xác nhận HSKT" (mig 134 — BE `utils/tech.js ktHsktSql`, dòng trả `kt_hskt`; tính chất in bật +
 //   công tắc tổng Cài đặt tính năng). Chuỗi tên khách (luật cũ) ⇒ không.
 export const hsktRequired = (x) => !!(x && typeof x === 'object' && x.kt_hskt);
 
-// Số mục kỹ thuật PHẢI BẤM (dựng nhãn "x/N"). ⚠ Film KHÔNG tính vào N — nó tự đạt theo Khuôn.
-export const soMucKtCan = (x) => (khuonRequired(x) ? 1 : 0) + (mucRequired(x) ? 1 : 0) + (hsktRequired(x) ? 1 : 0);
+// Số mục kỹ thuật PHẢI BẤM (dựng nhãn "x/N") — Film tính riêng (16/12/2026).
+export const soMucKtCan = (x) => (khuonRequired(x) ? 1 : 0) + (filmHien(x) ? 1 : 0) + (mucRequired(x) ? 1 : 0)
+  + (hsktRequired(x) ? 1 : 0);
 
 // Nhãn yêu cầu KT của công đoạn Ép/Logo (trang Tính chất in + badge).
 export const NHAN_KT_YC = {

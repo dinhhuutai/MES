@@ -4,9 +4,10 @@
 
 import { khuonRequired, mucRequired, filmHien, soMucKtCan } from '../constants';
 import slDongReady from './slDongReady';
+import { nhanPhim } from '../components/PhimCuMoi';
 
 const pad = (n) => String(n).padStart(2, '0');
-// Số mục PHẢI BẤM: gia công 1 (Mực) · còn lại 2 (Khuôn + Mực). Film tự đạt theo Khuôn nên không tính.
+// Số mục PHẢI BẤM: gia công 1 (Mực) · còn lại 3 (Film + Khuôn + Mực) — xem `soMucKtCan`.
 const reqCount = (r) => soMucKtCan(r);
 const fmtDMY = (s) => { if (!s) return ''; const x = new Date(s); return Number.isNaN(+x) ? '' : `${pad(x.getDate())}/${pad(x.getMonth() + 1)}/${x.getFullYear()}`; };
 const fmtDT = (s) => {
@@ -37,13 +38,13 @@ const COLS = [
   { h: 'Kích phim', w: 12, key: (r) => r.kich_phim || '' },
   { h: 'Loại đợt vải', w: 14, key: (r) => r.loai_dot_vai || '' },
   { h: 'Số lượng', w: 10, key: (r) => slDongReady(r) ?? '' },
-  // --- FILM (hàng gia công II/AD không cần; khách khác thì Film tự đạt theo Khuôn nên người/giờ
-  //     ở đây chính là người đã bấm Khuôn) ---
+  // --- FILM (hàng gia công II/AD + Ép/Logo không có; còn lại xác nhận riêng — kèm nhãn phim cũ / mới) ---
   { h: 'XN', w: 6, grp: 'FILM', center: true,
     key: (r) => (!filmHien(r) ? '—' : r.film_done ? '✓' : '–'),
     done: (r) => filmHien(r) && r.film_done },
   { h: 'Người xác nhận', w: 20, grp: 'FILM', key: (r) => (filmHien(r) ? r.film_nguoi || '' : '') },
   { h: 'Giờ xác nhận', w: 17, grp: 'FILM', center: true, key: (r) => (filmHien(r) ? fmtDT(r.film_tg) : '') },
+  { h: 'Phim cũ/mới', w: 15, grp: 'FILM', center: true, key: (r) => (filmHien(r) ? nhanPhim(r) : '') },
   // --- KHUÔN (hàng gia công II/AD không cần) ---
   { h: 'XN', w: 6, grp: 'KHUÔN', center: true,
     key: (r) => (!khuonRequired(r) ? '—' : r.khuon_done ? '✓' : '–'),

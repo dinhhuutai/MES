@@ -118,7 +118,11 @@ export const MODULES = [
     mau: 'bg-orange-50 text-orange-600',
     // Màn chính của tổ giao: tem đã được bán hàng tích (ở *Hệ thống → Chờ GN tích*) → chọn → IN PHIẾU
     // (in = xác nhận giao). Tab thứ 2 trong trang là danh sách phiếu đã lập, để in lại / xem chi tiết.
-    children: [{ ten: 'Danh sách tem giao', route: '/giao-hang', perm: 'DELIVERY_VIEW', siSo: 'GH_TEM' }],
+    // 16/12/2026: + Báo cáo doanh thu (khuôn ERP) — tem đã tích chưa giao / đã giao, Doanh thu = SL × đơn giá phần in.
+    children: [
+      { ten: 'Danh sách tem giao', route: '/giao-hang', perm: 'DELIVERY_VIEW', siSo: 'GH_TEM' },
+      { ten: 'Báo cáo doanh thu', route: '/giao-hang/bao-cao-doanh-thu', perm: 'DELIVERY_VIEW' },
+    ],
   },
   // ─── FINISH + DONE (mig 140) ─────────────────────────────────────────────
   // Danh sách ĐÃ finish / ĐÃ done tách khỏi Sản xuất / Giao hàng cho nhiều phòng ban xem. Sản xuất chỉ còn "Chưa finish"

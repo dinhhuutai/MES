@@ -1,6 +1,7 @@
 // Sheet "Nhật ký kiểm hàng sửa" của Excel Báo cáo sửa hàng — đúng khuôn tờ ERP cùng tên: tiêu đề 3 tầng gộp ô, 1 dòng tiêu đề
 //   lặp có AutoFilter, 1 dòng / tem (xác nhận sửa trong kỳ + tồn chưa xác nhận sửa). Luật số: backend `utils/nhatKyKiemHangSua.js`.
 //   · Ô 0 để trống; % = công thức trên (Đạt + Hủy); ô "Nhận" nền vàng = tem chưa có kết quả kiểm sửa trong kỳ.
+//   · Kiểm hàng sửa (16/12/2026): Nhận = nhận sửa TRONG kỳ, nhận từ trước kỳ còn tồn đầu kỳ ⇒ Tồn đầu (luật ở BE).
 //   · RCS / Loại để trống (MES không có dữ liệu). Barcode = mã nhãn sửa 16, ghi dạng chữ để Excel không cắt số.
 
 const VANG = 'FFFFFF00';
@@ -158,7 +159,7 @@ export default function sheetNhatKyKiemHangSua(wb, { tu, den: denNgay, rows = []
   }
   const gc = ws.getCell(Math.max(5, cuoi) + 3, 1);
   gc.value = `${rows.length} tem: có xác nhận sửa trong kỳ (ngày SX 06:00 → 06:00) hoặc còn tồn chưa xác nhận sửa tới hết kỳ`
-    + `${moTaLoc ? ` · lọc: ${moTaLoc}` : ''}. Kết quả sửa hàng: Tồn cuối = chưa nhận sửa · Kết quả kiểm: Tồn cuối = đã nhận sửa, chưa xác nhận`
+    + `${moTaLoc ? ` · lọc: ${moTaLoc}` : ''}. Kết quả sửa hàng: Tồn cuối = chưa nhận sửa · Kết quả kiểm: Nhận = nhận sửa trong kỳ, Tồn đầu = nhận từ trước kỳ còn tồn đầu kỳ, Tồn cuối = đã nhận sửa, chưa xác nhận`
     + ' · Tổng tồn = hai phần tồn cộng lại · Thời hạn giao = ngày phân loại lỗi + 2 ngày.';
   gc.font = { name: 'Times New Roman', italic: true, size: 9 };
 }

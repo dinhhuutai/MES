@@ -34,7 +34,7 @@ import HanGiaoCell from '../../../components/common/HanGiaoCell';
 import exportPanelExcel from '../../../components/common/exportPanelExcel';
 import GiaoHangPanel from '../components/GiaoHangPanel';
 import PhieuGiaoXemTruoc from '../components/PhieuGiaoXemTruoc';
-import TonKcsModal from '../components/TonKcsModal';
+import TemChuaGiaoModal from '../components/TemChuaGiaoModal';
 import TemDaTichChuaGiao from '../components/TemDaTichChuaGiao';
 import exportBaoCaoGiaoHang from '../utils/exportBaoCaoGiaoHang';
 import { printPhieuGiao, laHangRcs, klgSo } from '../utils/printPhieuGiao';
@@ -170,7 +170,7 @@ export default function GiaoHangPage() {
   // NGÀY GIAO (= hạn giao sớm nhất của lệnh) — 14/10/2026. Lọc ở backend (`hanTu`/`hanDen`), là khoảng ngày ghi trên
   //   tiêu đề Excel "BÁO CÁO GIAO HÀNG".
   const [hanRange, setHanRange] = useState(() => ({ from: '', to: '' }));
-  const [tonKcsOpen, setTonKcsOpen] = useState(false);
+  const [chuaGiaoOpen, setChuaGiaoOpen] = useState(false);
   const [filters, setFilters] = useState({});
   const [showFilters, setShowFilters] = useState(false);
   // Bộ lọc riêng của tab "Phiếu giao".
@@ -617,10 +617,10 @@ export default function GiaoHangPage() {
   return (
     <div>
       {/* ⚠⚠ BỐ CỤC GỌN (01/12/2026, người dùng: "nút và lọc chiếm không gian quá, bảng chỉ thấy 2 tem") — cùng kiểu
-            Xác nhận chạy: hàng 1 = ô tìm của tab đang mở + Tích tem + Tồn từ KCS · Đã hoàn thành · Lịch sử, THẲNG HÀNG dải
+            Xác nhận chạy: hàng 1 = ô tìm của tab đang mở + Tích tem + Tem chưa giao · Đã hoàn thành · Lịch sử, THẲNG HÀNG dải
             sĩ số (`HangDau`; dưới xl 3 nút cuối gom vào menu) · hàng 2 = tiêu đề + 2 tab + Nghẽn + DONE | lọc ngày · Bộ lọc
             · Excel (bám TAB đang mở — 2 tab là 2 tập dữ liệu khác hẳn nhau). Nút / chữ nhỏ ở laptop, lớn dần ở PC (2xl).
-            · Tồn từ KCS = tem đã kiểm phẩm mà chưa giao — Chờ sửa · Chờ OQC · Chờ GN tích · Chờ giao. */}
+            · Tem chưa giao (16/12/2026, thay "Tồn từ KCS") = tem GN đã tích mà chưa giao, khuôn "BÁO CÁO GIAO HÀNG" + Excel. */}
       <HangDau>
         {/* Ô MÃ TEM ở ngoài trang (tra theo mã tem là thao tác thường xuyên nhất) — vẫn ghi vào CHÍNH `filters.tem` nên
             backend + chip + "Xóa lọc" không đổi; panel Bộ lọc ẩn ô này. Tab Phiếu giao: ô tìm phiếu. */}
@@ -647,13 +647,13 @@ export default function GiaoHangPage() {
           </Button>
         )}
         <span className="hidden xl:contents">
-          <Button chiXemOk variant="secondary" icon="package" className={NUT_GON} onClick={() => setTonKcsOpen(true)}>Tồn từ KCS</Button>
+          <Button chiXemOk variant="secondary" icon="package" className={NUT_GON} onClick={() => setChuaGiaoOpen(true)}>Tem chưa giao</Button>
           <Button chiXemOk variant="ghost" icon="check" className={NUT_GON} onClick={() => setDoneOpen(true)}>Đã hoàn thành</Button>
           <Button chiXemOk variant="ghost" icon="history" className={NUT_GON} onClick={() => setHisOpen(true)}>Lịch sử</Button>
         </span>
         <MenuNut gon className="xl:hidden" nhom={[
           { muc: [
-            { ten: 'Tồn từ KCS', icon: 'package', chiXemOk: true, onClick: () => setTonKcsOpen(true) },
+            { ten: 'Tem chưa giao', icon: 'package', chiXemOk: true, onClick: () => setChuaGiaoOpen(true) },
             { ten: 'Đã hoàn thành', icon: 'check', chiXemOk: true, onClick: () => setDoneOpen(true) },
             { ten: 'Lịch sử', icon: 'history', chiXemOk: true, onClick: () => setHisOpen(true) },
           ] },
@@ -781,7 +781,7 @@ export default function GiaoHangPage() {
       )}
 
       {sel && <GiaoHangPanel giaoHangId={sel} onClose={() => setSel(null)} onChanged={load} />}
-      <TonKcsModal open={tonKcsOpen} onClose={() => setTonKcsOpen(false)} show={show} />
+      <TemChuaGiaoModal open={chuaGiaoOpen} onClose={() => setChuaGiaoOpen(false)} show={show} />
       {temDangMo && (
         <TemJourneyPanel temId={temDangMo.tem_id} maTem={temDangMo.ma_tem_display || temDangMo.ma_tem}
           title={`Chi tiết tem — ${temDangMo.ma_tem_display || temDangMo.ma_tem}`} headerExtra={temChiTiet(temDangMo)}

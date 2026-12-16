@@ -14,7 +14,11 @@
 //  3. Máy: trong các máy HSKT cho chạy, chọn máy XONG SỚM NHẤT (bằng nhau ⇒ máy bắt đầu sớm ⇒ số máy nhỏ).
 //  4. Mỗi khối nằm gọn trong 1 CA (trừ `nghi_ca` phút cuối ca). Không đủ giờ ⇒ giảm SL cho vừa ca, phần dư thành khối của ca sau cùng máy.
 //     Đuôi ≤ `LAN_GIO` phút được lấn vào phần nghỉ cuối ca; mẩu < `KHOI_MIN` phút không tách.
-//  5. Giữa 2 phần in: `nghi_phan_in` phút · cùng phim khác màu: `nghi_cung_phim` · cùng phần in / cùng set: 0.
+//  5. Giữa 2 phần in: `nghi_phan_in` phút (dọn MÁY) · 0 khi in NỐI TIẾP được: cùng phần in / cùng set / cùng (kích vải + kích phim) / cùng màu mực.
+//     Xếp xong 1 phần in ⇒ kéo ngay phần in nối tiếp được vào sau nó trên cùng máy (kể cả sau kế hoạch đã xác nhận) — trừ khi làm phần in khác
+//     TRỄ HẠN: chạy lại lần không nối tiếp, phần in nào chỉ trễ khi nối tiếp thì được giữ chỗ (`baoVe`), không bị phần nối tiếp chen trước.
+//  8. Số chuyền chạy CÙNG LÚC ≤ `so_chuyen` (số tổ thợ). Thợ in xong thì sang chuyền đang trống đã dọn đủ giờ, chuyền vừa in để trống mà dọn.
+//     Chỉ ràng phần hệ thống tự xếp; khối kéo tay / kế hoạch đã xác nhận giữ chỗ, vượt thì chỉ cảnh báo.
 //  6. Lệnh đã lên máy giữ giờ người lập gõ; SL còn lại ÷ định mức dài hơn ⇒ kéo dài, lệnh sau lùi theo. Lệnh trễ chưa chạy ⇒ nối
 //     ngay sau lệnh đang chạy. Các lệnh người lập đặt trùng giờ ⇒ coi là chạy song song (chung kế hoạch).
 //  7. Phần in có gán SL MỖI NGÀY (`sl_ngay` trên dòng): mỗi ngày kế hoạch (ngày của CA) chỉ xếp đúng số đó, trừ phần đã có kế hoạch trong
@@ -83,15 +87,58 @@ function lamTrongCa(tu, can, dsCa) {
   return { bd: bd == null ? cuoi : bd, kt: cuoi + con };
 }
 
-// Nghỉ giữa việc `a` (trước) và `b` (sau): mỗi việc = { pin: Set, phim: Set, nhom }.
-function nghiGiua(a, b, caiDat) {
-  if (!a || !b) return 0;
-  if (a.nhom && a.nhom === b.nhom) return 0;
-  if ([...b.pin].some((x) => a.pin.has(x))) return 0;
-  if ([...b.phim].some((x) => a.phim.has(x))) return caiDat.nghi_cung_phim;
+// Nghỉ giữa việc `a` (trước) và `b` (sau): mỗi việc = { pin, kich, muc: Set, nhom }.
+const coChung = (a, b) => { for (const x of b) if (a.has(x)) return true; return false; };
+export const noiTiepDuoc = (a, b) => !!a && !!b && ((a.nhom && a.nhom === b.nhom) || coChung(a.pin, b.pin) || coChung(a.kich, b.kich) || coChung(a.muc, b.muc));
+export function nghiGiua(a, b, caiDat) {
+  if (!a || !b || noiTiepDuoc(a, b)) return 0;
   return caiDat.nghi_phan_in;
 }
-export const dauViec = (ds, nhom) => ({ pin: new Set(ds.map((r) => r.phan_in_id)), phim: new Set(ds.map((r) => khoaPhim(r.ma_phan))), nhom: nhom || null });
+const chuan = (s) => String(s ?? '').toUpperCase().replace(/\s+/g, '');
+const tapCo = (ds) => new Set(ds.filter(Boolean));
+export const dauViec = (ds, nhom) => ({
+  pin: new Set(ds.map((r) => r.phan_in_id)),
+  kich: tapCo(ds.map((r) => (chuan(r.kich_vai) && chuan(r.kich_phim) ? `${chuan(r.kich_vai)}|${chuan(r.kich_phim)}` : null))),
+  muc: tapCo(ds.map((r) => chuan(r.mau_in))),
+  nhom: nhom || null,
+});
+
+// ----- SỐ CHUYỀN CHẠY CÙNG LÚC (luật 8) -----
+// Bậc thang số máy đang in theo thời gian (đếm MÁY, các việc chạy song song trên 1 máy tính 1): [{ t, n }] — từ `t` tới mốc sau có `n` máy.
+export function bacTho(dsKhoang, tu = -Infinity) {
+  const ev = [];
+  dsKhoang.forEach((ds) => {
+    const gop = [];
+    ds.filter((k) => k.kt > tu && k.kt > k.bd).map((k) => [k.bd, k.kt]).sort((a, b) => a[0] - b[0]).forEach(([a, b]) => {
+      const c = gop[gop.length - 1];
+      if (c && a <= c[1]) c[1] = Math.max(c[1], b); else gop.push([a, b]);
+    });
+    gop.forEach(([a, b]) => ev.push([a, 1], [b, -1]));
+  });
+  ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const out = []; let n = 0;
+  ev.forEach(([t, d]) => {
+    n += d;
+    if (out.length && out[out.length - 1].t === t) out[out.length - 1].n = n; else out.push({ t, n });
+  });
+  return out;
+}
+const soTai = (bac, t) => { let n = 0; for (const b of bac) { if (b.t > t) break; n = b.n; } return n; };
+// Sớm nhất từ `s` còn tổ thợ rảnh (các máy KHÁC đang in < `n`).
+export function thoatTho(tho, s) {
+  if (!tho) return s;
+  let n = 0; let i = 0;
+  for (; i < tho.bac.length && tho.bac[i].t <= s; i += 1) n = tho.bac[i].n;
+  if (n < tho.n) return s;
+  for (; i < tho.bac.length; i += 1) if (tho.bac[i].n < tho.n) return lenTron(tho.bac[i].t);
+  return s;
+}
+// Mốc đầu tiên sau `s` mà các máy khác chiếm đủ `n` tổ thợ (khối bắt đầu ở `s` phải xong trước mốc này).
+export function hanTho(tho, s) {
+  if (!tho) return Infinity;
+  const b = tho.bac.find((x) => x.t > s && x.n >= tho.n);
+  return b ? b.t : Infinity;
+}
 
 // Chèn khoảng bận, giữ thứ tự theo giờ.
 function themBan(ds, x) { ds.push(x); ds.sort((a, b) => a.bd - b.bd || a.kt - b.kt); }
@@ -263,9 +310,10 @@ export function thoatBan(khoang, tu, dau, caiDat) {
 export const vuongViec = (khoang, bd, kt, dau, caiDat) => khoang.some((k) => k.bd - nghiGiua(dau, k.viec, caiDat) < kt && k.kt + nghiGiua(k.viec, dau, caiDat) > bd);
 const viecSauMoc = (khoang, s) => khoang.find((k) => k.bd > s); // `khoang` xếp theo giờ bắt đầu
 
-const dauKhoi = (viec, sl) => dauViec(viec.dong.filter((g) => sl[g._key] > 0), viec.dau.nhom);
+const dauKhoi = (viec, sl) => (viec.dong.every((g) => sl[g._key] > 0) ? viec.dau : dauViec(viec.dong.filter((g) => sl[g._key] > 0), viec.dau.nhom));
 // Xếp phần SL `con` của 1 việc lên 1 máy, từ phút `tu` → { khoi: [{ bd, kt, sl, ca }], con, xong }.
-export function thuXep({ viec, con, sp, dsCa, khoang, tu, caiDat, minChen = KHOI_MIN_CHEN }) {
+//   `tho` = { n, bac } (luật 8: số tổ thợ + bậc thang máy KHÁC đang in) — bỏ trống = không ràng số chuyền.
+export function thuXep({ viec, con, sp, dsCa, khoang, tu, caiDat, minChen = KHOI_MIN_CHEN, tho = null }) {
   const tam = khoang.slice(); const khoi = []; let conLai = con;
   for (const c of dsCa) {
     if (!c.mo || c.ktSx <= tu) continue;
@@ -273,9 +321,11 @@ export function thuXep({ viec, con, sp, dsCa, khoang, tu, caiDat, minChen = KHOI
     while (s < c.ktSx && slMax(conLai) > 0) {
       const dau = dauKhoi(viec, conLai);
       s = thoatBan(tam, s, dau, caiDat);
+      const s2 = thoatTho(tho, s);
+      if (s2 !== s) { s = s2; continue; }
       if (s >= c.ktSx) break;
       const sau = viecSauMoc(tam, s);
-      const hanSau = sau ? sau.bd - nghiGiua(dau, sau.viec, caiDat) : Infinity;
+      const hanSau = Math.min(sau ? sau.bd - nghiGiua(dau, sau.viec, caiDat) : Infinity, hanTho(tho, s));
       const can = phutKhoi(conLai, sp);
       const het = Math.min(c.ktSx, hanSau);
       const duLan = Math.min(c.kt, hanSau);
@@ -293,8 +343,9 @@ export function thuXep({ viec, con, sp, dsCa, khoang, tu, caiDat, minChen = KHOI
         khoi.push(k); themBan(tam, { bd: k.bd, kt: k.kt, viec: dau });
         conLai = truSl(conLai, sl);
       }
-      if (!sau || sau.bd >= c.ktSx) break;
-      s = Math.max(s + LAM_TRON, sau.kt); // nhảy qua việc kế tiếp, tìm khe sau nó trong cùng ca
+      if (hanSau >= c.ktSx) break;
+      // nhảy qua việc kế tiếp (hoặc tới mốc hết tổ thợ — vòng sau tự đợi tổ rảnh), tìm khe sau nó trong cùng ca
+      s = Math.max(s + LAM_TRON, sau && sau.bd - nghiGiua(dau, sau.viec, caiDat) <= hanSau ? sau.kt : hanSau);
     }
     if (slMax(conLai) <= 0) break;
   }
@@ -325,7 +376,26 @@ const soMay = (ma) => Number(String(ma).replace(/\D/g, '')) || 999;
 //   · `sl: { [khóa dòng]: n }` = SL người dùng gõ; phần dư tự xếp từ ca kế tiếp cùng máy · `het: true` = chạy hết phần còn lại, nối các ca liền nhau
 //     (việc có SL mỗi ngày ⇒ đúng phần của 1 ngày, các ngày sau tự xếp tiếp cùng máy).
 //   `bd` là giờ sớm nhất: vướng việc khác thì lùi. `stt` = thứ tự khi trùng giờ. `chung` = id kế hoạch đã xác nhận mà nó chạy chung (đi theo giờ của kế hoạch đó).
+// Phần in trễ hạn trong 1 kết quả: có khối sau ngày hạn giao, hoặc còn SL chưa xếp được.
+const dsTre = (kq) => new Set([...kq.khoi.filter((k) => k.han === 'TRE').map((k) => k.viecId), ...kq.chuaXep.filter((c) => c.viec.han).map((c) => c.viec.id)]);
+// Luật 5: xếp có NỐI TIẾP; phần in nào chỉ trễ hạn vì nối tiếp (lần không nối tiếp thì kịp) ⇒ giữ chỗ cho nó rồi xếp lại (tối đa 3 lượt).
 export function xepLich(duLieu, dsViec, ghim = {}) {
+  let kq = xepMot(duLieu, dsViec, ghim, { noiTiep: true, baoVe: new Set() });
+  let tre = dsTre(kq);
+  if (!tre.size) return kq;
+  const treGoc = dsTre(xepMot(duLieu, dsViec, ghim, { noiTiep: false }));
+  const baoVe = new Set();
+  for (let lan = 0; lan < 3; lan += 1) {
+    const moi = [...tre].filter((id) => !treGoc.has(id) && !baoVe.has(id));
+    if (!moi.length) break;
+    moi.forEach((id) => baoVe.add(id));
+    kq = xepMot(duLieu, dsViec, ghim, { noiTiep: true, baoVe });
+    tre = dsTre(kq);
+  }
+  return kq;
+}
+
+function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
   const caiDat = duLieu.cai_dat;
   const bayGio = phut(duLieu.bay_gio);
   const heSo = heSoMay(duLieu);
@@ -335,6 +405,17 @@ export function xepLich(duLieu, dsViec, ghim = {}) {
     return { ...m, ca, ban, khoang, heSo: heSo[m.ma], khoi: [], don: [] };
   });
   const theoMa = Object.fromEntries(may.map((m) => [m.ma, m]));
+  // Luật 8: bậc thang tổ thợ của các máy KHÁC `ma`, tính lại mỗi khi có khối mới được đặt (`phienTho`).
+  const soChuyen = Number(caiDat.so_chuyen) || 0;
+  let phienTho = 0; const nhoTho = {};
+  const thoCua = (ma) => {
+    if (!soChuyen || soChuyen >= may.length) return null;
+    const c = nhoTho[ma];
+    if (c && c.phien === phienTho) return c.tho;
+    const tho = { n: soChuyen, bac: bacTho(may.filter((m) => m.ma !== ma).map((m) => m.khoang), bayGio) };
+    nhoTho[ma] = { phien: phienTho, tho };
+    return tho;
+  };
   const spCua = (v, ma) => spViec(v, ma, heSo[ma]);
   const caHienTai = (m) => m.ca.find((c) => c.bd <= bayGio && bayGio < c.kt);
 
@@ -351,6 +432,7 @@ export function xepLich(duLieu, dsViec, ghim = {}) {
   const tho = {};
   const dat = (v, ma, ds, them = {}) => ds.forEach((k, i) => {
     const o = { bd: k.bd, kt: k.kt, viec: dauKhoi(v, k.sl), ...(them.chung ? { chung: them.chung } : {}) };
+    phienTho += 1;
     themBan(theoMa[ma].khoang, o);
     congDung(dung, v.dong, ngayKhoi(k), k.sl);
     (tho[v.id] = tho[v.id] || []).push({ ...k, ...them, may: ma, dau: them.pin != null && i === 0, o });
@@ -454,7 +536,7 @@ export function xepLich(duLieu, dsViec, ghim = {}) {
       may.forEach((m) => {
         const sp = spCua(v, m.ma);
         if (!sp || (tiep && tiep.may !== m.ma)) return;
-        const kq = thuXep({ viec: v, con: cat, sp, dsCa: m.ca.filter((c) => c.ngay === ngay), khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat });
+        const kq = thuXep({ viec: v, con: cat, sp, dsCa: m.ca.filter((c) => c.ngay === ngay), khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat, tho: thoCua(m.ma) });
         if (!kq.khoi.length) return;
         const x = { ma: m.ma, khoi: kq.khoi, hang: [slMax(kq.con), m.ma === mayCu ? 0 : 1, kq.khoi[kq.khoi.length - 1].kt, soMay(m.ma)] };
         const i = tot ? x.hang.findIndex((h, j) => h !== tot.hang[j]) : 0;
@@ -466,20 +548,72 @@ export function xepLich(duLieu, dsViec, ghim = {}) {
     conCua[v.id] = con;
     if (!tho[v.id]) chuaXep.push({ viec: v, con: slMax(con), coKhoi: false });
   });
-  // 2b) Các việc còn lại.
-  uuTien.filter((v) => !v.slNgay).forEach((v) => {
+  // 2b) Các việc còn lại: theo thứ tự ưu tiên, mỗi việc chọn máy xong sớm nhất; xếp xong ⇒ kéo phần in NỐI TIẾP được vào ngay sau (luật 5).
+  const dsB = uuTien.filter((v) => !v.slNgay); const daXep = new Set();
+  const xepVao = (v, ma, kq) => {
+    daXep.add(v.id);
+    if (kq) dat(v, ma, kq.khoi);
+    if (!kq || !kq.xong) chuaXep.push({ viec: v, con: kq ? slMax(kq.con) : slMax(conCua[v.id]), coKhoi: !!tho[v.id] });
+  };
+  // Có chuyền khác bắt đầu được `v` TRƯỚC phút `moc` không (chỉ thử các ca mở trước mốc đó ⇒ nhẹ).
+  const somHonNoiKhac = (v, ma, moc) => !tuCua[v.id] && may.some((m) => {
+    const sp = m.ma !== ma && spCua(v, m.ma);
+    if (!sp) return false;
+    const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca.filter((c) => c.bd < moc), khoang: m.khoang, tu: somNhat(v, m, null), caiDat, tho: thoCua(m.ma) });
+    return kq.khoi.length > 0 && kq.khoi[0].bd < moc;
+  });
+  // Phần in nối tiếp được sau khoảng `cuoi` của máy `ma`: đứng sau `tuViTri` trong `dsB`, máy chạy được, không có việc nào chen giữa, và KHÔNG có
+  //   chuyền trống nào (còn tổ thợ) bắt đầu nó sớm hơn — thợ rảnh thì vẫn chạy song song. Gặp phần in đang được giữ chỗ (`baoVe`) thì dừng:
+  //   không kéo nó, không cho phần sau chen trước nó. → { v, kq } | null.
+  const timNoiTiep = (ma, cuoi, tuViTri) => {
+    const m = theoMa[ma]; let thu = 0;
+    for (let j = tuViTri + 1; j < dsB.length && thu < 10; j += 1) {
+      const v = dsB[j];
+      if (daXep.has(v.id)) continue;
+      if (baoVe.has(v.id)) return null;
+      const sp = spCua(v, ma); const tiep = tuCua[v.id];
+      if (noiTiepDuoc(cuoi.viec, v.dau) && sp && (!tiep || tiep.may === ma)) {
+        thu += 1;
+        const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca, khoang: m.khoang, tu: Math.max(cuoi.kt, somNhat(v, m, tiep)), caiDat, tho: thoCua(ma) });
+        const dau0 = kq.khoi[0];
+        if (dau0 && !m.khoang.some((k) => k !== cuoi && k.bd >= cuoi.kt && k.bd < dau0.bd) && !somHonNoiKhac(v, ma, dau0.bd)) return { v, kq };
+      }
+    }
+    return null;
+  };
+  // Kéo theo liên tiếp trên máy `ma` sau khoảng `cuoi0` (luật 5).
+  const keoTheo = (ma, cuoi0, tuViTri) => {
+    const m = theoMa[ma]; let cuoi = cuoi0;
+    for (let lan = 0; lan < dsB.length; lan += 1) {
+      const duoc = timNoiTiep(ma, cuoi, tuViTri);
+      if (!duoc) return;
+      xepVao(duoc.v, ma, duoc.kq);
+      cuoi = m.khoang.filter((k) => k.kt <= duoc.kq.khoi[duoc.kq.khoi.length - 1].kt).reduce((a, k) => (!a || k.kt > a.kt ? k : a), null);
+      if (!cuoi || !duoc.kq.xong) return;
+    }
+  };
+  // Nối tiếp sau việc cuối cùng còn đang / sắp chạy của từng máy (kế hoạch đã xác nhận, khối kéo tay, SL mỗi ngày).
+  if (noiTiep) {
+    may.map((m) => ({ m, cuoi: m.khoang.reduce((a, k) => (!a || k.kt > a.kt ? k : a), null) })).filter((x) => x.cuoi && x.cuoi.kt >= bayGio)
+      .sort((a, b) => a.cuoi.kt - b.cuoi.kt).forEach(({ m, cuoi }) => keoTheo(m.ma, cuoi, -1));
+  }
+  dsB.forEach((v, i) => {
+    if (daXep.has(v.id)) return;
     const tiep = tuCua[v.id];
     let tot = null;
     may.forEach((m) => {
       const sp = spCua(v, m.ma);
       if (!sp || (tiep && tiep.may !== m.ma)) return;
-      const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca, khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat });
+      const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca, khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat, tho: thoCua(m.ma) });
       if (!kq.khoi.length) return;
       const x = { ma: m.ma, kq, kt: kq.xong ? kq.khoi[kq.khoi.length - 1].kt : Infinity, con: slMax(kq.con), bd: kq.khoi[0].bd };
       if (!tot || x.kt < tot.kt || (x.kt === tot.kt && (x.con < tot.con || (x.con === tot.con && (x.bd < tot.bd || (x.bd === tot.bd && soMay(x.ma) < soMay(tot.ma))))))) tot = x;
     });
-    if (tot) dat(v, tot.ma, tot.kq.khoi);
-    if (!tot || !tot.kq.xong) chuaXep.push({ viec: v, con: tot ? tot.con : slMax(conCua[v.id]), coKhoi: !!tho[v.id] });
+    xepVao(v, tot && tot.ma, tot && tot.kq);
+    if (!noiTiep || !tot || !tot.kq.xong) return;
+    const kCuoi = tot.kq.khoi[tot.kq.khoi.length - 1];
+    const cuoi = theoMa[tot.ma].khoang.find((k) => k.bd === kCuoi.bd && k.kt === kCuoi.kt);
+    if (cuoi) keoTheo(tot.ma, cuoi, i);
   });
 
   // Việc có SL mỗi ngày: ngày dự kiến xong (lịch chỉ có 2 tuần ⇒ phần ngoài khung tính tiếp theo số mỗi ngày).
@@ -509,6 +643,8 @@ export function xepLich(duLieu, dsViec, ghim = {}) {
   }));
 
   // 3) Cảnh báo từng khối + đoạn dọn máy.
+  const bacTatCa = soChuyen && soChuyen < may.length ? bacTho(may.map((m) => m.khoang), bayGio) : null;
+  const toiDaTho = (bd, kt) => Math.max(soTai(bacTatCa, bd), ...bacTatCa.filter((b) => b.t > bd && b.t < kt).map((b) => b.n));
   may.forEach((m) => {
     m.khoi.sort((a, b) => a.bd - b.bd);
     m.khoi.forEach((x) => {
@@ -525,6 +661,7 @@ export function xepLich(duLieu, dsViec, ghim = {}) {
       if (!x.ca || !x.ca.mo) cb.push('Ngoài ca làm việc');
       else if (x.kt > x.ca.kt) cb.push(`Lố ca ${x.ca.ma}`);
       if (x.bd < bayGio - LAM_TRON) cb.push('Giờ bắt đầu đã qua');
+      else if (bacTatCa && toiDaTho(x.bd, x.kt) > soChuyen) cb.push(`Vượt ${soChuyen} chuyền chạy cùng lúc`);
       if (x.han === 'TRE') cb.push('Trễ hạn giao');
       x.canhBao = cb;
       if (truoc && nghi > 0 && x.bd > truoc.kt) m.don.push({ bd: Math.max(truoc.kt, x.bd - nghi), kt: x.bd, phut: nghi });
@@ -537,7 +674,7 @@ export function xepLich(duLieu, dsViec, ghim = {}) {
       c.tai = c.mo && c.ktSx > c.bd ? Math.min(1, tong / (c.ktSx - c.bd)) : 0;
     });
   });
-  return { bayGio, caiDat, may, khoi: may.flatMap((m) => m.khoi), chuaDinhMuc, chuaXep, deLai, daBan, theoNgay };
+  return { bayGio, caiDat, may, khoi: may.flatMap((m) => m.khoi), chuaDinhMuc, chuaXep, deLai, daBan, theoNgay, soChuyen, bacTho: bacTatCa };
 }
 
 // SL còn lại của việc tính tới trước khối này (= SL lớn nhất khối có thể nhận), theo từng code phần.

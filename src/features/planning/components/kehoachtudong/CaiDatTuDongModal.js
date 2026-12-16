@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import Modal from '../../../../components/common/Modal';
 import Button from '../../../../components/common/Button';
-import { Field, Input } from '../../../../components/common/controls';
+import { Field, Input, Select } from '../../../../components/common/controls';
 import { fmtNum } from '../../../../utils/format';
 import { caDangMo, khoaCa, ngayNgan, thuCua } from '../../utils/xepLich';
 import { spGio } from './NhapDinhMuc';
 
 const SO_CA_HIEN = 10;
+const SO_CHUYEN = [5, 6, 7, 8]; // gương BE `kehoachtudong.service SO_CHUYEN`
 const TOC_DO = [['DINH_MUC', 'Theo định mức'], ['THUC_TE', 'Theo tốc độ thật của máy']];
 
 // Cài đặt của trang (áp dụng cho mọi người): giờ nghỉ, tốc độ tính, phút / vòng từng máy, ca nào máy nghỉ.
@@ -20,7 +21,7 @@ export default function CaiDatTuDongModal({ open, onClose, duLieu, kq, onLuu, da
   const caiDatXem = { ...f, ca_doi: { ...(f.ca_doi || {}), ...caDoi } };
   const doiCa = (c, may) => setCaDoi((d) => ({ ...d, [`${khoaCa(c)}|${may}`]: caDangMo(c, may, caiDatXem) ? 'NGHI' : 'CHAY' }));
   const luu = () => onLuu({
-    nghi_phan_in: Number(f.nghi_phan_in), nghi_cung_phim: Number(f.nghi_cung_phim), nghi_ca: Number(f.nghi_ca), toc_do: f.toc_do, nghi_chu_nhat: f.nghi_chu_nhat,
+    nghi_phan_in: Number(f.nghi_phan_in), so_chuyen: Number(f.so_chuyen), nghi_ca: Number(f.nghi_ca), toc_do: f.toc_do, nghi_chu_nhat: f.nghi_chu_nhat,
     phut_vong: Object.fromEntries(Object.entries(f.phut_vong).map(([k, v]) => [k, Number(v)])), ...(Object.keys(caDoi).length ? { ca_doi: caDoi } : {}),
   });
   const oSo = (k, ten) => (
@@ -30,10 +31,15 @@ export default function CaiDatTuDongModal({ open, onClose, duLieu, kq, onLuu, da
     <Modal open onClose={onClose} title="Cài đặt kế hoạch tự động" size="lg"
       footer={<><Button chiXemOk variant="ghost" onClick={onClose}>Hủy</Button><Button loading={dangLuu} onClick={luu}>Lưu</Button></>}>
       <div className="grid gap-x-4 sm:grid-cols-3">
-        {oSo('nghi_phan_in', 'Nghỉ giữa 2 phần in (phút)')}
-        {oSo('nghi_cung_phim', 'Cùng phim khác màu (phút)')}
+        <Field label="Số chuyền chạy cùng lúc">
+          <Select value={f.so_chuyen ?? 5} onChange={(e) => dat('so_chuyen', e.target.value)}>
+            {SO_CHUYEN.map((n) => <option key={n} value={n}>{n} chuyền</option>)}
+          </Select>
+        </Field>
+        {oSo('nghi_phan_in', 'Dọn máy giữa 2 phần in (phút)')}
         {oSo('nghi_ca', 'Nghỉ trong 1 ca (phút)')}
       </div>
+      <p className="-mt-1 mb-3 text-xs text-ink-soft">Cùng kích vải + kích phim, hoặc cùng màu mực ⇒ in nối tiếp trên 1 chuyền, không dọn máy. Thợ in xong thì sang chuyền trống đã dọn xong.</p>
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
         {TOC_DO.map(([k, ten]) => (
           <label key={k} className="flex items-center gap-2 text-sm text-ink">

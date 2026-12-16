@@ -77,7 +77,7 @@ export default function ReadyPanel({ phanInId, dotVaiIds, loaiDotVai, giaiDoan, 
   const byMa = (detail?.checkpoints || []).reduce((acc, c) => ({ ...acc, [c.ma_checkpoint]: c }), {});
   const state = detail?.state || {};
   // HÀNG GIA CÔNG (II/AD): ẩn CẢ Khuôn LẪN Film (backend trả `khuon_required=false`/`film_hien=false`)
-  // → chỉ còn Mực. Khách thường: hiện đủ 3 mục, nhưng Film TỰ ĐẠT khi xác nhận Khuôn.
+  // → chỉ còn Mực. Khách thường: đủ 3 mục, mỗi mục xác nhận riêng (16/12/2026 — Film không còn đi theo Khuôn).
   // 16/11/2026: công đoạn Ép/Logo — Khuôn / Mực theo tính chất in (`muc_required`), không có Film (`film_hien=false`).
   const items = ITEMS.filter((it) => (
     (it.ma !== 'KHUON' || state.khuon_required !== false)
@@ -85,9 +85,8 @@ export default function ReadyPanel({ phanInId, dotVaiIds, loaiDotVai, giaiDoan, 
     && (it.ma !== 'MUC' || state.muc_required !== false)
     && (it.ma !== 'HSKT' || state.hskt_required === true)
   ));
-  // ⚠ Số mục PHẢI BẤM ≠ số mục HIỆN: Film hiện nhưng không phải bấm (Khuôn kéo theo) ⇒ đếm Film
-  //   vào thì nhãn "x/N" không bao giờ chạm N và banner "đã đủ mục" không khớp `state.tech_done`.
-  const phaiBam = items.filter((it) => it.ma !== 'FILM');
+  // Mọi mục đang hiện đều phải bấm (Film bắt buộc khi hiện — `state.film_required`).
+  const phaiBam = items;
   const reqCount = phaiBam.length;
   const doneCount = phaiBam.filter((it) => state[`${it.ma.toLowerCase()}_done`]).length;
 
@@ -261,7 +260,7 @@ export default function ReadyPanel({ phanInId, dotVaiIds, loaiDotVai, giaiDoan, 
                 ? ` (Ép/Logo — theo tính chất in: ${NHAN_KT_YC[state.kt_yc] || 'Khuôn + Mực'}${state.hskt_required ? ' + HSKT' : ''}, không có Film.)`
                 : state.khuon_required === false
                   ? ' (Hàng gia công — không cần xác nhận Khuôn và Film.)'
-                  : ' (Xác nhận Khuôn thì Film tự đạt theo.)'}
+                  : ' (Film, Khuôn, Mực xác nhận riêng từng mục.)'}
             </div>
           )}
 
