@@ -53,6 +53,8 @@ export const MODULES = [
       { ten: 'Danh sách tem gia công', route: '/ke-hoach/danh-sach-tem', perm: ['RELEASE1', 'RELEASE2'] },
       { ten: 'Kế hoạch tạm', route: '/ke-hoach/ke-hoach-tam', perm: ['RELEASE1', 'RELEASE2'], siSo: 'KH_TAM' },
       { ten: 'Lập kế hoạch lại', route: '/ke-hoach/lap-lai', perm: 'RELEASE2' },
+      // Báo cáo điều phối nhà máy (16/12/2026) — khuôn tờ PKH OPEN – READY – RELEASE; xuất PDF / Word / Excel. BE `/api/bao-cao-dieu-phoi`.
+      { ten: 'Báo cáo điều phối', route: '/ke-hoach/bao-cao-dieu-phoi', perm: ['RELEASE1', 'RELEASE2'] },
       { ten: 'Cài đặt', route: '/ke-hoach/cai-dat', perm: ['RELEASE1', 'RELEASE2'] },
     ],
   },

@@ -66,6 +66,7 @@ const KeHoachTuDongPage = taiLuoi(() => import('./features/planning/pages/KeHoac
 const Release1Page = taiLuoi(() => import('./features/planning/pages/Release1Page'));
 const Release2Page = taiLuoi(() => import('./features/planning/pages/Release2Page'));
 const ReplanPage = taiLuoi(() => import('./features/planning/pages/ReplanPage'));
+const BaoCaoDieuPhoiPage = taiLuoi(() => import('./features/planning/pages/BaoCaoDieuPhoiPage'));
 const GiaCongPage = taiLuoi(() => import('./features/planning/pages/GiaCongPage'));
 const DanhSachTemGiaCongPage = taiLuoi(() => import('./features/planning/pages/DanhSachTemGiaCongPage'));
 const KeHoachTamPage = taiLuoi(() => import('./features/planning/pages/KeHoachTamPage'));
@@ -123,6 +124,7 @@ const PAGES = {
   '/ke-hoach/release-1': <Release1Page />,
   '/ke-hoach/release-2': <Release2Page />,
   '/ke-hoach/lap-lai': <ReplanPage />,
+  '/ke-hoach/bao-cao-dieu-phoi': <BaoCaoDieuPhoiPage />,
   '/ke-hoach/gia-cong': <GiaCongPage />,
   '/ke-hoach/danh-sach-tem': <DanhSachTemGiaCongPage />,
   '/ke-hoach/ke-hoach-tam': <KeHoachTamPage />,

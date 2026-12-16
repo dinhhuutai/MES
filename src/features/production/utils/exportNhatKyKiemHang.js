@@ -1,4 +1,5 @@
 // Xuất Excel BÁO CÁO KIỂM HÀNG — nhật ký kiểm hàng theo tem (01/12/2026), khuôn tờ ERP "SX_NhatKyKiemHang.xls":
+//   · Sheet ĐẦU "Nhật ký kiểm hàng (ERP)" (16/12/2026): đúng mẫu tờ ERP 43 cột + SLĐH · SL ĐÃ IN — `sheetNhatKyErp.js`.
 //   · Sheet "Nhật ký kiểm hàng": tiêu đề vàng 3 tầng gộp ô (Thông tin về sản phẩm · Số lượng hàng kiểm · Số lượng hàng phân
 //     loại lỗi › Phải sửa: Nặng · Nhẹ · Tổng sửa) + dòng đánh số cột + 1 dòng / tem + dòng Tổng = công thức SUM, % Sửa / % Hủy =
 //     công thức Tổng sửa / Hủy ÷ Đã kiểm (như tờ ERP). Nặng / Nhẹ để TRỐNG (người dùng chốt 01/12 — MES chưa ghi mức sửa). Cột
@@ -6,6 +7,7 @@
 //   · Mỗi chiều số tổng (Khu chuyền · Chuyền · Khách hàng · Ca · Tổ · Thợ in) 1 sheet.
 // Ghi SỐ THẬT (ô 0 để trống như tờ ERP) + numFmt. `exceljs` LAZY import.
 import { COT_SO, CHIEU_NK, gomNhatKy, tongNhatKy } from './gomNhatKyKiemHang';
+import { themSheetNhatKyErp } from './sheetNhatKyErp';
 
 const VANG = 'FFFFFF00';
 const den = { style: 'thin', color: { argb: 'FF000000' } };
@@ -224,6 +226,7 @@ export default async function exportNhatKyKiemHang({ tu, den: denNgay, rows, moT
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
   const wb = new ExcelJS.Workbook();
   const ds = rows || [];
+  themSheetNhatKyErp(wb, ds, { tu, den: denNgay, moTa }); // sheet ĐẦU: đúng mẫu tờ ERP (43 cột + SLĐH · SL ĐÃ IN)
   sheetNhatKy(wb, ds, { tu, den: denNgay, moTa });
   CHIEU_NK.forEach((c) => sheetTong(wb, ds, c, { tu, den: denNgay, moTa }));
   const buf = await wb.xlsx.writeBuffer();
