@@ -32,11 +32,12 @@ export default function BaoCaoDoanhThuPage() {
   const [khoang, setKhoang] = useState(() => ({ CHUA_GIAO: { from: '', to: '' }, DA_GIAO: { from: dauThang(), to: homNay() } }));
   const range = khoang[cheDo];
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
+  // Mở trang là tải ngay ⇒ bắt đầu ở trạng thái đang tải (bông hoa hiện từ khung hình đầu, không chớp bảng trống).
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
   const load = useCallback(async (ngam = false) => {
-    if (cheDo === 'DA_GIAO' && (!range.from || !range.to)) { setData({ che_do: cheDo, items: [] }); return; }
+    if (cheDo === 'DA_GIAO' && (!range.from || !range.to)) { setData({ che_do: cheDo, items: [] }); setLoading(false); return; }
     if (!ngam) setLoading(true);
     try {
       const res = await getBaoCaoDoanhThu({ cheDo, tuNgay: range.from || undefined, denNgay: range.to || undefined });
@@ -93,7 +94,7 @@ export default function BaoCaoDoanhThuPage() {
         <Button chiXemOk variant="secondary" icon="download" onClick={doExcel} disabled={!rows.length}>Excel</Button>
       </Toolbar>
 
-      <div className="mb-3 flex flex-wrap gap-2 text-xs">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
         <span className="rounded-full bg-surface-muted px-3 py-1 text-ink">Phần in <b>{fmtNum(rows.length)}</b></span>
         <span className="rounded-full bg-primary-wash px-3 py-1 text-primary">
           {cheDo === 'DA_GIAO' ? 'SL đã giao' : 'SL chưa giao'} <b>{fmtNum(tongSl)}</b> pcs
@@ -106,10 +107,16 @@ export default function BaoCaoDoanhThuPage() {
             <b>{fmtNum(thieuGia)}</b> phần in chưa có đơn giá
           </span>
         )}
+        {loading && data && data.che_do === cheDo && (
+          <span className="inline-flex items-center gap-1.5 px-1 text-ink-soft"><Spinner size={16} /> Đang tải…</span>
+        )}
       </div>
 
-      {loading && !data ? (
-        <div className="flex justify-center py-20"><Spinner size={32} /></div>
+      {loading && !(data && data.che_do === cheDo) ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-20 text-sm text-ink-soft">
+          <Spinner size={40} />
+          Đang tải báo cáo doanh thu…
+        </div>
       ) : (
         <div className={`max-h-[calc(100vh-14rem)] overflow-auto rounded-card border border-line bg-surface transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <table className="w-max min-w-full border-collapse text-xs">

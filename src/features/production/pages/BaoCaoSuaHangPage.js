@@ -22,7 +22,7 @@ import {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BÁO CÁO SỬA HÀNG (Sản xuất › Báo cáo sửa hàng, 09/10/2026) — khuôn tờ xưởng "Báo cáo sửa hàng":
-// Dây chuyền × Kết quả sửa (Tồn đầu · Nhận · Đã sửa · Chưa sửa) · Kết quả kiểm hàng sửa (Tồn đầu · Nhận · Đạt · Hủy ·
+// Dây chuyền × Kết quả sửa (Tồn đầu · Nhận (phải sửa) · Đã sửa · Chưa sửa — theo PHÂN LOẠI LỖI) · Kết quả kiểm hàng sửa (Tồn đầu · Nhận · Đạt · Hủy ·
 // Chưa kiểm) · Tồn sửa · Nghẽn (Hiện trạng Phần · SL · Thời gian nghẽn + Kết quả xử lý Phần/SL xong · Phần/SL chưa).
 // 1 lượt API trả đủ: tổng · theo dây chuyền (kèm từng chuyền) · chi tiết theo tem · chi tiết lượt sửa. Luật (ngày SX
 // 06:00→06:00, dựng chờ sửa theo sự kiện, MES ghi sửa 1 bước ⇒ khối kiểm không có tồn/chưa kiểm) ở backend
@@ -153,7 +153,8 @@ function OSoDong({ x }) {
   );
 }
 
-const GHI_KIEM = 'MES ghi kết quả kiểm cùng lúc xác nhận sửa (màn Sửa) — không có hàng chờ kiểm';
+const GHI_KIEM = 'Theo NHẬN SỬA: Tồn đầu = đã nhận sửa trước kỳ mà chưa xác nhận hết · Nhận = nhận sửa trong kỳ · Đạt / Hủy = xác nhận sửa trong kỳ · Chưa kiểm = Tồn đầu + Nhận − Đạt − Hủy';
+const GHI_SUA = 'Theo PHÂN LOẠI LỖI: Tồn đầu = phân loại trước kỳ mà tới đầu kỳ chưa xác nhận sửa · Nhận (phải sửa) = phân loại trong kỳ (+ OQC trả về Sửa) · Đã sửa = xác nhận sửa trong kỳ · Chưa sửa = Tồn đầu + Nhận − Đã sửa';
 
 function BangDayChuyen({ data, mo, onMo, loc, onLoc }) {
   const rows = data.theo_day_chuyen || [];
@@ -229,7 +230,7 @@ function DauBangSua({ cotTrai }) {
                 <th key={l} rowSpan={3}
                   className={`border-b border-line bg-surface-muted px-3 py-1.5 text-left font-semibold text-ink whitespace-nowrap ${i === 0 ? 'sticky left-0 z-10 min-w-[150px]' : 'border-l'}`}>{l}</th>
               ))}
-              <th colSpan={4} rowSpan={2} className={TH}>Kết quả sửa</th>
+              <th colSpan={4} rowSpan={2} className={TH} title={GHI_SUA}>Kết quả sửa</th>
               <th colSpan={5} rowSpan={2} className={TH} title={GHI_KIEM}>Kết quả kiểm hàng sửa</th>
               <th rowSpan={3} className={`${TH} text-primary`}>Tồn<br />Sửa</th>
               <th colSpan={7} className={TH}>Nghẽn</th>
@@ -239,10 +240,10 @@ function DauBangSua({ cotTrai }) {
               <th colSpan={4} className={TH}>Kết quả xử lý</th>
             </tr>
             <tr className="text-ink-soft">
-              {['Tồn đầu', 'Nhận', 'Đã sửa', 'Chưa sửa'].map((c) => <th key={`s${c}`} className={`${TH} font-medium text-ink-soft`}>{c}</th>)}
+              {['Tồn đầu', 'Nhận (phải sửa)', 'Đã sửa', 'Chưa sửa'].map((c) => <th key={`s${c}`} className={`${TH} font-medium text-ink-soft`} title={GHI_SUA}>{c}</th>)}
               {['Tồn đầu', 'Nhận', 'Đạt', 'Hủy', 'Chưa kiểm'].map((c) => (
                 <th key={`k${c}`} className={`${TH} font-medium text-ink-soft`}
-                  title={c === 'Tồn đầu' || c === 'Chưa kiểm' ? GHI_KIEM : undefined}>{c}</th>
+                  title={GHI_KIEM}>{c}</th>
               ))}
               {['Phần', 'SL', 'Thời gian nghẽn (giờ)', 'Phần xong', 'SL xong', 'Phần chưa', 'SL chưa'].map((c) => (
                 <th key={`n${c}`} className={`${TH} font-medium text-ink-soft`}>{c}</th>
@@ -328,7 +329,7 @@ const COT_TEM = [
   { key: 'tg_vao', header: 'Vào sửa', className: 'whitespace-nowrap tabular-nums', render: (r) => ngayGio(r.tg_vao) || '—' },
   ...cotTemChung,
   { key: 'ton_dau', header: 'Tồn đầu', className: 'text-right tabular-nums', render: (r) => soO(r.ton_dau) },
-  { key: 'nhan', header: 'Nhận', className: 'text-right tabular-nums', render: (r) => (
+  { key: 'nhan', header: 'Nhận (phải sửa)', className: 'text-right tabular-nums', render: (r) => (
     <div className="leading-tight">
       <div>{soO(r.nhan)}</div>
       {r.nhan_tra_ve ? <div className="text-[10px] text-ink-soft">OQC trả về {fmtNum(r.nhan_tra_ve)}</div> : null}
@@ -530,7 +531,7 @@ export default function BaoCaoSuaHangPage() {
         ) : data ? (
           <div className={`space-y-4 transition-opacity duration-200 ${cuKhoang ? 'opacity-50' : ''}`}>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <OSo icon="arrow-down" nhan="Nhận sửa" giaTri={tong ? fmtNum(tong.nhan) : '—'} tone="primary"
+              <OSo icon="arrow-down" nhan="Nhận (phải sửa)" giaTri={tong ? fmtNum(tong.nhan) : '—'} tone="primary"
                 phu={tong ? `Tồn đầu ${fmtNum(tong.ton_dau)} · ${nhanKhoang}` : null} />
               <OSo icon="check-circle" nhan="Đã sửa" giaTri={tong ? fmtNum(tong.da_sua) : '—'} tone="success"
                 phu={tong ? `Đạt ${fmtNum(tong.kiem_dat)} · Hủy ${fmtNum(tong.kiem_huy)}` : null} />

@@ -84,7 +84,7 @@ function tieuDeBaTang(ws, nhanTrai = ['Dây chuyền']) {
   gop(r1, 12 + k, r1, 18 + k, 'Nghẽn');
   gop(r2, 12 + k, r2, 14 + k, 'Hiện trạng');
   gop(r2, 15 + k, r2, 18 + k, 'Kết quả xử lý');
-  ['Tồn đầu', 'Nhận', 'Đã sửa', 'Chưa sửa', 'Tồn đầu', 'Nhận', 'Đạt', 'Hủy', 'Chưa kiểm'].forEach((v, i) => oTieuDe(ws.getCell(r3, 2 + k + i), v));
+  ['Tồn đầu', 'Nhận (phải sửa)', 'Đã sửa', 'Chưa sửa', 'Tồn đầu', 'Nhận', 'Đạt', 'Hủy', 'Chưa kiểm'].forEach((v, i) => oTieuDe(ws.getCell(r3, 2 + k + i), v));
   ['Phần', 'SL', 'Thời gian nghẽn (giờ)', 'Phần xong', 'SL xong', 'Phần chưa', 'SL chưa'].forEach((v, i) => oTieuDe(ws.getCell(r3, 12 + k + i), v));
   [r1, r2, r3].forEach((r) => { ws.getRow(r).height = 22; });
   ws.getRow(r3).height = 32;
@@ -131,9 +131,9 @@ export default async function exportBaoCaoSuaHang(data, { tems, luot, moTaLoc = 
   dong(ws1, cot1, { ...data.tong, ten: 'Tổng cộng' }, { dam: true, nen: 'FFDCE7F7' });
   ws1.addRow([]);
   [
-    'Tồn đầu + Nhận − Đã sửa = Chưa sửa · Nhận = phần sửa của lượt KCS (theo phiếu Phân loại lỗi) + OQC trả về Sửa · Đã sửa = sửa đạt + sửa hủy (gồm hủy thẳng).',
-    'MES ghi kết quả kiểm cùng lúc xác nhận sửa ⇒ Kiểm hàng sửa: Nhận = Đã sửa, không có tồn đầu / chưa kiểm; Tồn Sửa = Chưa sửa + Chưa kiểm.',
-    'Nghẽn đo theo tem từ lúc vào Sửa (KCS đầu có hư) + SLA trạm Sửa · Phần = số phần in · Chưa = còn chờ sửa cuối kỳ đã quá SLA · Xong = sửa xong trong kỳ sau khi quá SLA.',
+    'Kết quả sửa (theo phân loại lỗi): Tồn đầu = phân loại trước kỳ mà tới đầu kỳ chưa xác nhận sửa · Nhận (phải sửa) = phân loại trong kỳ (+ OQC trả về Sửa) · Đã sửa = xác nhận sửa trong kỳ (đạt + hủy) · Chưa sửa = Tồn đầu + Nhận − Đã sửa.',
+    'Kết quả kiểm hàng sửa (theo nhận sửa): Tồn đầu = đã nhận sửa trước kỳ mà chưa xác nhận hết · Nhận = nhận sửa trong kỳ · Chưa kiểm = Tồn đầu + Nhận − Đạt − Hủy · Tồn Sửa = Chưa sửa (đã gồm phần chưa kiểm).',
+    'Nghẽn đo theo tem từ lúc vào Sửa (nhận sửa) + SLA trạm Sửa · Phần = số phần in · Chưa = còn chưa kiểm cuối kỳ đã quá SLA · Xong = sửa xong trong kỳ sau khi quá SLA.',
   ].forEach((g) => { ws1.addRow([g]).getCell(1).font = { italic: true, size: 10, color: { argb: 'FF6B7280' } }; });
 
   // ── Sheet theo CHIỀU đang xem (Chuyền / Khách hàng / Thợ in / Chi tiết phần in) ──
@@ -155,7 +155,7 @@ export default async function exportBaoCaoSuaHang(data, { tems, luot, moTaLoc = 
     dau: [{ header: 'Vào sửa', width: 20, value: (x) => gioVN(x.tg_vao) }],
     cuoi: [
       { header: 'Tồn đầu', width: 10, num: true, fmt: SO, value: (x) => x.ton_dau },
-      { header: 'Nhận', width: 10, num: true, fmt: SO, value: (x) => x.nhan },
+      { header: 'Nhận (phải sửa)', width: 12, num: true, fmt: SO, value: (x) => x.nhan },
       { header: 'Trong đó OQC trả về', width: 12, num: true, fmt: SO, value: (x) => x.nhan_tra_ve },
       { header: 'Đã sửa', width: 10, num: true, fmt: SO, value: (x) => x.da_sua },
       { header: 'Sửa đạt', width: 10, num: true, fmt: SO, value: (x) => x.kiem_dat },
