@@ -59,13 +59,14 @@ function DongTong({ nhan, t, tone, giaiThich }) {
 const COT = [
   ['Ngày cập nhật DS', 'left'], ['Cty', 'left'], ['Đơn hàng', 'left'], ['Mã hàng', 'left'], ['Màu vải', 'left'],
   ['Kích vải', 'left'], ['Kích film', 'left'], ['Barcode', 'left'], ['Máy/bàn', 'left'], ['SLĐH', 'right'],
-  ['SLNV', 'right'], ['SLIN', 'right'], ['Sgiao', 'right'], ['Chênh lệch giao/PO', 'right'], ['Tồn cuối', 'right'],
+  ['SLNV', 'right'], ['SL thiếu/hư', 'right'], ['SLIN', 'right'], ['Sgiao', 'right'], ['Chênh lệch giao/PO', 'right'], ['Tồn cuối', 'right'],
   ['Thời gian giao hàng', 'left'], ['Số ngày tồn đọng', 'right'], ['Ngày cập nhật kết quả', 'left'], ['Sửa đạt', 'right'],
   ['Sửa hủy', 'right'], ['SL còn lại', 'right'], ['Ghi chú', 'left'],
 ];
 // Chú thích cột (title khi rê chuột lên tiêu đề) — nói rõ số lấy từ đâu.
 const GIAI_THICH = {
   'Ngày cập nhật DS': 'Ngày OQC cho qua giao (finish) gần nhất trong khoảng ngày đã chọn',
+  'SL thiếu/hư': 'Vải thiếu / vải hư ghi ở sổ vải hủy (In tem) của các lệnh của phần in',
   SLIN: 'Tổng SL in của mọi tem',
   Sgiao: 'Tổng SL đã qua OQC (finish) của mọi tem, lũy kế đến hết ngày cuối khoảng',
   'Chênh lệch giao/PO': 'Sgiao − SLĐH',
@@ -366,6 +367,15 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
                 <td className={td}><OChu v={r.ma_chuyen} rong="6rem" /></td>
                 <td className={`${td} text-right tabular-nums`}>{fmtNum(r.so_luong_don_hang)}</td>
                 <td className={`${td} text-right tabular-nums`}>{fmtNum(r.slnv)}</td>
+                <td className={`${td} text-right tabular-nums whitespace-nowrap`}>
+                  {r.vai_thieu == null && r.vai_hu == null ? '—' : (
+                    <span title={`Thiếu ${fmtNum(r.vai_thieu || 0)} · Hư ${fmtNum(r.vai_hu || 0)}`}>
+                      <span className={r.vai_thieu ? 'text-amber-700 dark:text-amber-400' : 'text-ink-soft'}>{fmtNum(r.vai_thieu || 0)}</span>
+                      <span className="text-ink-soft"> / </span>
+                      <span className={r.vai_hu ? 'text-danger' : 'text-ink-soft'}>{fmtNum(r.vai_hu || 0)}</span>
+                    </span>
+                  )}
+                </td>
                 <td className={`${td} text-right tabular-nums`}>{fmtNum(r.slin)}</td>
                 <td className={`${td} text-right tabular-nums font-semibold text-primary`}>{fmtNum(r.sgiao)}</td>
                 <td className={`${td} text-right tabular-nums`}><SoAm v={r.chenh_lech} /></td>
