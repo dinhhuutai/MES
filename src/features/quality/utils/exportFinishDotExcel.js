@@ -1,6 +1,7 @@
 // Xuất Excel DANH SÁCH FINISH THEO ĐỢT VẢI (17/12/2026) — mẫu tờ xưởng "DANH SÁCH FINISH <KHU> <ngày>" người dùng gửi:
-//   dòng 1 tiêu đề · dòng 2–3 số tổng (TỔNG ĐƠN / MÃ / PHẦN RELEASE · SL RELEASE) · dòng 4–5 tiêu đề 2 tầng (PHẦN IN · HẠN HOÀN
-//   THÀNH · DANH MỤC KIỂM TRA · ĐẠT; nút lọc ở tầng 2) · từ dòng 6 mỗi dòng 1 NHÓM ĐỢT (BE `utils/finishTheoDot.js`) + dòng TỔNG.
+//   dòng 1 tiêu đề · dòng 2–3 MỤC TIÊU / KẾT QUẢ (TỔNG PO · TỔNG MÃ · PHẦN · SLĐH · SLNV — y bản theo phần in, cùng số khối tổng
+//   của màn) · dòng 4–5 số tổng (TỔNG ĐƠN / MÃ / PHẦN RELEASE · SL RELEASE) · dòng 6–7 tiêu đề 2 tầng (PHẦN IN · HẠN HOÀN
+//   THÀNH · DANH MỤC KIỂM TRA · ĐẠT; nút lọc ở tầng 2) · từ dòng 8 mỗi dòng 1 NHÓM ĐỢT (BE `utils/finishTheoDot.js`) + dòng TỔNG.
 //   Người dùng chốt: ID = barcode đợt; LOẠI · Vải · Khuôn · Mực · Test · OQC · NHẬP KHO · KẾT QUẢ để TRỐNG (ghi tay).
 //   · SL ĐÃ IN / SL ĐÃ GIAO = SL in / SL giao của các ĐỢT KHÁC cùng phần in (đã in / giao ở đợt trước) — 0 ghi "-" như mẫu.
 //   · GIỜ BD / GIỜ KT = phiếu chạy sớm nhất / xong muộn nhất của nhóm đợt · Hạn hoàn thành = ngày SX của tem in cuối.
@@ -58,11 +59,12 @@ const COT = [
 const SO_KEY = COT.filter((c) => c.so).map((c) => c.k);
 
 // Dòng Excel của các nhóm đợt 1 phần in (`p` = kết quả BE theo đợt, `f` = dòng Danh sách finish của phần in).
-function dongCuaPhanIn(p, f) {
+// `locDot` (chip khu đang chọn) chỉ bỏ DÒNG; SL ĐÃ IN / ĐÃ GIAO vẫn tính trên mọi đợt của phần in.
+function dongCuaPhanIn(p, f, locDot) {
   const ds = p.dot || [];
   const tongIn = ds.reduce((a, r) => a + so(r.sl_in), 0);
   const tongGiao = ds.reduce((a, r) => a + so(r.sl_giao), 0);
-  return ds.map((r) => ({
+  return ds.filter((r) => !locDot || locDot(r)).map((r) => ({
     id: r.ma_dot, chuyen: r.chuyen || f?.ma_chuyen || '', kh: p.ten_khach_hang || '', po: p.ma_don_hang || '', ma: p.ma_hang || '',
     mau_vai: p.mau_vai || '', kich_vai: p.kich_vai || '', kich_phim: p.kich_phim || '',
     sldh: so(p.so_luong_don_hang), slnv: so(r.slnv), da_in: tongIn - so(r.sl_in), da_giao: tongGiao - so(r.sl_giao),
@@ -79,14 +81,17 @@ function dongCuaPhanIn(p, f) {
 /**
  * @param {Array} theoDot  kết quả `POST /finish/theo-dot` (thứ tự = danh sách đang xem)
  * @param {Array} items    dòng Danh sách finish đang xem (ghi chú, trạng thái finish)
- * @param {object} o       { ngay: 'YYYY-MM-DD', khu: 'BÀN' | '' , fileName }
+ * @param {object} o       { ngay: 'YYYY-MM-DD', khu: 'BÀN' | '' , fileName, locDot: (dòng đợt) => bool | null,
+ *                          mucTieu, ketQua: { tong_po, tong_ma, phan, sldh, slnv } (khối tổng của màn — `danhSachFinish.tongHop`) }
  */
-export default async function exportFinishDotExcel(theoDot, items, { ngay, khu = '', fileName = 'danh-sach-finish-theo-dot' } = {}) {
+export default async function exportFinishDotExcel(theoDot, items, {
+  ngay, khu = '', fileName = 'danh-sach-finish-theo-dot', locDot = null, mucTieu = null, ketQua = null,
+} = {}) {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
   const theoId = new Map((items || []).map((r) => [String(r.phan_in_id), r]));
-  const rows = (theoDot || []).flatMap((p) => dongCuaPhanIn(p, theoId.get(String(p.phan_in_id))));
+  const rows = (theoDot || []).flatMap((p) => dongCuaPhanIn(p, theoId.get(String(p.phan_in_id)), locDot));
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Finish theo đợt', { views: [{ state: 'frozen', ySplit: 5 }] });
+  const ws = wb.addWorksheet('Finish theo đợt', { views: [{ state: 'frozen', ySplit: 7 }] });
   ws.columns = COT.map((c) => ({ width: c.w }));
   const N = COT.length;
   const iCot = (k) => COT.findIndex((c) => c.k === k) + 1;
@@ -102,7 +107,26 @@ export default async function exportFinishDotExcel(theoDot, items, { ngay, khu =
   t.alignment = giua;
   ws.getRow(1).height = 24;
 
-  // Dòng 2–3 — số tổng như mẫu (nhãn trên, số dưới).
+  // Dòng 2–3 — MỤC TIÊU / KẾT QUẢ (y bản xuất theo phần in).
+  const dongTong = (r, nhan, x) => {
+    const v = x || {};
+    ws.mergeCells(r, 1, r, 2);
+    const vals = [[1, nhan], [3, 'TỔNG PO:'], [4, so(v.tong_po)], [5, 'TỔNG MÃ:'], [6, so(v.tong_ma)], [7, 'PHẦN:'], [8, so(v.phan)],
+      [9, 'SLĐH:'], [10, so(v.sldh)], [11, 'SLNV:'], [12, so(v.slnv)]];
+    for (const [c, gt] of vals) {
+      const cell = ws.getCell(r, c);
+      cell.value = gt;
+      cell.font = { bold: true, size: 10 };
+      cell.alignment = giua;
+      if (typeof gt === 'number') cell.numFmt = SO;
+    }
+    for (let c = 1; c <= 12; c += 1) ws.getCell(r, c).border = border;
+    ws.getRow(r).height = 22;
+  };
+  dongTong(2, 'MỤC TIÊU', mucTieu);
+  dongTong(3, 'KẾT QUẢ', ketQua);
+
+  // Dòng 4–5 — số tổng như mẫu (nhãn trên, số dưới).
   const tong = [
     ['TỔNG ĐƠN RELEASE', new Set(rows.map((r) => r._don)).size, iCot('po')],
     ['TỔNG MÃ RELEASE', new Set(rows.map((r) => r._ma)).size, iCot('ma')],
@@ -110,13 +134,13 @@ export default async function exportFinishDotExcel(theoDot, items, { ngay, khu =
     ['SL RELEASE', rows.reduce((a, r) => a + r.release, 0), iCot('kich_vai')],
   ];
   tong.forEach(([nhan, v, c]) => {
-    const a = ws.getCell(2, c); a.value = nhan; a.font = { bold: true, size: 10 }; a.alignment = giua;
-    const b = ws.getCell(3, c); b.value = v; b.numFmt = SO; b.font = { bold: true, size: 11 }; b.alignment = giua;
+    const a = ws.getCell(4, c); a.value = nhan; a.font = { bold: true, size: 10 }; a.alignment = giua;
+    const b = ws.getCell(5, c); b.value = v; b.numFmt = SO; b.font = { bold: true, size: 11 }; b.alignment = giua;
   });
-  ws.getRow(2).height = 30;
+  ws.getRow(4).height = 30;
 
-  // Dòng 4–5 — tiêu đề 2 tầng: cột có nhóm ⇒ nhóm (gộp ngang) / tên cột; cột không nhóm ⇒ gộp dọc.
-  const R1 = 4; const R2 = 5;
+  // Dòng 6–7 — tiêu đề 2 tầng: cột có nhóm ⇒ nhóm (gộp ngang) / tên cột; cột không nhóm ⇒ gộp dọc.
+  const R1 = 6; const R2 = 7;
   const oTieuDe = (cell, v, c) => {
     cell.value = v;
     cell.font = { bold: true, size: 10, color: c && c.hong ? { argb: 'FFC00000' } : undefined };

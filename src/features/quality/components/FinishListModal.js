@@ -12,7 +12,7 @@ import usePermissions from '../../../hooks/usePermissions';
 import useSocketReload from '../../../hooks/useSocketReload';
 import { fmtNum, ngayLocalISO } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
-import { LOAI_TABS, nhanChip } from '../../../utils/khuChuyen';
+import { LOAI_TABS, nhanChip, hopChipChuyen } from '../../../utils/khuChuyen';
 import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService';
 import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot } from '../utils/danhSachFinish';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
@@ -40,10 +40,13 @@ function OChu({ v, rong = '12rem' }) {
   return <div className={`whitespace-normal break-words ${coChu(s)}`} style={{ maxWidth: rong }}>{s}</div>;
 }
 
+// Ô số của bảng: 0 (hoặc trống) ghi "-" cho dễ nhìn (17/12/2026, người dùng yêu cầu).
+const soG = (v) => (Number(v) ? fmtNum(v) : '-');
+
 // Số có dấu: âm tô đỏ (chênh lệch thiếu so với PO / trễ hạn).
 function SoAm({ v }) {
   if (v == null) return <span className="text-ink-soft">—</span>;
-  return <span className={Number(v) < 0 ? 'font-semibold text-danger' : ''}>{fmtNum(v)}</span>;
+  return <span className={Number(v) < 0 ? 'font-semibold text-danger' : ''}>{soG(v)}</span>;
 }
 
 // 1 cụm của khối tổng MỤC TIÊU / KẾT QUẢ — nằm NGANG cạnh nhau trên 1 hàng (chừa chỗ cho bảng).
@@ -190,7 +193,9 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     try {
       const r = await postFinishTheoDot(viewItems.map((x) => x.phan_in_id));
       await exportFinishDotExcel(r.data || [], viewItems, {
-        ngay: ngayTieuDe, khu: chip ? nhanChip(chip) : '',
+        ngay: ngayTieuDe, khu: chip ? nhanChip(chip) : '', mucTieu, ketQua,
+        // Chip khu / loại chuyền đang chọn ⇒ chỉ dòng ĐỢT chạy ở khu đó (phần in chạy nhiều khu không kéo đợt khu khác theo).
+        locDot: chip ? (d) => (d.chuyen_ds || []).some((c) => hopChipChuyen(c, chip)) : null,
         fileName: chua ? 'danh-sach-chua-finish-theo-dot' : 'danh-sach-finish-theo-dot',
       });
       setHoiXuat(false);
@@ -391,27 +396,27 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
                 <td className={td}><OChu v={r.kich_phim} rong="6rem" /></td>
                 <td className={`${td} tabular-nums`}><OChu v={r.barcode} rong="8rem" /></td>
                 <td className={td}><OChu v={r.ma_chuyen} rong="6rem" /></td>
-                <td className={`${td} text-right tabular-nums`}>{fmtNum(r.so_luong_don_hang)}</td>
-                <td className={`${td} text-right tabular-nums`}>{fmtNum(r.slnv)}</td>
+                <td className={`${td} text-right tabular-nums`}>{soG(r.so_luong_don_hang)}</td>
+                <td className={`${td} text-right tabular-nums`}>{soG(r.slnv)}</td>
                 <td className={`${td} text-right tabular-nums whitespace-nowrap`}>
                   {r.vai_thieu == null && r.vai_hu == null ? '—' : (
                     <span title={`Thiếu ${fmtNum(r.vai_thieu || 0)} · Hư ${fmtNum(r.vai_hu || 0)}`}>
-                      <span className={r.vai_thieu ? 'text-amber-700 dark:text-amber-400' : 'text-ink-soft'}>{fmtNum(r.vai_thieu || 0)}</span>
+                      <span className={r.vai_thieu ? 'text-amber-700 dark:text-amber-400' : 'text-ink-soft'}>{soG(r.vai_thieu)}</span>
                       <span className="text-ink-soft"> / </span>
-                      <span className={r.vai_hu ? 'text-danger' : 'text-ink-soft'}>{fmtNum(r.vai_hu || 0)}</span>
+                      <span className={r.vai_hu ? 'text-danger' : 'text-ink-soft'}>{soG(r.vai_hu)}</span>
                     </span>
                   )}
                 </td>
-                <td className={`${td} text-right tabular-nums`}>{fmtNum(r.slin)}</td>
-                <td className={`${td} text-right tabular-nums font-semibold text-primary`}>{fmtNum(r.sgiao)}</td>
+                <td className={`${td} text-right tabular-nums`}>{soG(r.slin)}</td>
+                <td className={`${td} text-right tabular-nums font-semibold text-primary`}>{soG(r.sgiao)}</td>
                 <td className={`${td} text-right tabular-nums`}><SoAm v={r.chenh_lech} /></td>
-                <td className={`${td} text-right tabular-nums`}>{fmtNum(r.ton_cuoi)}</td>
+                <td className={`${td} text-right tabular-nums`}>{soG(r.ton_cuoi)}</td>
                 <td className={`${td} tabular-nums`}>{fmtDMY(r.han_giao_hang) || '—'}</td>
                 <td className={`${td} text-right tabular-nums`}><SoAm v={r.so_ngay_ton_dong} /></td>
                 <td className={`${td} tabular-nums`}>{fmtDMY(r.ngay_cap_nhat_ket_qua) || ''}</td>
-                <td className={`${td} text-right tabular-nums`}>{fmtNum(r.sua_dat)}</td>
-                <td className={`${td} text-right tabular-nums`}>{fmtNum(r.sua_huy)}</td>
-                <td className={`${td} text-right tabular-nums ${r.sl_con_lai > 0 ? 'font-bold text-danger' : ''}`}>{fmtNum(r.sl_con_lai)}</td>
+                <td className={`${td} text-right tabular-nums`}>{soG(r.sua_dat)}</td>
+                <td className={`${td} text-right tabular-nums`}>{soG(r.sua_huy)}</td>
+                <td className={`${td} text-right tabular-nums ${r.sl_con_lai > 0 ? 'font-bold text-danger' : ''}`}>{soG(r.sl_con_lai)}</td>
                 <td className={td}><OChu v={r.ghi_chu || ''} rong="14rem" /></td>
               </tr>
             ))}

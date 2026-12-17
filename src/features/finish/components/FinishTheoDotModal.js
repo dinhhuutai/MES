@@ -44,7 +44,7 @@ const NHOM = [
 
 function OSo({ v, dam }) {
   const n = Number(v) || 0;
-  return <span className={`${n ? '' : 'text-ink-soft/60'} ${dam ? 'font-semibold' : ''}`}>{n ? fmtNum(n) : '0'}</span>;
+  return <span className={`${n ? '' : 'text-ink-soft/60'} ${dam ? 'font-semibold' : ''}`}>{n ? fmtNum(n) : '-'}</span>;
 }
 
 export default function FinishTheoDotModal({ phanIn, onClose }) {
