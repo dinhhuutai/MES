@@ -20,7 +20,6 @@ import {
 import exportFinishListExcel from '../utils/exportFinishListExcel';
 import exportFinishPhanExcel from '../utils/exportFinishPhanExcel';
 import { postFinishTheoPhan, getFinishTheoPhan } from '../../../services/finishService';
-import HangDau from '../../../components/layout/HangDau';
 import FinishTheoDotModal from '../../finish/components/FinishTheoDotModal';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
 import NutCoChe from './CoCheFinishDone';
@@ -243,8 +242,9 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     </span>
   ) : `Danh sách finish ngày ${fmtDMY(ngayTieuDe)}`;
 
-  // Các khối đầu trang — modal xếp 3 hàng như cũ; trang (`trang`) đưa tiêu đề + ngày + ô tìm + Excel lên KHE HÀNG ĐẦU của
-  //   `ModuleLayout` (cùng hàng breadcrumb) và gộp ô tích + khối tổng 1 hàng ⇒ bảng cao thêm (17/12/2026).
+  // Các khối đầu trang — modal xếp 3 hàng. Trang (`trang`, 17/12/2026): KHÔNG đưa lên khe hàng đầu `ModuleLayout` nữa (chung hàng
+  //   breadcrumb + dải Theo dõi thì khe quá hẹp, nút xuống dòng lộn xộn) — 3 hàng gọn trong khung: tiêu đề · ngày · ô tìm + Bộ lọc
+  //   + Excel (dính nhau) / ô tích ← → khối tổng / chip.
   const oNgay = (
     <div className="flex shrink-0 items-center gap-2 text-xs">
       <span className="hidden text-ink-soft sm:inline">{!laSx ? 'Ngày OQC' : chua ? 'Ngày chạy / hoàn tất' : 'Ngày finish (tích giao)'}</span>
@@ -334,18 +334,20 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
 
   const dauTrang = trang ? (
     <div className="shrink-0">
-      <HangDau>
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-          <div className="shrink-0 whitespace-nowrap text-sm font-semibold text-ink">{tieuDe}</div>
-          {oNgay}
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="shrink-0 whitespace-nowrap text-base font-semibold text-ink">{tieuDe}</div>
+        {oNgay}
+        <div className="flex min-w-[18rem] flex-1 items-center gap-2">
           {oTim}
-          <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
-          {nutExcel}
+          <div className="flex shrink-0 items-center gap-2">
+            <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
+            {nutExcel}
+          </div>
         </div>
-      </HangDau>
+      </div>
       {boLoc}
-      <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-        {oTich}
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-control border border-line bg-surface-muted/40 px-3 py-1.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">{oTich}</div>
         <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">{khoiTong}</div>
       </div>
       {chips}
@@ -506,9 +508,8 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   // `trang` = vẽ thẳng trong trang (Sản xuất › Danh sách chưa finish · Finish › Danh sách đã finish) thay vì modal.
   if (trang) {
     return (
-      // Tiêu đề + công cụ đã lên khe hàng đầu (`HangDau`) ⇒ khung chỉ còn ô tích / tổng / chip + bảng; cao = màn − thanh trên
-      //   (72) − hàng đầu − lề (như Kế hoạch tự động, 156 px).
-      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-2 py-2 md:h-[calc(100dvh-156px)] sm:px-3">
+      // Cao = màn − thanh trên (72) − hàng breadcrumb + dải Theo dõi − lề trên/dưới (~176 px) ⇒ chỉ bảng cuộn.
+      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-3 py-3 md:h-[calc(100dvh-176px)] sm:px-4">
         {noiDung}
       </div>
     );
