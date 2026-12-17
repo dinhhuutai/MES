@@ -12,7 +12,7 @@ import useToast from '../../../hooks/useToast';
 import usePermissions from '../../../hooks/usePermissions';
 import { ngayLocalISO, fmtNum, fmtDateTime } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
-import { nhanKhuChuyen } from '../../../utils/khuChuyen';
+import { nhanKhuFinish } from '../../quality/utils/danhSachFinish';
 import { getBaoCaoTongFinish, luuDieuPhoiFinish, lichSuDieuPhoiFinish } from '../../../services/finishService';
 import {
   gomFinish, gomTonTram, TRAM, GIAI_THICH_TRAM, NHOM_FINISH, COT_SO_CT, tenTo, soTo, ngayDMY, moTaPhanIn,
@@ -325,7 +325,7 @@ export default function BaoCaoTongFinishPage() {
   //   theo dõi (bật "Chỉ PO theo dõi" ⇒ CẢ TRANG + Excel chỉ còn các PO đó — PO có tích mã hàng thì chỉ các mã đã tích).
   const itemsKy = useMemo(() => (data?.items || []).filter((r) => r[cheDo]).map((r) => ({
     ...r, to_ds: r.to_ds?.length ? r.to_ds : ['C0'], to_ten: tenToDs({ to_ds: r.to_ds?.length ? r.to_ds : ['C0'] }),
-    khu: nhanKhuChuyen(r.ma_chuyen, r.ma_loai_chuyen),
+    khu: nhanKhuFinish(r.ma_chuyen, r.ma_loai_chuyen),
   })), [data, cheDo]);
   const items = useMemo(() => locPo(itemsKy), [locPo, itemsKy]);
   const dsTo = useMemo(() => [...new Set(items.flatMap((r) => r.to_ds))].sort(soTo), [items]);

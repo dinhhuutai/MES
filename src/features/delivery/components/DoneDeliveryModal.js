@@ -12,12 +12,12 @@ import usePermissions from '../../../hooks/usePermissions';
 import useSocketReload from '../../../hooks/useSocketReload';
 import { fmtNum, fmtDateTime, ngayLocalISO } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
-import { LOAI_TABS, nhanChip } from '../../../utils/khuChuyen';
+import { nhanChip } from '../../../utils/khuChuyen';
 import exportCheckpointExcel, { moTaBoLoc } from '../../../utils/exportCheckpointExcel';
 import {
   getDoneDelivery, xacNhanDoneDelivery, huyXacNhanDoneDelivery, huyKyNhanDoneDelivery, luuDieuPhoiDone, lichSuDieuPhoiDone,
 } from '../../../services/deliveryService';
-import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, fmtDMY } from '../../quality/utils/danhSachFinish';
+import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, fmtDMY, FINISH_TABS } from '../../quality/utils/danhSachFinish';
 import { LoaiFinishBadge } from '../../quality/components/DieuKienFinish';
 import NutCoChe from '../../quality/components/CoCheFinishDone';
 import { LichSuDieuPhoiModal, NhapDieuPhoiModal } from '../../finish/components/DieuPhoi';
@@ -332,7 +332,7 @@ export default function DoneDeliveryModal({ open, onClose, chiCheDo, trang = fal
         <FieldFilters fields={FILTER_FIELDS} values={filters} open={moLoc}
           onField={(k, v) => setFilters((s) => ({ ...s, [k]: v }))}
           onClear={() => { setFilters({}); setQ(''); }} />
-        <ChipTabs tabs={LOAI_TABS} value={chip} counts={counts} onChange={setChip} />
+        <ChipTabs tabs={FINISH_TABS} value={chip} counts={counts} onChange={setChip} />
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">

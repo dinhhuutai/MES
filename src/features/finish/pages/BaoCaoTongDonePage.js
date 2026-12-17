@@ -12,7 +12,7 @@ import useToast from '../../../hooks/useToast';
 import usePermissions from '../../../hooks/usePermissions';
 import { ngayLocalISO, fmtNum, fmtDateTime } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
-import { nhanKhuChuyen } from '../../../utils/khuChuyen';
+import { nhanKhuFinish } from '../../quality/utils/danhSachFinish';
 import { getBaoCaoTongDone } from '../../../services/finishService';
 import { luuDieuPhoiDone, lichSuDieuPhoiDone } from '../../../services/deliveryService';
 import { tenTo, soTo, ngayDMY, moTaPhanIn, canhBaoHan, tenToDs, CAP, locNhomCap } from '../utils/baoCaoTongFinish';
@@ -281,7 +281,7 @@ export default function BaoCaoTongDonePage() {
 
   const items = useMemo(() => (data?.items || []).filter((r) => r[cheDo]).map((r) => {
     const toDs = r.to_ds?.length ? r.to_ds : ['C0'];
-    return { ...r, to_ds: toDs, to_ten: tenToDs({ to_ds: toDs }), khu: nhanKhuChuyen(r.ma_chuyen, r.ma_loai_chuyen) };
+    return { ...r, to_ds: toDs, to_ten: tenToDs({ to_ds: toDs }), khu: nhanKhuFinish(r.ma_chuyen, r.ma_loai_chuyen) };
   }), [data, cheDo]);
   const dsTo = useMemo(() => [...new Set(items.flatMap((r) => r.to_ds))].sort(soTo), [items]);
   const chonTo = useMemo(() => [{ v: TAT_CA, label: 'Tất cả' }, ...dsTo.map((t) => ({ v: t, label: tenTo(t) }))], [dsTo]);

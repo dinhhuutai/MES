@@ -21,6 +21,8 @@ import { LOAI_TABS, hopChipChuyen, nhanChip, demChip } from '../../../utils/khuC
 import { gopTheoLenh, demLenh, demGiaiDoan, nhanChayChung } from '../utils/gopDongRelease';
 import { CA_LOC } from '../../../utils/caLoc';
 import NgayInput from '../../../components/common/NgayInput';
+import usePermissions from '../../../hooks/usePermissions';
+import SuaKeHoachNhieuModal from './SuaKeHoachNhieuModal';
 
 // Bộ lọc từng trường (client-side — modal tải trọn 1 ngày nên lọc tại chỗ là đủ).
 // `_chuyen_tim` = mã hiện ở cột "Chuyền in" + mã chuyền + tên chuyền (gắn lúc tải) ⇒ gõ "1A1B", "M1A-1B" hay
@@ -183,6 +185,13 @@ export default function ReleaseListModal({ open, onClose }) {
   // Dòng đang tra cứu → SidePanel "phần in này giờ đang ở đâu + hành trình".
   const [traCuu, setTraCuu] = useState(null);
   const [inLsxOpen, setInLsxOpen] = useState(false); // modal chọn chuyền → in LỆNH SẢN XUẤT (A5)
+  // CHỌN NHIỀU LỆNH ĐỂ SỬA KẾ HOẠCH CÙNG LÚC (17/12/2026) — ô tích ở đầu mỗi khối đợt SX (kế hoạch nằm ở LỆNH). Cùng điều kiện nút
+  //   "Sửa kế hoạch" ở sidebar: quyền Release 1/2, lệnh sống, không phải dòng kế hoạch gốc đã gộp (`ma_lenh_chay`).
+  const { can } = usePermissions();
+  const coQuyenSuaKh = can('RELEASE1', 'RELEASE2');
+  const duocChon = useCallback((r) => coQuyenSuaKh && !!r.lenh_id && r.lenh_trang_thai !== 'HUY' && !r.ma_lenh_chay, [coQuyenSuaKh]);
+  const [chon, setChon] = useState(() => new Set());
+  const [suaNhieu, setSuaNhieu] = useState(null); // ảnh chụp các lệnh đã chọn lúc mở modal sửa
 
   const load = useCallback(async () => {
     if (!open) return;
@@ -200,6 +209,15 @@ export default function ReleaseListModal({ open, onClose }) {
   }, [open, date, mode, show]);
 
   useEffect(() => { load(); }, [load]);
+  // Tải lại / đổi ngày ⇒ bỏ lệnh đã chọn không còn trong danh sách.
+  useEffect(() => {
+    setChon((cu) => {
+      if (!cu.size) return cu;
+      const con = new Set(items.filter(duocChon).map((r) => r.lenh_id));
+      const moi = new Set([...cu].filter((id) => con.has(id)));
+      return moi.size === cu.size ? cu : moi;
+    });
+  }, [items, duocChon]);
 
   // Loc theo chip (loai chuyen / khu Ban) - dung chung luat voi Theo doi chuyen & Test Run,
   // roi loc tiep theo o tim 1-o + panel loc tung truong (ket hop AND).
@@ -251,6 +269,27 @@ export default function ReleaseListModal({ open, onClose }) {
     };
   }, [meta, dangLoc, viewItems]);
 
+  // Ô tích "chọn tất cả" = mọi lệnh chọn được trong tập ĐANG XEM.
+  const lenhXemChon = useMemo(() => [...new Set(viewItems.filter(duocChon).map((r) => r.lenh_id))], [viewItems, duocChon]);
+  const daChonHet = lenhXemChon.length > 0 && lenhXemChon.every((id) => chon.has(id));
+  const tichLenh = (id) => setChon((cu) => { const m = new Set(cu); if (m.has(id)) m.delete(id); else m.add(id); return m; });
+  const tichTatCa = () => setChon((cu) => {
+    const m = new Set(cu);
+    if (daChonHet) lenhXemChon.forEach((id) => m.delete(id)); else lenhXemChon.forEach((id) => m.add(id));
+    return m;
+  });
+  const moSuaNhieu = () => {
+    const theoLenh = new Map();
+    items.forEach((r) => {
+      if (!chon.has(r.lenh_id) || !duocChon(r)) return;
+      if (!theoLenh.has(r.lenh_id)) {
+        theoLenh.set(r.lenh_id, { lenh_id: r.lenh_id, ma_lenh_san_xuat: r.ma_lenh_san_xuat, lenh_trang_thai: r.lenh_trang_thai, rows: [] });
+      }
+      theoLenh.get(r.lenh_id).rows.push(r);
+    });
+    setSuaNhieu([...theoLenh.values()]);
+  };
+
   // Tổng DOANH THU (Σ đơn giá × SL release từng dòng) — luôn tính trên tập ĐANG XEM (cùng luật với BE).
   const tongDt = useMemo(() => tongDoanhThuRelease(viewItems), [viewItems]);
 
@@ -264,7 +303,7 @@ export default function ReleaseListModal({ open, onClose }) {
   // BẢNG THEO MẪU "BẢNG CHECKLIST RELEASE" (06/10/2026) — bộ cột dùng chung với Excel (`cotChecklistRelease`).
   const { tren: tieuDeTren, duoi: tieuDeDuoi } = dongTieuDe(COT_CHECKLIST);
   const tieuDe = tieuDeChecklist(chip, date, mode);
-  const soCot = COT_CHECKLIST.length;
+  const soCot = COT_CHECKLIST.length + 1; // + ô tích chọn lệnh
   const oSo = (v, dam) => (v === '' || v == null ? '' : <span className={dam ? 'font-semibold text-primary' : ''}>{fmtNum(v)}</span>);
   const oKiem = (v) => (v ? <span className={v === 'OK' ? 'font-semibold text-success' : 'text-ink-soft'}>{v}</span> : '');
   // Nội dung ô theo cột — cột không khai ở đây hiện thẳng `value(r)`.
@@ -357,6 +396,12 @@ export default function ReleaseListModal({ open, onClose }) {
         </div>
         {/* `ml-auto` đẩy 2 nút sang mép PHẢI của CHÍNH hàng này */}
         <div className="flex items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:px-2 sm:ml-auto">
+          {coQuyenSuaKh && (
+            <Button variant="secondary" icon="edit" disabled={!chon.size} onClick={moSuaNhieu}
+              title={chon.size ? '' : 'Tích ô đầu dòng để chọn các lệnh cần sửa kế hoạch'}>
+              Sửa kế hoạch{chon.size ? ` (${chon.size})` : ''}
+            </Button>
+          )}
           <Button chiXemOk variant="secondary" icon="download" disabled={!viewItems.length}
             onClick={() => exportReleaseListExcel(viewItems, metaXem, { chip })}>Xuất Excel</Button>
           <Button icon="printer" disabled={!viewItems.length}
@@ -433,6 +478,10 @@ export default function ReleaseListModal({ open, onClose }) {
         <table className="w-full border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-emerald-50 dark:bg-emerald-950/40">
             <tr>
+              <th rowSpan={2} className={`${th} w-8 text-center`}>
+                <input type="checkbox" aria-label="Chọn tất cả lệnh đang xem" disabled={!lenhXemChon.length}
+                  checked={daChonHet} onChange={tichTatCa} title="Chọn / bỏ chọn mọi lệnh đang xem để sửa kế hoạch" />
+              </th>
               {tieuDeTren.map((h) => (h.cot && h.cot.key === 'trang_thai' ? (
                 /* TRẠNG THÁI = giai đoạn HIỆN TẠI của phần in (`dominantStageScalar`, cùng dashboard) —
                    hover/bấm ra số phần in TỪNG checkpoint + tích để lọc (cột "Đang ở" cũ). */
@@ -475,6 +524,13 @@ export default function ReleaseListModal({ open, onClose }) {
                     chỉ vẽ ở DÒNG ĐẦU của đợt và hợp nhất bằng `rowSpan` — tem không lưu phần in nên KHÔNG lặp
                     số ở từng dòng (lặp là có người cộng dồn thành số sai). Ô chữ dùng `OChu`: dài thì XUỐNG
                     DÒNG + thu nhỏ cỡ chữ, KHÔNG cắt "…". */}
+                {r._dau && (
+                  <td rowSpan={r._span} className={`${td} text-center`} onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" aria-label={`Chọn lệnh ${r.ma_lenh_san_xuat || ''}`} disabled={!duocChon(r)}
+                      checked={chon.has(r.lenh_id)} onChange={() => tichLenh(r.lenh_id)}
+                      title={duocChon(r) ? 'Chọn để sửa kế hoạch cùng lúc' : 'Dòng này không sửa kế hoạch ở đây'} />
+                  </td>
+                )}
                 {COT_CHECKLIST.map((c) => {
                   if (c.mucLenh && !r._dau) return null;
                   return (
@@ -491,6 +547,8 @@ export default function ReleaseListModal({ open, onClose }) {
       {/* SidePanel nằm TRÊN modal (Headless UI xếp chồng theo thứ tự mở) nên không cần đóng modal. */}
       <PhanInTraCuuPanel open={!!traCuu} onClose={() => setTraCuu(null)} row={traCuu} show={show}
         onDaSuaKeHoach={() => { setTraCuu(null); load(); }} />
+      <SuaKeHoachNhieuModal open={!!suaNhieu} lenhs={suaNhieu} show={show} onClose={() => setSuaNhieu(null)}
+        onDone={(ids) => { setChon((cu) => new Set([...cu].filter((id) => !ids.includes(id)))); load(); }} />
       <InLenhSanXuatModal open={inLsxOpen} onClose={() => setInLsxOpen(false)} rows={chipItems}
         onLoi={(m) => show(m, 'error')} />
 

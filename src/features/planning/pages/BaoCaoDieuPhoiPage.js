@@ -196,7 +196,7 @@ export default function BaoCaoDieuPhoiPage() {
           {xemChot && data.chot ? (
             <span className="font-medium text-amber-700">Đang xem SỐ ĐÃ CHỐT lúc {fmtDateTime(data.chot.luc)}{data.chot.nguoi ? ` (${data.chot.nguoi})` : ''}</span>
           ) : (
-            <span>Số liệu tính lúc {fmtDateTime(data.so_lieu.tinh_luc)} — Snapshot / OPEN / READY là tồn HIỆN TẠI (đã release tính tới khi giao); 2.3 – 2.9 là phát sinh ngày {ngay.split('-').reverse().join('/')}</span>
+            <span>Số liệu tính lúc {fmtDateTime(data.so_lieu.tinh_luc)} — Snapshot / OPEN / READY là tồn HIỆN TẠI (đã release tính từ Release 1 tới finish); 2.3 – 2.9 là phát sinh ngày {ngay.split('-').reverse().join('/')}</span>
           )}
           {!data.chot && ngay < homNay() && (
             <span className="font-medium text-amber-700">Ngày này chưa chốt — phần tồn đang là số hiện tại, không phải tồn của ngày {ngay.split('-').reverse().join('/')}</span>

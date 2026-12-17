@@ -12,9 +12,11 @@ import usePermissions from '../../../hooks/usePermissions';
 import useSocketReload from '../../../hooks/useSocketReload';
 import { fmtNum, ngayLocalISO } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
-import { LOAI_TABS, nhanChip, hopChipChuyen } from '../../../utils/khuChuyen';
+import { nhanChip } from '../../../utils/khuChuyen';
 import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService';
-import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot } from '../utils/danhSachFinish';
+import {
+  FILTER_FIELDS, oTimCols, khopChip, khopChipDot, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot, FINISH_TABS,
+} from '../utils/danhSachFinish';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
 import exportFinishDotExcel from '../utils/exportFinishDotExcel';
 import { postFinishTheoDot } from '../../../services/finishService';
@@ -195,7 +197,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
       await exportFinishDotExcel(r.data || [], viewItems, {
         ngay: ngayTieuDe, khu: chip ? nhanChip(chip) : '', mucTieu, ketQua,
         // Chip khu / loại chuyền đang chọn ⇒ chỉ dòng ĐỢT chạy ở khu đó (phần in chạy nhiều khu không kéo đợt khu khác theo).
-        locDot: chip ? (d) => (d.chuyen_ds || []).some((c) => hopChipChuyen(c, chip)) : null,
+        locDot: chip ? (d) => khopChipDot(d, chip) : null,
         fileName: chua ? 'danh-sach-chua-finish-theo-dot' : 'danh-sach-finish-theo-dot',
       });
       setHoiXuat(false);
@@ -315,7 +317,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
         </div>
 
         {/* HÀNG 3 — chip loại chuyền / khu, 1 hàng (thừa thì cuộn ngang) */}
-        <ChipTabs gon tabs={LOAI_TABS} value={chip} counts={counts} onChange={setChip} />
+        <ChipTabs gon tabs={FINISH_TABS} value={chip} counts={counts} onChange={setChip} />
       </div>
 
       {/* VÙNG CUỘN DUY NHẤT (`min-h-0` bắt buộc — xem Danh sách release) */}

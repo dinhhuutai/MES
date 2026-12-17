@@ -35,9 +35,9 @@ const TEN_TT_TEM = {
 const TONE_TEM = { HUY: 'danger', DA_GIAO: 'success', OQC_DAT: 'success', CHO_SUA: 'warning', CHO_OQC: 'info' };
 // Ngày / giờ trong ngày theo giờ máy (VN) — đổ sẵn ô sửa kế hoạch; ghép lại `${ngày}T${giờ}:00` như màn Lập lại kế hoạch.
 const pad2 = (n) => String(n).padStart(2, '0');
-const ngayStr = (v) => { const d = v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` : ''; };
-const gioStr = (v) => { const d = v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : ''; };
-const mkTs = (ngay, gio) => (ngay && gio ? `${ngay}T${gio}:00` : null);
+export const ngayStr = (v) => { const d = v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` : ''; };
+export const gioStr = (v) => { const d = v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : ''; };
+export const mkTs = (ngay, gio) => (ngay && gio ? `${ngay}T${gio}:00` : null);
 const khoangGio = (bd, kt) => (bd || kt ? `${gioStr(bd) || '—'} → ${gioStr(kt) || '—'}` : '');
 const th = 'whitespace-nowrap px-2 py-1.5 text-left text-[11px] font-bold uppercase tracking-wide text-ink-soft';
 const td = 'px-2 py-1.5 text-sm text-ink align-top';

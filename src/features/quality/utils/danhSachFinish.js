@@ -1,7 +1,18 @@
 // DANH SÁCH FINISH (màn OQC, 03/10/2026) — phần dùng chung giữa modal và file Excel.
 // Luật từng cột ở backend `utils/danhSachFinish.js` (dòng đã có sẵn số); ở đây chỉ: bộ lọc, chip chuyền,
 // khối tổng MỤC TIÊU / KẾT QUẢ (tính trên tập ĐANG XEM để khớp bảng khi lọc).
-import { hopChipChuyen, demChip } from '../../../utils/khuChuyen';
+import { hopChipChuyen, demChip, LOAI_TABS, nhanKhuChuyen } from '../../../utils/khuChuyen';
+import { chuanMaChuyen } from '../../../utils/maChuyen';
+
+// BÀN TÍNH VÀO MÁY Ở FINISH / DONE (17/12/2026, người dùng: "chuyển bàn 1A1B với 2A2B sang cho bên máy"): 2 bàn Canh hàng (1A1B) và
+//   Bổ sung MTĐ (2A2B) đếm vào chip "Máy" (khu MTD) — dữ liệu chuyền KHÔNG đổi (vẫn loại BAN), chỉ cách xếp nhóm ở các màn Finish / DONE.
+//   Bỏ 2 chip khu riêng của chúng ở các màn này. Các màn khác (Theo dõi chuyền, Test Run, DS release…) giữ nguyên `LOAI_TABS`.
+export const MA_BAN_TINH_MAY = ['1A1B', '2A2B'];
+const laBanTinhMay = (ma) => !!ma && MA_BAN_TINH_MAY.includes(chuanMaChuyen(ma));
+export const chuyenFinish = (c) => (c && laBanTinhMay(c.ma_chuyen) ? { ...c, ma_loai_chuyen: 'MAY' } : c);
+export const FINISH_TABS = LOAI_TABS.filter((t) => !['KHU:CANH_HANG', 'KHU:BO_SUNG_MTD'].includes(t.v));
+// Nhãn khu (cột Khu / Excel) — 1A1B, 2A2B ghi như Máy ("MTD").
+export const nhanKhuFinish = (maChuyen, maLoai) => (laBanTinhMay(maChuyen) ? nhanKhuChuyen(null, 'MAY') : nhanKhuChuyen(maChuyen, maLoai));
 
 // Bộ lọc từng trường — áp cho CẢ dòng finish LẪN tập mục tiêu (cùng tên cột).
 export const FILTER_FIELDS = [
@@ -21,10 +32,12 @@ export const oTimCols = (r) => [
 
 // 1 dòng có thể ứng NHIỀU chuyền (phần in OQC trong ngày từ nhiều lệnh) ⇒ `r.chuyen` = mảng {ma_chuyen, ma_loai_chuyen};
 // khớp chip khi BẤT KỲ chuyền nào khớp (cùng luật `hopChipChuyen` của Danh sách release / Theo dõi chuyền).
-export const khopChip = (r, chip) => !chip || (r.chuyen || []).some((c) => hopChipChuyen(c, chip));
+export const khopChip = (r, chip) => !chip || (r.chuyen || []).some((c) => hopChipChuyen(chuyenFinish(c), chip));
+// Chip cho 1 dòng ĐỢT (Excel theo đợt) — cùng luật.
+export const khopChipDot = (d, chip) => !chip || (d.chuyen_ds || []).some((c) => hopChipChuyen(chuyenFinish(c), chip));
 // Số trên chip: đếm DÒNG (khử trùng theo chỉ số dòng — 1 dòng 2 chuyền cùng loại vẫn tính 1).
 export const demChipFinish = (rows) => demChip(
-  rows.flatMap((r, i) => ((r.chuyen || []).length ? r.chuyen : [{}]).map((c) => ({ ...c, _i: i }))),
+  rows.flatMap((r, i) => ((r.chuyen || []).length ? r.chuyen : [{}]).map((c) => ({ ...chuyenFinish(c), _i: i }))),
   (x) => [x._i],
 );
 
