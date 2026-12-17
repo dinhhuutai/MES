@@ -14,8 +14,11 @@
 //   `\n` trong v = xuống dòng. Ô bị ô gộp phủ thì KHÔNG khai (giống HTML).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const so = (n) => (Number(n) || 0).toLocaleString('vi-VN');
-const pt = (n) => `${(Number(n) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+// `CHO` = số tồn nhà máy CHƯA tính xong (BE trả `dang_tinh_ton` — tải 2 phần, 17/12/2026) ⇒ ô hiện "…".
+const CHO = '…';
+export const so = (n) => (n === CHO ? CHO : (Number(n) || 0).toLocaleString('vi-VN'));
+const pt = (n) => (n === CHO ? CHO : `${(Number(n) || 0).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
+const KHOI_CHO = { po: CHO, don: CHO, ma: CHO, phan: CHO, sl: CHO, pt_sl: CHO, pt_don: CHO };
 export const ngayVN = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
@@ -94,7 +97,13 @@ function bangDanhSach(nhap, ds, dau, cot, xuat) {
 // `sl` = số liệu BE (live hoặc bản chốt) · `nhap` = ô nhập tay · `xuat` = dựng cho file (bỏ phần chỉ có trên màn hình).
 export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   const k = [];
-  const t = sl || {};
+  const cho = !!(sl && sl.dang_tinh_ton);
+  const t = cho ? {
+    ...sl, tong: KHOI_CHO, open: { ...KHOI_CHO, nhom: [] }, ready: KHOI_CHO, release: KHOI_CHO,
+    release1: { ...sl.release1, khong_trung: { ...((sl.release1 || {}).khong_trung || {}), pt_sl: CHO, pt_don: CHO } },
+    finish: { muc_tieu: KHOI_CHO, ket_qua: KHOI_CHO, chua_dat: KHOI_CHO },
+    done: { muc_tieu: KHOI_CHO, da_xac_nhan: KHOI_CHO, cho_xac_nhan: KHOI_CHO },
+  } : (sl || {});
   const tong = t.tong || { don: 0, sl: 0 };
   const open = t.open || { nhom: [] };
   const ready = t.ready || {};
@@ -132,7 +141,7 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
     dong: open.nhom.length ? open.nhom.map((n) => [
       C(`${n.ten}\n${n.ten_kr}`, { canh: 'giua' }), N(n.don, { dam: true }), N(n.ma, { dam: true }), N(n.phan, { dam: true }),
       N(n.sl, { dam: true }), C(n.nguyen_nhan || n.ten, { canh: 'giua' }), C(n.bp, { canh: 'giua' }),
-    ]) : [[C('Không có đợt vải OPEN', { gc: 7, canh: 'giua' })]],
+    ]) : [[C(cho ? 'Đang tính…' : 'Không có đợt vải OPEN', { gc: 7, canh: 'giua' })]],
   });
   k.push({ k: 'chu', v: `Tổng OPEN | OPEN 총계        ${so(open.don)} đơn/건        ${pt(open.pt_don)}`, dam: true, thut: true });
   k.push({ k: 'doan', nhan: 'Nhận xét:', o: nhapO(nhap, 'nhan_xet') });
@@ -249,7 +258,7 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
       N(dn.cho_xac_nhan[key], { dam: true }),
       ...(i === 0 ? [nhapO(nhap, 'done.nghen_bh', { gd: 4, canh: 'giua', dai: true })] : []),
       { ...nhapO(nhap, `done.tc_da.${key}`, { canh: 'giua', kieu: 'so', dam: true }), v: so(tcDa(key)) },
-      N(Math.max(0, (Number(dn.da_xac_nhan[key]) || 0) - tcDa(key)), { dam: true }),
+      N(cho ? CHO : Math.max(0, (Number(dn.da_xac_nhan[key]) || 0) - tcDa(key)), { dam: true }),
       ...(i === 0 ? [nhapO(nhap, 'done.nghen_tc', { gd: 4, canh: 'giua', dai: true })] : []),
     ]),
   });

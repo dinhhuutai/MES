@@ -4,6 +4,7 @@ import DateRangePicker from '../../../components/common/DateRangePicker';
 import Button from '../../../components/common/Button';
 import Icon from '../../../components/common/Icon';
 import Spinner from '../../../components/common/Spinner';
+import taiTheoLo from '../utils/taiTheoLo';
 import Toast from '../../../components/common/Toast';
 import NgayInput from '../../../components/common/NgayInput';
 import Pagination from '../../../components/common/Pagination';
@@ -230,6 +231,7 @@ export default function BaoCaoTongDonePage() {
   const [cheDo, setCheDo] = useState('cong_don');
   const [data, setData] = useState(null);
   const [dangTai, setDangTai] = useState(false);
+  const [tienDo, setTienDo] = useState(null); // { xong, tong } lượt đã tải — null = không tải dở
   const [loi, setLoi] = useState('');
   const [dangXuat, setDangXuat] = useState(false);
   const [chieu, setChieu] = useState('TO');
@@ -257,12 +259,16 @@ export default function BaoCaoTongDonePage() {
     if (!ngam) setLoi('');
     if (!ngam) setDangTai(true);
     try {
-      const res = await getBaoCaoTongDone(tu, den);
-      if (lan === yeuCau.current) setData(res.data);
+      // Tải dần theo lượt (17/12/2026): lượt đầu hiện ngay, số tổng cộng dần. Tải NGẦM (socket) gom đủ rồi mới thay 1 lần.
+      const gop = await taiTheoLo((lo) => getBaoCaoTongDone(tu, den, lo), {
+        conHieuLuc: () => lan === yeuCau.current,
+        moiLuot: (g, xong, tong) => { if (!ngam) { setData(g); setTienDo(xong < tong ? { xong, tong } : null); } },
+      });
+      if (gop && ngam && lan === yeuCau.current) setData(gop);
     } catch (e) {
       if (lan === yeuCau.current && !ngam) setLoi(e.message || 'Không tải được báo cáo');
     } finally {
-      if (lan === yeuCau.current) setDangTai(false);
+      if (lan === yeuCau.current) { setDangTai(false); setTienDo(null); }
     }
   }, [tu, den]);
   useEffect(() => { tai(); }, [tai]);
@@ -364,13 +370,19 @@ export default function BaoCaoTongDonePage() {
         <ChonNut ds={CHE_DO} value={cheDo} onChange={setCheDo} />
         <ChonNut ds={NHANH} value={nhanhDangChon} onChange={(v) => setKhoang(NHANH.find((n) => n.v === v).tinh(homNay))} />
         <div className="w-60"><DateRangePicker value={khoang} onChange={(v) => setKhoang(v?.from ? v : NHANH[0].tinh(homNay))} placeholder="Kỳ báo cáo" /></div>
-        <Button chiXemOk variant="secondary" icon="download" onClick={doExcel} loading={dangXuat} disabled={!data || cuKhoang}>Excel</Button>
+        <Button chiXemOk variant="secondary" icon="download" onClick={doExcel} loading={dangXuat} disabled={!data || cuKhoang || !!tienDo}>Excel</Button>
       </Toolbar>
 
       <div className="relative">
         {dangTai && data && (
           <div className="absolute inset-x-0 -top-2 z-20 h-0.5 overflow-hidden rounded-full bg-primary/10">
             <div className="h-full w-1/3 animate-pulse bg-primary" />
+          </div>
+        )}
+        {tienDo && (
+          <div className="mb-2 flex items-center gap-2 rounded-control border border-primary/20 bg-primary-wash/40 px-3 py-1.5 text-xs text-ink">
+            <Spinner size={14} />
+            Đang tải thêm phần in… {tienDo.xong}/{tienDo.tong} lượt — số liệu đang cộng dần, Excel mở khi tải xong
           </div>
         )}
         {!data && dangTai ? (

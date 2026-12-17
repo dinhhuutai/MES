@@ -50,12 +50,13 @@ export default function BaoCaoDieuPhoiPage() {
   const baseRef = useRef(null);
   baseRef.current = base;
 
-  // `ngam` = tải lại số (socket / sau gắn lý do): không đè ô tay đang sửa.
+  // `ngam` = tải lại số (socket / sau gắn lý do): không đè ô tay đang sửa — tải 1 lần, thay cả khối khi xong.
+  // Tải thường = 2 phần: phát sinh trong ngày + ô tay hiện ngay (`phan=nhanh`), số tồn nhà máy (nặng) điền vào sau (`phan=ton`).
   const tai = useCallback(async (ngayTai, ngam = false) => {
     const lan = ++yeuCau.current;
     if (!ngam) setLoading(true);
     try {
-      const res = await getBaoCaoDieuPhoi(ngayTai);
+      const res = await getBaoCaoDieuPhoi(ngayTai, ngam ? null : 'nhanh');
       if (lan !== yeuCau.current) return;
       const d = res.data;
       setData(d);
@@ -69,6 +70,11 @@ export default function BaoCaoDieuPhoiPage() {
       } else if (baseRef.current !== idMoi) {
         setNguoiKhacLuu(true);
       }
+      if (ngam) return;
+      setLoading(false);
+      const ton = await getBaoCaoDieuPhoi(ngayTai, 'ton');
+      if (lan !== yeuCau.current) return;
+      setData((cu) => (cu ? { ...cu, so_lieu: ton.data.so_lieu } : cu));
     } catch (e) {
       if (lan === yeuCau.current) show(e.message || 'Không tải được báo cáo', 'error');
     } finally {
@@ -80,6 +86,9 @@ export default function BaoCaoDieuPhoiPage() {
   useSocketReload(['dieu-phoi:updated'], () => tai(ngay, true), 800);
 
   const soLieu = data ? (xemChot && data.chot && data.chot.so_lieu ? data.chot.so_lieu : data.so_lieu) : null;
+  // Số tồn nhà máy chưa tính xong ⇒ khóa xuất file + chốt (bản chốt / file phải đủ số).
+  const dangTinhTon = !!(soLieu && soLieu.dang_tinh_ton);
+  const dangTinhTonHienTai = !!(data && data.so_lieu && data.so_lieu.dang_tinh_ton);
   const khoi = useMemo(() => (soLieu ? dungMoHinh({ sl: soLieu, nhap, ngay }) : []), [soLieu, nhap, ngay]);
 
   const doiO = useCallback((duong, giaTri) => { setNhap((cu) => datGt(cu, duong, giaTri)); setDoi(true); }, []);
@@ -174,12 +183,12 @@ export default function BaoCaoDieuPhoiPage() {
         <div className="w-40"><NgayInput value={ngay} onChange={(e) => doiNgay(e.target.value)} /></div>
         <Button variant="ghost" icon="rotate-cw" chiXemOk disabled={loading} onClick={() => tai(ngay, doi)}>Tải lại</Button>
         <MenuNut nhan={dangXuat ? 'Đang xuất…' : 'Xuất file'} icon="download" nhom={[{ muc: [
-          { ten: 'PDF (.pdf)', icon: 'file-bar-chart', chiXemOk: true, disabled: !soLieu || !!dangXuat, onClick: () => xuat('pdf') },
-          { ten: 'Word (.doc)', icon: 'type', chiXemOk: true, disabled: !soLieu || !!dangXuat, onClick: () => xuat('word') },
-          { ten: 'Excel (.xlsx)', icon: 'file-spreadsheet', chiXemOk: true, disabled: !soLieu || !!dangXuat, onClick: () => xuat('excel') },
+          { ten: 'PDF (.pdf)', icon: 'file-bar-chart', chiXemOk: true, disabled: !soLieu || dangTinhTon || !!dangXuat, onClick: () => xuat('pdf') },
+          { ten: 'Word (.doc)', icon: 'type', chiXemOk: true, disabled: !soLieu || dangTinhTon || !!dangXuat, onClick: () => xuat('word') },
+          { ten: 'Excel (.xlsx)', icon: 'file-spreadsheet', chiXemOk: true, disabled: !soLieu || dangTinhTon || !!dangXuat, onClick: () => xuat('excel') },
         ] }]} />
         <Button variant="secondary" icon="save" loading={dangLuu === 'luu'} disabled={!data || !!dangLuu} onClick={() => luu(false)}>Lưu</Button>
-        <Button icon="lock" loading={dangLuu === 'chot'} disabled={!data || !!dangLuu} onClick={() => luu(true)}>Lưu & chốt số liệu</Button>
+        <Button icon="lock" loading={dangLuu === 'chot'} disabled={!data || dangTinhTonHienTai || !!dangLuu} onClick={() => luu(true)}>Lưu & chốt số liệu</Button>
       </Toolbar>
 
       {data && (
@@ -196,6 +205,9 @@ export default function BaoCaoDieuPhoiPage() {
             <button type="button" className="font-medium text-primary hover:underline" onClick={() => setXemChot((x) => !x)}>
               {xemChot ? 'Xem số hiện tại' : `Xem số đã chốt (${fmtDateTime(data.chot.luc)})`}
             </button>
+          )}
+          {dangTinhTon && (
+            <span className="inline-flex items-center gap-1.5 font-medium text-primary"><Spinner size={14} /> Đang tính tồn nhà máy (Snapshot · OPEN · READY · RELEASE · FINISH · DONE) — ô "…" sẽ tự điền; xuất file / chốt mở khi tính xong</span>
           )}
           {data.nhap && <span>Lưu lần cuối {fmtDateTime(data.nhap.luc)}{data.nhap.nguoi ? ` · ${data.nhap.nguoi}` : ''}</span>}
           {doi && <span className="font-medium text-danger">● Có thay đổi chưa lưu</span>}
