@@ -15,8 +15,9 @@ import { nhanKhuChuyen } from '../../../utils/khuChuyen';
 import { getBaoCaoTongFinish, luuDieuPhoiFinish, lichSuDieuPhoiFinish } from '../../../services/finishService';
 import {
   gomFinish, gomTonTram, TRAM, GIAI_THICH_TRAM, NHOM_FINISH, COT_SO_CT, tenTo, soTo, ngayDMY, moTaPhanIn,
-  khopLoai, tenLoai, canhBaoHan, hanUuTien, trangThaiFinish, tenToDs, xemTo,
+  khopLoai, tenLoai, canhBaoHan, hanUuTien, trangThaiFinish, tenToDs, xemTo, CAP, locNhomCap,
 } from '../utils/baoCaoTongFinish';
+import BangTheoCap from '../components/BangTheoCap';
 import exportBaoCaoTongFinish from '../utils/exportBaoCaoTongFinish';
 import { LichSuDieuPhoiModal } from '../components/DieuPhoi';
 import DotVaiPhanIn from '../components/DotVaiPhanIn';
@@ -252,6 +253,10 @@ function dongTheoTo(r, to) {
 }
 
 const TRANG_THAI = [{ v: 'CHUA', label: 'Chưa finish' }, { v: 'DA', label: 'Đã finish' }, { v: TAT_CA, label: 'Tất cả' }];
+// Khối Chi tiết theo mã / đơn (17/12/2026): mã finish khi mọi phần in của mã finish, đơn finish khi mọi mã finish.
+const GOM_CAP_FINISH = { xong: (r) => r.finish, ngay: (r) => r.ngay_finish, sl: (r) => r.sl_giao_kho, hanHt: true };
+const timPhanFinish = (r) => [r.ten_khach_hang, r.ma_don_hang, r.ma_hang, r.ma_phan, r.mau_vai, r.kich_vai, r.kich_phim, r.mau_in,
+  r.barcode, r.ma_chuyen, r.khu, r.dieu_phoi?.nguyen_nhan, r.dieu_phoi?.owner];
 
 const SU_KIEN = ['quality:updated', 'delivery:updated', 'production:updated', 'finish:dieu-phoi'];
 
@@ -273,6 +278,7 @@ export default function BaoCaoTongFinishPage() {
   const [toCt, setToCt] = useState(TAT_CA);      // khối 3: lọc tổ
   const [trangThai, setTrangThai] = useState('CHUA'); // khối 3: CHUA | DA | TAT_CA
   const [chiQuaHan, setChiQuaHan] = useState(false);
+  const [cap, setCap] = useState('PHAN');        // khối 3: PHAN | MA | DON
   const [oChon, setOChon] = useState(null);      // modal chi tiết 1 ô: { tieuDe, moTa, rows, tram, to }
   const [trang, setTrang] = useState(1);
   const [dongSua, setDongSua] = useState(null);
@@ -345,11 +351,15 @@ export default function BaoCaoTongFinishPage() {
     .filter((r) => (trangThai === TAT_CA ? true : trangThai === 'DA' ? r.finish : !r.finish))
     .filter((r) => khopToCt(r, toCtHopLe))
     .filter((r) => !chiQuaHan || (!r.finish && [r.han_finish, r.han_hoan_tat].some((h) => h && h <= homNay)))
-    .filter((r) => khopNhieu([r.ten_khach_hang, r.ma_don_hang, r.ma_hang, r.ma_phan, r.mau_vai, r.kich_vai, r.kich_phim, r.mau_in,
-      r.barcode, r.ma_chuyen, r.khu, r.dieu_phoi?.nguyen_nhan, r.dieu_phoi?.owner], search))
+    .filter((r) => khopNhieu(timPhanFinish(r), search))
     .sort(sapChiTiet)
     .map((r) => (toCtHopLe === TAT_CA ? r : dongTheoTo(r, toCtHopLe))),
   [items, trangThai, toCtHopLe, chiQuaHan, search, homNay]);
+  // Theo mã / theo đơn: cùng bộ lọc tổ · trạng thái · quá hạn · tìm, nhưng xét ở cấp nhóm. Excel luôn có 2 sheet này.
+  const locCap = useCallback((c) => locNhomCap(items.filter((r) => khopToCt(r, toCtHopLe)), c,
+    { ...GOM_CAP_FINISH, trangThai, chiQuaHan, search, homNay, timPhan: timPhanFinish }),
+  [items, toCtHopLe, trangThai, chiQuaHan, search, homNay]);
+  const nhomCap = useMemo(() => (cap === 'PHAN' ? [] : locCap(cap)), [cap, locCap]);
   const soTrang = Math.max(1, Math.ceil(chiTiet.length / MOI_TRANG));
   const trangHopLe = Math.min(trang, soTrang);
   const dongTrang = chiTiet.slice((trangHopLe - 1) * MOI_TRANG, trangHopLe * MOI_TRANG);
@@ -379,7 +389,7 @@ export default function BaoCaoTongFinishPage() {
     try {
       await exportBaoCaoTongFinish({
         tu, den, homNay, cheDo, theoTo, theoKh, tenToKh: toKhHopLe === TAT_CA ? 'TẤT CẢ TỔ' : `TỔ ${tenTo(toKhHopLe)}`,
-        tram, nhanTram: chieuTram === 'KH' ? 'Khách hàng' : 'Tổ', chiTiet,
+        tram, nhanTram: chieuTram === 'KH' ? 'Khách hàng' : 'Tổ', chiTiet, theoMa: locCap('MA'), theoDon: locCap('DON'),
         moTaLoc: [moTaPo, TRANG_THAI.find((x) => x.v === trangThai)?.label,
           toCtHopLe !== TAT_CA ? `tổ ${tenTo(toCtHopLe)}` : '', chiQuaHan ? 'chỉ quá hạn / đến hạn' : '', search && `tìm: ${search}`]
           .filter(Boolean).join(' · '),
@@ -471,9 +481,11 @@ export default function BaoCaoTongFinishPage() {
                 onSo={(k, loai) => bamSo(chieuTram === 'KH' ? { kh: k, loai } : { to: k, loai })} />
             </Khung>
 
-            <Khung icon="list" tieuDe={`Chi tiết finish — danh sách điều phối (${fmtNum(chiTiet.length)})`}
+            <Khung icon="list" tieuDe={cap === 'PHAN' ? `Chi tiết finish — danh sách điều phối (${fmtNum(chiTiet.length)})`
+              : `Chi tiết finish theo ${cap === 'MA' ? 'mã hàng' : 'đơn'} (${fmtNum(nhomCap.length)} ${cap === 'MA' ? 'mã' : 'đơn'})`}
               phai={(
                 <>
+                  <ChonBang ds={CAP} value={cap} onChange={setCap} />
                   <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft">
                     <input type="checkbox" checked={chiQuaHan} onChange={(e) => setChiQuaHan(e.target.checked)} />
                     Chỉ quá hạn / đến hạn hôm nay
@@ -482,6 +494,13 @@ export default function BaoCaoTongFinishPage() {
                   <ChonNut ds={chonTo} value={toCtHopLe} onChange={setToCt} />
                 </>
               )}>
+              {cap !== 'PHAN' ? (
+                <BangTheoCap nhom={nhomCap} cap={cap} homNay={homNay} nhan="finish" nhanSl="SL giao qua kho" nhanHan="Hạn finish" hanHt
+                  ttPhan={ttFinishBadge} vuongPhan={vuong} ngayPhan={(r) => (r.finish ? r.ngay_finish : null)}
+                  rong={search || chiQuaHan || po.bat || toCtHopLe !== TAT_CA ? 'Không có dòng nào khớp bộ lọc'
+                    : trangThai === 'CHUA' ? `Không còn ${cap === 'MA' ? 'mã hàng' : 'đơn'} nào chưa finish` : 'Không có dữ liệu'} />
+              ) : (
+              <>
               <div className="max-h-[70vh] overflow-auto">
                 <table className="w-full min-w-max border-separate border-spacing-0 text-xs">
                   <thead className="sticky top-0 z-10 bg-surface-muted">
@@ -524,6 +543,8 @@ export default function BaoCaoTongFinishPage() {
               <div className="px-4 pb-3">
                 <Pagination page={trangHopLe} totalPages={soTrang} total={chiTiet.length} onPage={setTrang} />
               </div>
+              </>
+              )}
             </Khung>
           </div>
         ) : null}

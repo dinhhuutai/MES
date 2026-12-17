@@ -1,4 +1,4 @@
-// Xuất Excel BÁO CÁO TỔNG FINISH (mig 140) — 4 sheet đúng 4 khối trên trang (mẫu "BẢNG THEO DÕI FINISH TỔNG"):
+// Xuất Excel BÁO CÁO TỔNG FINISH (mig 140) — 6 sheet: 4 khối trên trang + "Finish theo mã" / "Finish theo đơn" (mẫu "BẢNG THEO DÕI FINISH TỔNG"):
 //   "Theo tổ" · "Theo khách hàng" (theo tổ đang chọn) · "Tồn ở các trạm" (theo chiều đang xem) · "Chi tiết finish" (đúng
 //   danh sách đang lọc, gồm 3 cột điều phối). Ghi SỐ THẬT + numFmt. `exceljs` LAZY import. Khuôn trình bày = exportBaoCaoSuaHang.
 import {
@@ -148,7 +148,38 @@ export async function luuFile(wb, tenFile) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-export default async function exportBaoCaoTongFinish({ tu, den, homNay, cheDo, theoTo, theoKh, tenToKh, tram, nhanTram, chiTiet, moTaLoc }) {
+// Cột sheet "Theo mã" / "Theo đơn" (17/12/2026 — nhóm của `gomCap`): `nhan` = 'finish' | 'DONE' · `nhanSl` · `nhanHan` ·
+//   `hanHt` = có Hạn hoàn tất. Dùng chung với Bảng theo dõi DONE tổng.
+export function cotCap(cap, { nhan, nhanSl, nhanHan, hanHt }) {
+  const pt = (g) => (g.so_phan ? Math.round((g.so_phan_xong / g.so_phan) * 1000) / 10 : 0);
+  return [
+    { h: 'KHÁCH HÀNG', w: 16, v: (g) => g.ten_khach_hang || '' },
+    { h: 'PO', w: 16, v: (g) => g.ma_don_hang || '' },
+    ...(cap === 'DON'
+      ? [{ h: 'Số mã hàng', w: 9, so: true, v: (g) => g.so_ma }, { h: `Mã đã ${nhan}`, w: 9, so: true, v: (g) => g.so_ma_xong }]
+      : [{ h: 'Mã hàng', w: 20, v: (g) => g.ma_hang || '' }]),
+    { h: 'Số phần', w: 8, so: true, v: (g) => g.so_phan },
+    { h: `Phần đã ${nhan}`, w: 9, so: true, v: (g) => g.so_phan_xong },
+    { h: `Phần chưa ${nhan}`, w: 9, so: true, v: (g) => g.so_phan - g.so_phan_xong },
+    { h: '% phần', w: 8, so: true, v: pt },
+    { h: 'SLĐH', w: 10, so: true, v: (g) => g.sldh },
+    { h: nhanSl, w: 11, so: true, v: (g) => g.sl },
+    { h: nhanHan, w: 11, v: (g) => ngayDMY(g.han) },
+    { h: 'Cảnh báo hạn', w: 15, v: (g, h) => canhBaoHan(g.han, h, g.xong)?.text || '' },
+    ...(hanHt ? [
+      { h: 'Hạn hoàn tất', w: 11, v: (g) => ngayDMY(g.han_ht) },
+      { h: 'Cảnh báo hạn hoàn tất', w: 15, v: (g, h) => canhBaoHan(g.han_ht, h, g.xong)?.text || '' },
+    ] : []),
+    { h: `Ngày ${nhan}`, w: 11, v: (g) => ngayDMY(g.ngay_xong) },
+    { h: 'Trạng thái', w: 14, v: (g) => (g.xong ? `Đã ${nhan}` : `Chưa ${nhan}`) },
+    { h: 'Phần còn vướng', w: 40, v: (g) => g.vuong.join(', ') },
+  ];
+}
+const CAP_FINISH = { nhan: 'finish', nhanSl: 'SL giao qua kho', nhanHan: 'Hạn finish', hanHt: true };
+
+export default async function exportBaoCaoTongFinish({
+  tu, den, homNay, cheDo, theoTo, theoKh, tenToKh, tram, nhanTram, chiTiet, theoMa = [], theoDon = [], moTaLoc,
+}) {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
   const wb = new ExcelJS.Workbook();
   const ky = tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`;
@@ -159,5 +190,10 @@ export default async function exportBaoCaoTongFinish({ tu, den, homNay, cheDo, t
   sheetTon(wb, 'Tồn ở các trạm', `PHẦN TỒN CHƯA FINISH Ở CÁC TRẠM — THEO ${nhanTram.toUpperCase()}`, khoang, nhanTram, tram);
   sheetBang(wb, 'Chi tiết finish', 'CHI TIẾT FINISH — DANH SÁCH ĐIỀU PHỐI', [khoang, moTaLoc].filter(Boolean).join(' · '),
     COT_CHI_TIET, chiTiet, homNay);
+  const phuCap = [khoang, moTaLoc].filter(Boolean).join(' · ');
+  sheetBang(wb, 'Finish theo mã', 'FINISH THEO MÃ HÀNG — mã finish khi mọi phần in của mã finish', phuCap,
+    cotCap('MA', CAP_FINISH), theoMa, homNay);
+  sheetBang(wb, 'Finish theo đơn', 'FINISH THEO ĐƠN — đơn finish khi mọi mã hàng của đơn finish', phuCap,
+    cotCap('DON', CAP_FINISH), theoDon, homNay);
   await luuFile(wb, `bao-cao-tong-finish${cheDo === 'trong_ky' ? '-theo-ngay' : ''}-${tu}${den !== tu ? `_${den}` : ''}.xlsx`);
 }

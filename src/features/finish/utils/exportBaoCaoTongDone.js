@@ -1,7 +1,7 @@
-// Xuất Excel BẢNG THEO DÕI DONE DELIVERY TỔNG (11/12/2026) — 4 sheet đúng các khối trên trang (mẫu của người dùng):
+// Xuất Excel BẢNG THEO DÕI DONE DELIVERY TỔNG (11/12/2026) — 6 sheet: các khối trên trang + "DONE theo mã" / "DONE theo đơn" (mẫu của người dùng):
 //   "Theo tổ" · "Theo khách hàng" (theo tổ đang chọn) · "Tồn chưa DONE" (theo chiều đang xem) · "Chi tiết chưa DONE" (đúng danh
 //   sách đang lọc). Dùng lại khuôn sheet của Báo cáo tổng finish (`exportBaoCaoTongFinish`). `exceljs` LAZY import.
-import { sheetTheoDoi, sheetTon, sheetBang, luuFile } from './exportBaoCaoTongFinish';
+import { sheetTheoDoi, sheetTon, sheetBang, luuFile, cotCap } from './exportBaoCaoTongFinish';
 import { ngayDMY, canhBaoHan } from './baoCaoTongFinish';
 import { NHOM_DONE, TRAM_DONE, trangThaiDone } from './baoCaoTongDone';
 
@@ -33,7 +33,11 @@ export const COT_CHI_TIET_DONE = [
   { h: 'Ngày DONE', w: 11, v: (r) => ngayDMY(r.ngay_done) },
 ];
 
-export default async function exportBaoCaoTongDone({ tu, den, homNay, cheDo, theoTo, theoKh, tenToKh, ton, nhanTon, chiTiet, moTaLoc }) {
+const CAP_DONE = { nhan: 'DONE', nhanSl: 'SL đã giao', nhanHan: 'Hạn Done Delivery', hanHt: false };
+
+export default async function exportBaoCaoTongDone({
+  tu, den, homNay, cheDo, theoTo, theoKh, tenToKh, ton, nhanTon, chiTiet, theoMa = [], theoDon = [], moTaLoc,
+}) {
   const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
   const wb = new ExcelJS.Workbook();
   const ky = tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`;
@@ -44,5 +48,10 @@ export default async function exportBaoCaoTongDone({ tu, den, homNay, cheDo, the
   sheetTon(wb, 'Tồn chưa DONE', `PHẦN TỒN CHƯA DONE DELIVERY — THEO ${nhanTon.toUpperCase()}`, khoang, nhanTon, ton, TRAM_DONE);
   sheetBang(wb, 'Chi tiết', 'CHI TIẾT DONE DELIVERY — DANH SÁCH ĐIỀU PHỐI', [khoang, moTaLoc].filter(Boolean).join(' · '),
     COT_CHI_TIET_DONE, chiTiet, homNay);
+  const phuCap = [khoang, moTaLoc].filter(Boolean).join(' · ');
+  sheetBang(wb, 'DONE theo mã', 'DONE DELIVERY THEO MÃ HÀNG — mã DONE khi mọi phần in của mã DONE', phuCap,
+    cotCap('MA', CAP_DONE), theoMa, homNay);
+  sheetBang(wb, 'DONE theo đơn', 'DONE DELIVERY THEO ĐƠN — đơn DONE khi mọi mã hàng của đơn DONE', phuCap,
+    cotCap('DON', CAP_DONE), theoDon, homNay);
   await luuFile(wb, `bao-cao-tong-done${cheDo === 'trong_ky' ? '-theo-ngay' : ''}-${tu}${den !== tu ? `_${den}` : ''}.xlsx`);
 }

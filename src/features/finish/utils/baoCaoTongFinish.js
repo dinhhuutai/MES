@@ -12,6 +12,7 @@
 //   · Dòng Tổng đếm DISTINCT trên cả tập (không cộng số đếm các dòng — PO / mã hàng / phần in có thể ở nhiều tổ / khách).
 //   · Bấm 1 số tổng hợp ⇒ bảng chi tiết lọc đúng tập đó (`khopLoai`).
 // ─────────────────────────────────────────────────────────────────────────────
+import { khopNhieu } from '../../../utils/timKiem';
 
 export const THU_TU_TO = ['C0', 'C1', 'C2', 'C3'];
 export const tenTo = (to) => (to === 'GC' ? 'Gia công' : to);
@@ -214,3 +215,67 @@ export const COT_SO_CT = [
 export const ngayDMY = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 // "Phần in" hiển thị: code phần + màu vải · kích vải · kích film · màu mực.
 export const moTaPhanIn = (r) => [r.mau_vai, r.kich_vai, r.kich_phim, r.mau_in].filter(Boolean).join(' · ');
+
+// ─── FINISH / DONE THEO 3 CẤP: PHẦN · MÃ · ĐƠN (17/12/2026) ─────────────────────
+// Luật công ty: phần in finish theo 7 điều kiện · MÃ HÀNG finish khi TẤT CẢ phần in của mã finish · ĐƠN finish khi TẤT CẢ mã
+//   của đơn finish (= mọi phần in của đơn). Người dùng chốt: chỉ xét các phần in ĐANG NẰM TRONG TẬP đưa vào (kỳ báo cáo + bộ lọc
+//   tổ), như cách đếm Số PO / Số mã ở bảng theo dõi. DONE dùng cùng phép gom (`o.xong` = done).
+export const CAP = [
+  { v: 'PHAN', label: 'Theo phần', icon: 'square' },
+  { v: 'MA', label: 'Theo mã', icon: 'barcode' },
+  { v: 'DON', label: 'Theo đơn', icon: 'package' },
+];
+const minNgay = (ds) => ds.filter(Boolean).sort()[0] || null;
+const maxNgay = (ds) => ds.filter(Boolean).sort().pop() || null;
+// `o` = { xong(r) · ngay(r) = ngày xong của phần in · sl(r) = SL đạt / đã giao của phần in · hanHt (true ⇒ gom thêm hạn hoàn tất) }.
+//   Trả mảng nhóm: khóa, khách, PO, mã (cấp MA), số phần / đã xong, số mã / mã đã xong (cấp DON), SLĐH, SL, hạn sớm nhất của phần
+//   CHƯA xong (đã xong hết ⇒ sớm nhất mọi phần), ngày xong (= ngày phần in xong CUỐI CÙNG, chỉ khi cả nhóm xong), phần còn vướng.
+export function gomCap(rows, cap, o) {
+  const nhom = new Map();
+  rows.forEach((r) => {
+    const k = cap === 'DON' ? khoaPo(r) : khoaMa(r);
+    if (!nhom.has(k)) nhom.set(k, { khoa: k, ten_khach_hang: r.ten_khach_hang, ma_don_hang: r.ma_don_hang, ma_hang: cap === 'DON' ? null : r.ma_hang, ds: [] });
+    nhom.get(k).ds.push(r);
+  });
+  return [...nhom.values()].map((g) => {
+    const chua = g.ds.filter((r) => !o.xong(r));
+    const xong = chua.length === 0;
+    const xet = xong ? g.ds : chua;
+    const ma = new Map();
+    g.ds.forEach((r) => ma.set(r.ma_hang || '', (ma.get(r.ma_hang || '') ?? true) && !!o.xong(r)));
+    return {
+      ...g,
+      xong,
+      so_phan: g.ds.length,
+      so_phan_xong: g.ds.length - chua.length,
+      so_ma: ma.size,
+      so_ma_xong: [...ma.values()].filter(Boolean).length,
+      sldh: g.ds.reduce((s, r) => s + (Number(r.sldh) || 0), 0),
+      sl: g.ds.reduce((s, r) => s + (Number(o.sl(r)) || 0), 0),
+      han: minNgay(xet.map((r) => r.han_finish)),
+      han_ht: o.hanHt ? minNgay(chua.map((r) => r.han_hoan_tat)) : null,
+      ngay_xong: xong ? maxNgay(g.ds.map(o.ngay)) : null,
+      vuong: chua.map((r) => r.ma_phan).filter(Boolean),
+      to_ds: [...new Set(g.ds.flatMap((r) => r.to_ds || []))],
+    };
+  });
+}
+// Sắp nhóm: chưa xong trước theo hạn sớm nhất; đã xong sau theo ngày xong mới nhất.
+export const sapCap = (a, b) => (a.xong - b.xong)
+  || (a.xong ? String(b.ngay_xong || '').localeCompare(String(a.ngay_xong || ''))
+    : String(a.han || '9').localeCompare(String(b.han || '9')))
+  || String(a.ten_khach_hang || '').localeCompare(String(b.ten_khach_hang || ''), 'vi')
+  || String(a.ma_don_hang || '').localeCompare(String(b.ma_don_hang || ''), 'vi')
+  || String(a.ma_hang || '').localeCompare(String(b.ma_hang || ''), 'vi');
+
+// Lọc + sắp nhóm cấp mã / đơn cho khối Chi tiết (2 báo cáo tổng). `rows` = phần in đã lọc tổ. `o` = bộ gom của `gomCap` + bộ lọc
+//   { trangThai: 'CHUA' | 'DA' | khác = tất cả, chiQuaHan, search, homNay, timPhan(r) = các trường tìm của 1 phần in }.
+//   Lọc theo TRẠNG THÁI CỦA NHÓM (mã / đơn còn ≥ 1 phần chưa xong = chưa xong); tìm khớp khách / PO / mã hoặc BẤT KỲ phần in nào.
+export function locNhomCap(rows, cap, o) {
+  return gomCap(rows, cap, o)
+    .filter((g) => (o.trangThai === 'DA' ? g.xong : o.trangThai === 'CHUA' ? !g.xong : true))
+    .filter((g) => !o.chiQuaHan || (!g.xong && [g.han, g.han_ht].some((h) => h && h <= o.homNay)))
+    .filter((g) => !o.search || khopNhieu([g.ten_khach_hang, g.ma_don_hang, g.ma_hang], o.search)
+      || g.ds.some((r) => khopNhieu(o.timPhan(r), o.search)))
+    .sort(sapCap);
+}

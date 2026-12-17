@@ -9,7 +9,7 @@ import { mauChoViTriPhieu } from '../../../services/mauPhieuService';
 //
 // TỪ 08/09/2026 (mig 094) mỗi kiểu có thể gắn MỘT MẪU thiết kế ở *Hệ thống → Thiết kế phiếu*.
 // ⚠⚠ ĐƯỜNG LÙI LÀ BẮT BUỘC: chưa gắn mẫu / chưa chạy migration / API lỗi ⇒ in bằng BỐ CỤC CỨNG
-//   (A4 dọc) bên dưới, Y HỆT như trước. Giao hàng là việc đang chờ ở cổng — module thiết kế không
+//   (A5 ngang, trước 17/12/2026 là A4 dọc) bên dưới. Giao hàng là việc đang chờ ở cổng — module thiết kế không
 //   được phép làm hỏng đường in. Vì vậy mọi lỗi ở nhánh mẫu đều nuốt và lùi, KHÔNG ném lên.
 // ⚠ KHÔNG dùng `alert/confirm` — popup bị chặn thì NÉM Error để trang gọi hiện Toast (§6).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -99,11 +99,13 @@ export function gopTheoCodePhan(tems) {
   }));
 }
 
+// Khổ A5 NGANG (17/12/2026, người dùng: in phiếu giao mặc định A5 — trước là A4 dọc): A5 ngang rộng 210mm = đúng bề ngang A4 dọc
+//   ⇒ bố cục giữ nguyên, chỉ tờ thấp hơn (bảng dài tự sang tờ sau). Khai tên khổ để trình duyệt chọn sẵn giấy A5 (`sizePage`).
 // ⚠ `@page margin: 0` + lề bằng padding của body (02/10/2026): lề `@page` là chỗ trình duyệt in dòng
 //   đầu/chân trang của nó (ngày giờ in · "Phiếu giao <số CT>" · URL) — người dùng chốt bỏ. Cùng luật với
 //   phiếu theo mẫu (`renderMauPhieu.cssPhieu`).
 const CSS = `
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A5 landscape; margin: 0; }
   *{box-sizing:border-box}
   body{font-family:Inter,Arial,sans-serif;color:#111827;margin:0;padding:12mm 10mm;font-size:12px}
   .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111827;padding-bottom:6px}
@@ -241,7 +243,7 @@ async function htmlTheoMau(gh, gop, nguoiIn, tuIn = true) {
   }
 }
 
-// ─── BỐ CỤC CỨNG (đường lùi — A4 dọc) ───────────────────────────────────────
+// ─── BỐ CỤC CỨNG (đường lùi — A5 ngang) ───────────────────────────────────────
 function htmlCung(gh, gop, nguoiIn = '') {
   const tems = gh.tems || [];
   const tong = tems.reduce((s, t) => s + (Number(t.so_luong_giao) || 0), 0);
@@ -347,14 +349,14 @@ export async function printPhieuGiao(gh, { gop = false, nguoiIn: nguoiBam = '' }
 }
 
 // Tài liệu XEM TRƯỚC 1 phiếu giao (không tự in) — modal In phiếu giao. Đi ĐÚNG đường in ở trên (mẫu đã gắn ⇒ mẫu, chưa gắn ⇒
-//   bố cục cứng A4 dọc) ⇒ xem sao in vậy. Trả { html, theoMau, rongMm, caoMm }.
+//   bố cục cứng A5 ngang) ⇒ xem sao in vậy. Trả { html, theoMau, rongMm, caoMm }.
 // Chỉ thêm CSS `@media screen` (không ảnh hưởng bản in): mỗi tờ cao đủ khổ giấy + vạch đứt giữa 2 tờ cho dễ hình dung.
 export async function htmlPhieuGiaoXem(gh, { gop = false, nguoiIn: nguoiBam = '' } = {}) {
   const nguoiIn = nguoiInDau(gh, nguoiBam);
   const m = await htmlTheoMau(gh, gop, nguoiIn, false);
   const [html, rongMm, caoMm, cssXem] = m
     ? [m.html, m.kho.rongGiay, m.kho.caoGiay, `.to{min-height:${m.kho.caoGiay}mm}.to+.to{border-top:1px dashed #94a3b8}`]
-    : [htmlCung(gh, gop, nguoiIn), 210, 297, 'html{min-height:297mm}'];
+    : [htmlCung(gh, gop, nguoiIn), 210, 148, 'html{min-height:148mm}'];
   return { html: html.replace('</head>', `<style>@media screen{${cssXem}}</style></head>`), theoMau: !!m, rongMm, caoMm };
 }
 

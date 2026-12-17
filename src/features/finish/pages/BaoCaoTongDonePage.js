@@ -14,7 +14,8 @@ import { khopNhieu } from '../../../utils/timKiem';
 import { nhanKhuChuyen } from '../../../utils/khuChuyen';
 import { getBaoCaoTongDone } from '../../../services/finishService';
 import { luuDieuPhoiDone, lichSuDieuPhoiDone } from '../../../services/deliveryService';
-import { tenTo, soTo, ngayDMY, moTaPhanIn, canhBaoHan, tenToDs } from '../utils/baoCaoTongFinish';
+import { tenTo, soTo, ngayDMY, moTaPhanIn, canhBaoHan, tenToDs, CAP, locNhomCap } from '../utils/baoCaoTongFinish';
+import BangTheoCap from '../components/BangTheoCap';
 import {
   NHOM_DONE, TRAM_DONE, GIAI_THICH_TRAM_DONE, gomDone, gomTonDone, khopLoaiDone, tenLoaiDone, trangThaiDone,
 } from '../utils/baoCaoTongDone';
@@ -49,6 +50,10 @@ const NHANH = [
 const MOI_TRANG = 100;
 const CHE_DO = [{ v: 'cong_don', label: 'Cộng dồn' }, { v: 'trong_ky', label: 'Theo ngày chọn' }];
 const TRANG_THAI = [{ v: 'CHUA', label: 'Chưa DONE' }, { v: 'DA', label: 'Đã DONE' }, { v: TAT_CA, label: 'Tất cả' }];
+// Khối Chi tiết theo mã / đơn (17/12/2026): mã DONE khi mọi phần in của mã DONE, đơn DONE khi mọi mã DONE.
+const GOM_CAP_DONE = { xong: (r) => !!r.done, ngay: (r) => r.ngay_done, sl: (r) => r.sl_giao, hanHt: false };
+const timPhanDone = (r) => [r.ten_khach_hang, r.ma_don_hang, r.ma_hang, r.ma_phan, r.mau_vai, r.kich_vai, r.kich_phim, r.mau_in,
+  r.barcode, r.ma_chuyen, r.khu, r.dieu_phoi?.nguyen_nhan, r.dieu_phoi?.owner, r.dieu_phoi?.ghi_chu];
 const coTo = (r, to) => r.to_ds.includes(to);
 // Chưa DONE trước — theo ngày sớm nhất của Hạn xử lý · Hạn DONE; đã DONE sau — theo ngày DONE.
 const mocSap = (r) => (r.done ? r.ngay_done : [r.dieu_phoi?.han_xu_ly, r.han_finish].filter(Boolean).sort()[0]) || '9';
@@ -234,6 +239,7 @@ export default function BaoCaoTongDonePage() {
   const [toCt, setToCt] = useState(TAT_CA);
   const [trangThai, setTrangThai] = useState('CHUA');
   const [chiQuaHan, setChiQuaHan] = useState(false);
+  const [cap, setCap] = useState('PHAN');
   const [oChon, setOChon] = useState(null);
   const [trang, setTrang] = useState(1);
   const [dongSua, setDongSua] = useState(null);
@@ -298,10 +304,13 @@ export default function BaoCaoTongDonePage() {
     .filter((r) => (trangThai === TAT_CA ? true : trangThai === 'DA' ? r.done : !r.done))
     .filter((r) => toCtHopLe === TAT_CA || coTo(r, toCtHopLe))
     .filter((r) => !chiQuaHan || (!r.done && !!r.han_finish && r.han_finish <= homNay))
-    .filter((r) => khopNhieu([r.ten_khach_hang, r.ma_don_hang, r.ma_hang, r.ma_phan, r.mau_vai, r.kich_vai, r.kich_phim, r.mau_in,
-      r.barcode, r.ma_chuyen, r.khu, r.dieu_phoi?.nguyen_nhan, r.dieu_phoi?.owner, r.dieu_phoi?.ghi_chu], search))
+    .filter((r) => khopNhieu(timPhanDone(r), search))
     .sort(sapChiTiet),
   [items, trangThai, toCtHopLe, chiQuaHan, search, homNay]);
+  const locCap = useCallback((c) => locNhomCap(items.filter((r) => toCtHopLe === TAT_CA || coTo(r, toCtHopLe)), c,
+    { ...GOM_CAP_DONE, trangThai, chiQuaHan, search, homNay, timPhan: timPhanDone }),
+  [items, toCtHopLe, trangThai, chiQuaHan, search, homNay]);
+  const nhomCap = useMemo(() => (cap === 'PHAN' ? [] : locCap(cap)), [cap, locCap]);
   const soTrang = Math.max(1, Math.ceil(chiTiet.length / MOI_TRANG));
   const trangHopLe = Math.min(trang, soTrang);
   const dongTrang = chiTiet.slice((trangHopLe - 1) * MOI_TRANG, trangHopLe * MOI_TRANG);
@@ -333,7 +342,7 @@ export default function BaoCaoTongDonePage() {
     try {
       await exportBaoCaoTongDone({
         tu, den, homNay, cheDo, theoTo, theoKh, tenToKh: toKhHopLe === TAT_CA ? 'TẤT CẢ TỔ' : `TỔ ${tenTo(toKhHopLe)}`,
-        ton, nhanTon: chieuTon === 'KH' ? 'Khách hàng' : 'Tổ', chiTiet,
+        ton, nhanTon: chieuTon === 'KH' ? 'Khách hàng' : 'Tổ', chiTiet, theoMa: locCap('MA'), theoDon: locCap('DON'),
         moTaLoc: [TRANG_THAI.find((x) => x.v === trangThai)?.label, toCtHopLe !== TAT_CA ? `tổ ${tenTo(toCtHopLe)}` : '',
           chiQuaHan ? 'chỉ quá hạn / đến hạn' : '', search && `tìm: ${search}`].filter(Boolean).join(' · '),
       });
@@ -408,9 +417,11 @@ export default function BaoCaoTongDonePage() {
                 onSo={(k, loai) => bamSo(chieuTon === 'KH' ? { kh: k, loai } : { to: k, loai })} />
             </Khung>
 
-            <Khung icon="list" tieuDe={`Chi tiết DONE delivery — danh sách điều phối (${fmtNum(chiTiet.length)})`}
+            <Khung icon="list" tieuDe={cap === 'PHAN' ? `Chi tiết DONE delivery — danh sách điều phối (${fmtNum(chiTiet.length)})`
+              : `Chi tiết DONE delivery theo ${cap === 'MA' ? 'mã hàng' : 'đơn'} (${fmtNum(nhomCap.length)} ${cap === 'MA' ? 'mã' : 'đơn'})`}
               phai={(
                 <>
+                  <ChonBang ds={CAP} value={cap} onChange={setCap} />
                   <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft">
                     <input type="checkbox" checked={chiQuaHan} onChange={(e) => setChiQuaHan(e.target.checked)} />
                     Chỉ quá hạn / đến hạn hôm nay
@@ -419,6 +430,13 @@ export default function BaoCaoTongDonePage() {
                   <ChonNut ds={chonTo} value={toCtHopLe} onChange={setToCt} />
                 </>
               )}>
+              {cap !== 'PHAN' ? (
+                <BangTheoCap nhom={nhomCap} cap={cap} homNay={homNay} nhan="DONE" nhanSl="SL đã giao" nhanHan="Hạn Done Delivery"
+                  ttPhan={ttDoneBadge} vuongPhan={vuongDone} ngayPhan={(r) => (r.done ? r.ngay_done : null)}
+                  rong={search || chiQuaHan || toCtHopLe !== TAT_CA ? 'Không có dòng nào khớp bộ lọc'
+                    : trangThai === 'CHUA' ? `Không còn ${cap === 'MA' ? 'mã hàng' : 'đơn'} nào chưa DONE` : 'Không có dữ liệu'} />
+              ) : (
+              <>
               <div className="max-h-[70vh] overflow-auto">
                 <table className="w-full min-w-max border-separate border-spacing-0 text-xs">
                   <thead className="sticky top-0 z-10 bg-surface-muted">
@@ -460,6 +478,8 @@ export default function BaoCaoTongDonePage() {
               <div className="px-4 pb-3">
                 <Pagination page={trangHopLe} totalPages={soTrang} total={chiTiet.length} onPage={setTrang} />
               </div>
+              </>
+              )}
             </Khung>
           </div>
         ) : null}

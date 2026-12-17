@@ -37,6 +37,15 @@ export function khoPhieu(boCuc) {
   };
 }
 
+// `@page size` theo TÊN KHỔ chuẩn (17/12/2026, người dùng: "khi in phiếu giao, cho trình duyệt mặc định là A5"): khai bằng số mm
+//   (`210mm 148mm`) thì trình duyệt không nhận ra là A5 ⇒ hộp in vẫn đứng ở khổ mặc định của máy in (A4). Khai `A5 landscape` để
+//   trình duyệt chọn sẵn giấy A5 đúng hướng. Khổ lạ (không có trong `KHO`) ⇒ giữ số mm.
+export function sizePage(boCuc) {
+  const ten = (boCuc && boCuc.kho) || 'A4';
+  if (!KHO[ten]) { const k = khoPhieu(boCuc); return `${k.rongGiay}mm ${k.caoGiay}mm`; }
+  return `${ten} ${(boCuc && boCuc.huong) === 'ngang' ? 'landscape' : 'portrait'}`;
+}
+
 // CSS tờ phiếu — chỉ khung + lưới; kiểu chữ/viền do TỪNG Ô tự mang theo (inline style do `renderKhung`
 // sinh), y hệt cách làm của mẫu tem.
 // ⚠⚠ `@page margin: 0` + lề dựng bằng PADDING của từng tờ `.to` (02/10/2026): lề `@page` là chỗ trình
@@ -57,7 +66,7 @@ export function cssPhieu(boCuc) {
   table.mt-luoi td { padding: ${PAD_DOC_MM / 2}mm 0.8mm; line-height: 1.15; overflow: hidden; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }
-  @page { size: ${k.rongGiay}mm ${k.caoGiay}mm; margin: 0; }`;
+  @page { size: ${sizePage(boCuc)}; margin: 0; }`;
 }
 
 // Một khối lưới ô (đầu / cuối phiếu).

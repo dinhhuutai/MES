@@ -113,7 +113,7 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   ] });
 
   // ── I. SNAPSHOT ──
-  k.push({ k: 'muc', v: 'I. TỔNG QUAN NHANH (SNAPSHOT) | I. 빠른 개요 (SNAPSHOT)' });
+  k.push({ k: 'muc', v: 'I. TỔNG QUAN NHANH (SNAPSHOT) – TỒN TẠI NHÀ MÁY | I. 빠른 개요 (SNAPSHOT) – 공장 내 재고' });
   k.push({ k: 'thong_tin', dong: [
     ['- Tổng số đơn | 총 주문 수', C(`${so(tong.don)} đơn/건`)],
     ['- Tổng sản lượng | 총 생산량', C(`${so(tong.sl)} (100%)`)],
@@ -164,7 +164,7 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   k.push({ k: 'chu', v: 'Kết luận/결론: Được phép RELEASE | RELEASE 가능', dam: true });
 
   // ── 2.3 RELEASE 1 ──
-  k.push({ k: 'muc', v: '2.3. RELEASE 1', nho: true });
+  k.push({ k: 'muc', v: '2.3. RELEASE 1 (phát sinh trong ngày | 당일 발생)', nho: true });
   const COT_R = [1.6, 1.2, 1, 1, 1.2, 2.6];
   const dongR1 = r1.nhom.map((n) => [C(`${n.ten} | ${n.ten_kr}`, { canh: 'giua' }), N(n.don), N(n.ma), N(n.phan), N(n.sl), hop(!n.loi)]);
   dongR1.push([C('TOTAL | 총계', { dam: true, canh: 'giua' }), N(r1.tong.don, { dam: true }), N(r1.tong.ma, { dam: true }),
@@ -178,18 +178,18 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   const COT_T = [1.6, 1.2, 1, 1, 3.8];
   const tr = t.test_run || {};
   const tf = t.test_fail || {};
-  k.push({ k: 'muc', v: '2.4. TEST RUN', nho: true });
+  k.push({ k: 'muc', v: '2.4. TEST RUN (trong ngày | 당일)', nho: true });
   k.push({ k: 'bang', cot: COT_T, dau: [[H(''), DAU_DON, DAU_MA, DAU_PHAN, H('Tình trạng | 상태')]],
     dong: [[C('TOTAL', { dam: true, canh: 'giua' }), N(tr.don), N(tr.ma), N(tr.phan), hop(true)]] });
   k.push({ k: 'chu', v: `TỔNG TEST RUN        ${so(tr.don)} đơn/건`, dam: true, thut: true });
-  k.push({ k: 'muc', v: '2.4. TEST RUN FAILED', nho: true });
+  k.push({ k: 'muc', v: '2.4. TEST RUN FAILED (trong ngày | 당일)', nho: true });
   k.push({ k: 'bang', cot: COT_T, dau: [[H(''), DAU_DON, DAU_MA, DAU_PHAN, H('Tình trạng | 상태')]],
     dong: [[C('TOTAL', { dam: true, canh: 'giua' }), N(tf.don), N(tf.ma), N(tf.phan), hop(!(tf.phan > 0))]] });
   k.push({ k: 'chu', v: `TỔNG TEST RUN FAILED        ${so(tf.don)} đơn/건`, dam: true, thut: true });
 
   // ── 2.5 RELEASE 2 ──
   const r2 = t.release2 || {};
-  k.push({ k: 'muc', v: '2.5. RELEASE 2', nho: true });
+  k.push({ k: 'muc', v: '2.5. RELEASE 2 (trong ngày | 당일)', nho: true });
   k.push({ k: 'bang', cot: COT_R, dau: [[H('Chuyền | 라인'), DAU_DON, DAU_MA, DAU_PHAN, DAU_SL, H('Tình trạng | 상태')]],
     dong: [[C('TOTAL', { dam: true, canh: 'giua' }), N(r2.don, { dam: true }), N(r2.ma, { dam: true }), N(r2.phan, { dam: true }),
       N(r2.sl, { dam: true }), hop(!r2.loi)]] });
@@ -197,7 +197,7 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
 
   // ── 2.6 CẤM RELEASE / 2.7 VI PHẠM HỆ ──
   const cam = t.cam_release || [];
-  k.push({ k: 'muc', v: '2.6. DANH SÁCH ĐƠN CẤM RELEASE', nho: true });
+  k.push({ k: 'muc', v: '2.6. DANH SÁCH ĐƠN CẤM RELEASE (trong ngày | 당일)', nho: true });
   k.push({
     k: 'bang', cot: [1.5, 1.6, 1.2, 1.1, 1.1, 1, 3],
     dau: [[H('PO'), H('Mã hàng'), H('Màu vải'), H('Kích vải'), H('Kích phim'), H('SL RELEASE'), H('Nguyên nhân')]],
@@ -207,7 +207,7 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   });
   k.push({ k: 'chu', v: `Đơn cấm Release:        ${so(t.cam_don)} đơn/건`, dam: true });
   const vp = t.vi_pham || [];
-  k.push({ k: 'muc', v: '2.7. DANH SÁCH ĐƠN VI PHẠM HỆ', nho: true });
+  k.push({ k: 'muc', v: '2.7. DANH SÁCH ĐƠN VI PHẠM HỆ (trong ngày | 당일)', nho: true });
   k.push({
     k: 'bang', cot: [1.5, 1.6, 1.1, 1, 1, 1, 1.2, 1.8, 1.4],
     dau: [[H('PO'), H('Mã hàng'), H('Màu vải'), H('Kích vải'), H('Kích phim'), H('SL Release'), H('Owner'), H('Nguyên nhân'), H('Mức độ cảnh báo')]],

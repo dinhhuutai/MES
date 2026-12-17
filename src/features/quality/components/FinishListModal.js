@@ -16,6 +16,9 @@ import { LOAI_TABS, nhanChip } from '../../../utils/khuChuyen';
 import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService';
 import { FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot } from '../utils/danhSachFinish';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
+import exportFinishDotExcel from '../utils/exportFinishDotExcel';
+import { postFinishTheoDot } from '../../../services/finishService';
+import FinishTheoDotModal from '../../finish/components/FinishTheoDotModal';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
 import NutCoChe from './CoCheFinishDone';
 
@@ -122,6 +125,10 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   const [filters, setFilters] = useState({});
   const [moLoc, setMoLoc] = useState(false);
   const [dongChuyen, setDongChuyen] = useState(null); // dòng đang mở hộp "Chuyển finish"
+  // 17/12/2026: bấm 1 dòng ⇒ modal chi tiết finish THEO ĐỢT VẢI; Xuất Excel hỏi "theo phần / theo đợt".
+  const [xemDot, setXemDot] = useState(null);
+  const [hoiXuat, setHoiXuat] = useState(false);
+  const [dangXuat, setDangXuat] = useState(false);
 
   // `ngam` = tải lại do socket: không spinner, không toast lỗi (giữ bảng cũ).
   const load = useCallback(async (ngam = false) => {
@@ -171,6 +178,26 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     } catch (e) {
       show(e.message || 'Chuyển finish thất bại', 'error');
       throw e;
+    }
+  };
+
+  const xuatTheoPhan = () => exportFinishListExcel(viewItems, {
+    ngay: ngayTieuDe, mucTieu, ketQua,
+    ...(chua ? { tieuDe: 'DANH SÁCH CHƯA FINISH — XÁC NHẬN CHẠY / CHẠY HOÀN TẤT NGÀY' } : {}),
+  }, chua ? 'danh-sach-chua-finish' : 'danh-sach-finish');
+  const xuatTheoDot = async () => {
+    setDangXuat(true);
+    try {
+      const r = await postFinishTheoDot(viewItems.map((x) => x.phan_in_id));
+      await exportFinishDotExcel(r.data || [], viewItems, {
+        ngay: ngayTieuDe, khu: chip ? nhanChip(chip) : '',
+        fileName: chua ? 'danh-sach-chua-finish-theo-dot' : 'danh-sach-finish-theo-dot',
+      });
+      setHoiXuat(false);
+    } catch (e) {
+      show(e.message || 'Xuất Excel theo đợt thất bại', 'error');
+    } finally {
+      setDangXuat(false);
     }
   };
 
@@ -257,10 +284,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           )}
           <div className="ml-auto flex items-center gap-2">
             <Button chiXemOk variant="secondary" icon="download" disabled={!viewItems.length && !mucTieu.phan}
-              onClick={() => exportFinishListExcel(viewItems, {
-                ngay: ngayTieuDe, mucTieu, ketQua,
-                ...(chua ? { tieuDe: 'DANH SÁCH CHƯA FINISH — XÁC NHẬN CHẠY / CHẠY HOÀN TẤT NGÀY' } : {}),
-              }, chua ? 'danh-sach-chua-finish' : 'danh-sach-finish')}>Xuất Excel</Button>
+              onClick={() => (laSx ? setHoiXuat(true) : xuatTheoPhan())}>Xuất Excel</Button>
           </div>
         </div>
 
@@ -327,12 +351,14 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
                         : 'Chưa có phần in nào được OQC cho qua giao trong khoảng ngày này'}
               </td></tr>
             ) : viewItems.map((r, i) => (
-              <tr key={r.phan_in_id} className="border-t border-line/60 hover:bg-surface-muted/50">
+              <tr key={r.phan_in_id} onClick={laSx ? () => setXemDot(r) : undefined}
+                title={laSx ? 'Bấm để xem chi tiết finish theo đợt vải' : undefined}
+                className={`border-t border-line/60 hover:bg-surface-muted/50 ${laSx ? 'cursor-pointer' : ''}`}>
                 <td className={`${td} text-center text-ink-soft`}>{i + 1}</td>
                 {chua && (
                   <td className={td}>
                     {r.duoc_chuyen && coQuyenChuyen ? (
-                      <Button variant="primary" className="!px-2.5 !py-1 !text-xs" onClick={() => setDongChuyen(r)}>
+                      <Button variant="primary" className="!px-2.5 !py-1 !text-xs" onClick={(e) => { e.stopPropagation(); setDongChuyen(r); }}>
                         Chuyển finish
                       </Button>
                     ) : <span className="text-xs text-ink-soft">—</span>}
@@ -406,6 +432,26 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           </div>
         )}
         hauQua="Phần in vào Danh sách finish ngày hôm nay. Admin hủy được ở trang Hệ thống › Mở điều kiện finish." />
+
+      <FinishTheoDotModal phanIn={xemDot} onClose={() => setXemDot(null)} />
+
+      <Modal open={hoiXuat} onClose={() => !dangXuat && setHoiXuat(false)} size="sm" title="Xuất Excel">
+        <div className="space-y-2">
+          <p className="text-sm text-ink-soft">{fmtNum(viewItems.length)} phần in đang xem — xuất theo:</p>
+          <button type="button" disabled={dangXuat} onClick={() => { xuatTheoPhan(); setHoiXuat(false); }}
+            className="w-full rounded-control border border-line px-3 py-2 text-left hover:border-primary hover:bg-primary-wash/40 disabled:opacity-50">
+            <div className="text-sm font-semibold text-ink">Theo phần in</div>
+            <div className="text-xs text-ink-soft">1 dòng / phần in — như hiện tại</div>
+          </button>
+          <button type="button" disabled={dangXuat || !viewItems.length} onClick={xuatTheoDot}
+            className="w-full rounded-control border border-line px-3 py-2 text-left hover:border-primary hover:bg-primary-wash/40 disabled:opacity-50">
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+              Theo đợt vải {dangXuat && <span className="text-xs font-normal text-ink-soft">đang lấy số liệu…</span>}
+            </div>
+            <div className="text-xs text-ink-soft">1 dòng / đợt vải — mẫu "DANH SÁCH FINISH" (ID · chuyền · giờ BD/KT · thợ in · đạt · sửa đạt · hủy…)</div>
+          </button>
+        </div>
+      </Modal>
 
       <Toast toast={toast} />
     </>
