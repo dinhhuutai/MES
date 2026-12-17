@@ -73,7 +73,8 @@ export const MODULES = [
       { ten: 'Phân loại lỗi', route: '/san-xuat/phan-loai-loi', perm: ['PHAN_LOAI_LOI', 'KCS'] },
       { ten: 'Sửa', route: '/san-xuat/sua', perm: 'SUA', siSo: 'SX_SUA' },
       // Danh sách CHƯA finish (7 điều kiện) — chỗ duyệt "Chuyển finish". Danh sách ĐÃ finish ở module Finish (mig 140).
-      { ten: 'Danh sách chưa finish', route: '/san-xuat/danh-sach-finish', perm: ['PROD_RUN', 'PROD_MONITOR', 'OQC'] },
+      // Sĩ số trạm Finish (vào = xác nhận chạy · ra = finish) — câu nặng ⇒ tải sau trang (`siSoTre` ms).
+      { ten: 'Danh sách chưa finish', route: '/san-xuat/danh-sach-finish', perm: ['PROD_RUN', 'PROD_MONITOR', 'OQC'], siSo: 'FINISH', siSoTre: 2500 },
       // Báo cáo sản xuất ngày (02/10/2026) — theo tổ × nhóm chuyền + chi tiết phần in; cùng quyền API.
       { ten: 'Báo cáo sản xuất', route: '/san-xuat/bao-cao', perm: ['PROD_RUN', 'PROD_MONITOR'] },
       // Báo cáo bất thường dừng chuyền (02/10/2026) — từ các lần "Ngừng chuyền" ở RunPanel; cùng quyền API.
@@ -140,7 +141,7 @@ export const MODULES = [
     mau: 'bg-lime-50 text-lime-700',
     children: [
       { ten: 'Báo cáo tổng finish', route: '/finish/bao-cao-tong', perm: 'FINISH_VIEW' },
-      { ten: 'Danh sách đã finish', route: '/finish/danh-sach', perm: 'FINISH_VIEW' },
+      { ten: 'Danh sách đã finish', route: '/finish/danh-sach', perm: 'FINISH_VIEW', siSo: 'FINISH', siSoTre: 2500 },
     ],
   },
   {

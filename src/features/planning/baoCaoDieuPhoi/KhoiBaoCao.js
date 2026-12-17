@@ -2,7 +2,8 @@ import Icon from '../../../components/common/Icon';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // VẼ MÔ HÌNH BÁO CÁO ĐIỀU PHỐI TRÊN MÀN HÌNH (16/12/2026) — cùng mô hình với bản xuất (`moHinh.js`), khác ở chỗ ô có `nhap`
-//   là ô SỬA TẠI CHỖ (nền vàng nhạt), bảng danh sách nhập tay có nút thêm / xóa dòng / chọn từ READY.
+//   là ô SỬA TẠI CHỖ (nền vàng nhạt), bảng danh sách nhập tay có nút thêm / xóa dòng / chọn từ READY; bảng 4.5 / 4.6 có dòng
+//   TỰ ĐỘNG ở đầu (`sua.tuDong`, không xóa được — chỉ sửa ô tay), dòng thêm tay ở dưới.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const NEN = { dau: 'bg-slate-100', do: 'bg-red-100' };
@@ -41,12 +42,14 @@ function O({ o: oGoc, the: The = 'td', onDoi, khoa }) {
 function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon }) {
   const tong = b.cot.reduce((a, x) => a + x, 0);
   const sua = b.sua;
+  const tuDong = (sua && sua.tuDong) || 0; // dòng tự động ở đầu bảng (4.5 / 4.6) — không xóa được, dòng tay đếm từ sau
+  const soTay = b.dong.length - tuDong;
   return (
     <div className="my-1 overflow-x-auto">
       <table className="w-full min-w-[640px] table-fixed border-collapse">
         <colgroup>
           {b.cot.map((w, i) => <col key={i} style={{ width: `${(w / tong) * 100}%` }} />)}
-          {sua && <col style={{ width: 36 }} />}
+          {sua && <col style={{ width: tuDong ? 52 : 36 }} />}
         </colgroup>
         <thead>
           {b.dau.map((r, ri) => (
@@ -60,9 +63,10 @@ function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon }) {
           {b.dong.map((r, ri) => (
             <tr key={ri}>
               {r.map((o, ci) => <O key={ci} o={o} onDoi={onDoi} khoa={khoa} />)}
-              {sua && (
+              {sua && ri < tuDong && <td className="border border-slate-400 text-center text-[10px] text-ink-soft" title="Dòng hệ thống tự lấy">Tự động</td>}
+              {sua && ri >= tuDong && (
                 <td className="border border-slate-400 text-center">
-                  <button type="button" disabled={khoa} onClick={() => onXoaDong(sua.ds, ri)} title="Xóa dòng"
+                  <button type="button" disabled={khoa} onClick={() => onXoaDong(sua.ds, ri - tuDong)} title="Xóa dòng"
                     className="rounded p-1 text-ink-soft hover:bg-red-50 hover:text-danger disabled:opacity-40">
                     <Icon name="trash-2" size={14} />
                   </button>
@@ -79,17 +83,17 @@ function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon }) {
       </table>
       {sua && (
         <div className="mt-1.5 flex flex-wrap gap-2">
-          <button type="button" disabled={khoa || b.dong.length >= sua.toiDa} onClick={() => onThemDong(sua.ds)}
+          <button type="button" disabled={khoa || soTay >= sua.toiDa} onClick={() => onThemDong(sua.ds)}
             className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-wash disabled:opacity-40">
             <Icon name="plus" size={14} /> Thêm dòng
           </button>
           {sua.chon && (
-            <button type="button" disabled={khoa || b.dong.length >= sua.toiDa} onClick={() => onChon(sua.ds, sua.chon)}
+            <button type="button" disabled={khoa || soTay >= sua.toiDa} onClick={() => onChon(sua.ds, sua.chon)}
               className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary-wash disabled:opacity-40">
               <Icon name="list" size={14} /> {sua.chon === 'READY' ? 'Chọn từ READY' : 'Chọn từ OPEN / READY'}
             </button>
           )}
-          <span className="self-center text-[11px] text-ink-soft">Tối đa {sua.toiDa} dòng</span>
+          <span className="self-center text-[11px] text-ink-soft">{tuDong ? `Thêm tay tối đa ${sua.toiDa} dòng (dưới danh sách tự động)` : `Tối đa ${sua.toiDa} dòng`}</span>
         </div>
       )}
     </div>

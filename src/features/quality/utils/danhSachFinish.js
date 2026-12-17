@@ -70,16 +70,23 @@ export const DK_FINISH = [
 // LỌC "CHỐT FINISH" của Danh sách chưa finish — 2 nhóm riêng để xưởng xem rồi bấm Chuyển finish. So `sgiao` = Σ SL qua
 //   OQC của tem đã tích giao (cùng số với điều kiện SL) với SLĐH. Đọc `dk` BE trả sẵn, không chấm lại điều kiện.
 //   · THIEU_SL  — đủ 6 điều kiện đầu (in · kiểm · phân loại lỗi · sửa · OQC · tích giao) mà SL < SLĐH.
-//   · SUA_DU_SL — in xong · kiểm xong · SỬA CHƯA XONG mà SL ≥ SLĐH.
+//   · SUA_DU_SL — in xong · kiểm xong · PHÂN LOẠI LỖI / SỬA CHƯA XONG mà SL ≥ SLĐH (17/12/2026: bấm Chuyển finish được — BE
+//     `dieuKienFinish.danhGiaFinish` `SUA_DU_SL`).
 const SAU_DK_DAU = ['CHAY', 'KIEM', 'PHAN_LOAI', 'SUA', 'OQC', 'TICH'];
 export const LOC_CHOT = [
   { ma: 'THIEU_SL', ten: 'Xong hết, SL < SLĐH', giaiThich: 'In xong · kiểm xong · phân loại lỗi xong · sửa xong · qua OQC · đã tích giao mà SL đạt (Sgiao) < SLĐH',
     khop: (r) => !r.finish && !!r.dk && SAU_DK_DAU.every((m) => r.dk[m])
       && Number(r.so_luong_don_hang) > 0 && (Number(r.sgiao) || 0) < Number(r.so_luong_don_hang) },
-  { ma: 'SUA_DU_SL', ten: 'Sửa chưa xong, SL ≥ SLĐH', giaiThich: 'In xong · kiểm xong · sửa CHƯA xong mà SL đạt (Sgiao) đã ≥ SLĐH',
-    khop: (r) => !r.finish && !!r.dk && r.dk.CHAY && r.dk.KIEM && !r.dk.SUA
+  { ma: 'SUA_DU_SL', ten: 'Sửa chưa xong, SL ≥ SLĐH', giaiThich: 'In xong · kiểm xong · phân loại lỗi / sửa CHƯA xong mà SL đạt (Sgiao) đã ≥ SLĐH',
+    khop: (r) => !r.finish && !!r.dk && r.dk.CHAY && r.dk.KIEM && (!r.dk.PHAN_LOAI || !r.dk.SUA)
       && Number(r.so_luong_don_hang) > 0 && (Number(r.sgiao) || 0) >= Number(r.so_luong_don_hang) },
 ];
+// KIỂU FINISH (BE `dieuKienFinish.kieu_finish`) ⇒ cột Ghi chú Excel Danh sách finish (chữ người dùng chốt 17/12/2026).
+export const KIEU_FINISH = {
+  DU_DIEU_KIEN: 'FINISH ĐỦ ĐIỀU KIỆN',
+  NGOAI_LE_THIEU_SL: 'FINISH DUYỆT NGOẠI LỆ - SL VÀO KHO <SLĐH',
+  NGOAI_LE_SUA_DU_SL: 'FINISH DUYỆT NGOẠI LỆ - SL VÀO KHO > SLĐH, chưa sửa xong',
+};
 export const khopLocChot = (r, ma) => !ma || !!LOC_CHOT.find((x) => x.ma === ma)?.khop(r);
 
 export const fmtDMY =(s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : ''; };

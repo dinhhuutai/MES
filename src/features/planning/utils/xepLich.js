@@ -140,6 +140,47 @@ export function hanTho(tho, s) {
   return b ? b.t : Infinity;
 }
 
+// ĐƯỜNG ĐI CỦA TỔ THỢ (17/12/2026, người dùng: "máy này in xong sẽ nghỉ, thợ qua máy khác in — cho mũi tên biết sang máy nào").
+//   Bộ xếp chỉ ràng SỐ tổ thợ (luật 8), không gán tổ ⇒ suy lại sau khi xếp, TRONG TỪNG CA (ca sau là người khác):
+//   các việc trên 1 máy liền / chồng nhau = 1 đoạn của 1 tổ; xét đoạn theo giờ bắt đầu: tổ của chính máy đó rảnh ⇒ làm tiếp (không
+//   mũi tên) · còn tổ chưa vào việc trong ca ⇒ tổ mới · không thì lấy tổ đã rảnh mà máy của nó nghỉ LÂU NHẤT (không còn việc trong
+//   ca ⇒ ưu tiên nhất; bằng nhau ⇒ tổ vừa xong gần nhất) ⇒ 1 mũi tên từ đuôi việc cuối của tổ tới đầu việc mới.
+//   VÀO: `dsMay` = [{ may, thanh: [{ id, bd, kt }] }] · `dsCa` = khung ca chung [{ bd, kt, mo }] · `soTho`.
+//   RA : [{ tu: { may, id, t }, den: { may, id, t } }] (t = phút).
+export function chuyenTho(dsMay, dsCa, soTho) {
+  if (!soTho || soTho >= dsMay.length) return [];
+  const out = [];
+  (dsCa || []).filter((c) => c.mo).forEach((c) => {
+    const doan = [];
+    dsMay.forEach(({ may, thanh }) => {
+      const cat = thanh.map((t) => ({ id: t.id, bd: Math.max(t.bd, c.bd), kt: Math.min(t.kt, c.kt) })).filter((t) => t.kt > t.bd)
+        .sort((a, b) => a.bd - b.bd || a.kt - b.kt);
+      cat.forEach((t) => {
+        const cuoi = doan.length && doan[doan.length - 1].may === may ? doan[doan.length - 1] : null;
+        if (cuoi && t.bd <= cuoi.kt) { if (t.kt >= cuoi.kt) { cuoi.kt = t.kt; cuoi.idCuoi = t.id; } } else doan.push({ may, bd: t.bd, kt: t.kt, idDau: t.id, idCuoi: t.id });
+      });
+    });
+    doan.sort((a, b) => a.bd - b.bd || a.kt - b.kt);
+    const batDauSau = (may, t) => { const d = doan.find((x) => x.may === may && x.bd >= t); return d ? d.bd : Infinity; };
+    const to = []; // { may, ranh, idCuoi }
+    doan.forEach((d) => {
+      const ranh = to.filter((x) => x.ranh <= d.bd);
+      let chon = ranh.find((x) => x.may === d.may);
+      if (!chon && to.length < soTho) { chon = { may: d.may }; to.push(chon); }
+      if (!chon && ranh.length) {
+        chon = ranh.reduce((a, x) => {
+          const na = batDauSau(a.may, d.bd); const nx = batDauSau(x.may, d.bd);
+          return nx > na || (nx === na && x.ranh > a.ranh) ? x : a;
+        });
+        out.push({ tu: { may: chon.may, id: chon.idCuoi, t: chon.ranh }, den: { may: d.may, id: d.idDau, t: d.bd } });
+      }
+      if (!chon) { chon = {}; to.push(chon); } // vượt số tổ (khối kéo tay / kế hoạch đã xác nhận) — không vẽ
+      Object.assign(chon, { may: d.may, ranh: d.kt, idCuoi: d.idCuoi });
+    });
+  });
+  return out;
+}
+
 // Chèn khoảng bận, giữ thứ tự theo giờ.
 function themBan(ds, x) { ds.push(x); ds.sort((a, b) => a.bd - b.bd || a.kt - b.kt); }
 

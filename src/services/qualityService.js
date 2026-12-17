@@ -38,9 +38,11 @@ export const oqcDone = (date, q, den) => client.get('/quality/oqc/done', { param
 // `nguon` 'SX' (29/10/2026, Xác nhận chạy) = finish khi đã in + vải hư/thiếu ≥ SLNV; mặc định theo OQC cho qua giao.
 // 18/11/2026: `nguon='SX'` = finish theo 7 điều kiện (BE `utils/dieuKienFinish.js`); `cheDo='CHUA'` = phần in chưa finish
 //   (khoảng ngày = ngày chạy hoàn tất).
-export const getOqcFinishList = (tuNgay, denNgay, heThong = false, nguon, cheDo) =>
+// `tatCa` (chỉ cheDo CHUA): bỏ khoảng ngày — mọi phần in đã xác nhận chạy mà chưa finish.
+export const getOqcFinishList = (tuNgay, denNgay, heThong = false, nguon, cheDo, tatCa = false) =>
   client.get('/quality/oqc/finish-list', {
-    params: { tuNgay, denNgay, heThong: heThong ? 1 : undefined, nguon: nguon || undefined, cheDo: cheDo || undefined },
+    params: { tuNgay, denNgay, heThong: heThong ? 1 : undefined, nguon: nguon || undefined, cheDo: cheDo || undefined,
+      tatCa: tatCa ? 1 : undefined },
   });
 // Chuyển finish (SL đạt < SLĐH, hoặc admin đã mở điều kiện) — lý do bắt buộc.
 export const chuyenFinish = (phanInId, lyDo) => client.post(`/quality/finish/${phanInId}/chuyen`, { lyDo });

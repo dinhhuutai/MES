@@ -4,7 +4,7 @@ import Button from '../../../components/common/Button';
 import { Input } from '../../../components/common/controls';
 import { so, ngayVN } from './moHinh';
 
-// CHỌN ĐỢT VẢI ĐIỀN VÀO "TOP 3 RELEASE NGÀY MAI" / "TOP 3 HOLD" (16/12/2026) — điền sẵn PO · Mã hàng · Màu vải · Kích vải ·
+// CHỌN ĐỢT VẢI THÊM TAY VÀO "RELEASE NGÀY MAI" / "HOLD" (16/12/2026; 17/12 2 danh sách tự động, đây là dòng thêm tay) — điền sẵn PO · Mã hàng · Màu vải · Kích vải ·
 //   Kích phim · SL; lý do / nguy cơ / owner người lập tự gõ. Chọn tối đa `conLai` dòng.
 const boDau = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 

@@ -20,7 +20,7 @@ import ChonDongModal from '../baoCaoDieuPhoi/ChonDongModal';
 // ─────────────────────────────────────────────────────────────────────────────
 // BÁO CÁO ĐIỀU PHỐI NHÀ MÁY (OPEN – READY – RELEASE) — 16/12/2026, Kế hoạch › Báo cáo điều phối.
 // Khuôn tờ PKH của Phòng Kế hoạch: số liệu MES tự tính (BE `modules/dieuphoi`), ô tay (người lập, nhận xét, điều phối
-//   finish/done, nghẽn, quyết định, top 3…) sửa ngay trên tờ, LƯU THEO NGÀY. "Lưu & chốt" = kèm ảnh chụp số liệu lúc đó ⇒ mở
+//   finish/done, nghẽn, quyết định, ô tay của 2 danh sách 4.5 / 4.6…) sửa ngay trên tờ, LƯU THEO NGÀY. "Lưu & chốt" = kèm ảnh chụp số liệu lúc đó ⇒ mở
 //   lại ngày cũ xem đúng số đã báo. Xuất PDF · Word · Excel từ cùng mô hình (`baoCaoDieuPhoi/moHinh.js`).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -196,7 +196,7 @@ export default function BaoCaoDieuPhoiPage() {
           {xemChot && data.chot ? (
             <span className="font-medium text-amber-700">Đang xem SỐ ĐÃ CHỐT lúc {fmtDateTime(data.chot.luc)}{data.chot.nguoi ? ` (${data.chot.nguoi})` : ''}</span>
           ) : (
-            <span>Số liệu tính lúc {fmtDateTime(data.so_lieu.tinh_luc)} — Snapshot / OPEN / READY là tồn HIỆN TẠI (đã release tính từ Release 1 tới finish); 2.3 – 2.9 là phát sinh ngày {ngay.split('-').reverse().join('/')}</span>
+            <span>Số liệu tính lúc {fmtDateTime(data.so_lieu.tinh_luc)} — Snapshot / OPEN / READY là tồn HIỆN TẠI (đã release = SL Release 1 còn chờ in); 2.3 – 2.9 là phát sinh ngày {ngay.split('-').reverse().join('/')}</span>
           )}
           {!data.chot && ngay < homNay() && (
             <span className="font-medium text-amber-700">Ngày này chưa chốt — phần tồn đang là số hiện tại, không phải tồn của ngày {ngay.split('-').reverse().join('/')}</span>
@@ -235,7 +235,7 @@ export default function BaoCaoDieuPhoiPage() {
       <LyDoOpenModal open={moLyDo} onClose={() => setMoLyDo(false)} dsOpen={sl ? sl.ds_open : []} lyDoDs={data ? data.ly_do_open : []}
         onLuu={luuLyDoOpen} dangLuu={luuLyDo} />
       <ChonDongModal open={!!chonDs} onClose={() => setChonDs(null)} ds={dsChon} conLai={Math.max(0, conLai)}
-        tieuDe={chonDs && chonDs.ds === 'top_release' ? 'Chọn đơn phải RELEASE ngày mai (từ READY)' : 'Chọn đơn HOLD / tạm dừng'}
+        tieuDe={chonDs && chonDs.ds === 'top_release' ? 'Thêm tay đơn phải RELEASE ngày mai (từ READY)' : 'Thêm tay đơn HOLD / tạm dừng'}
         onChon={(dots) => dienDong(chonDs.ds, dots)} />
       <ConfirmDialog open={!!hoiNgay} onClose={() => setHoiNgay(null)} title="Chưa lưu thay đổi"
         message="Báo cáo ngày đang xem còn thay đổi chưa lưu. Chuyển ngày sẽ bỏ các thay đổi đó." confirmText="Bỏ thay đổi, chuyển ngày" variant="danger"

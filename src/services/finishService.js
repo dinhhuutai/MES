@@ -13,3 +13,7 @@ export const getBaoCaoTongDone = (tuNgay, denNgay, lo = null) => client.get('/fi
 // FINISH THEO ĐỢT VẢI (17/12/2026): chi tiết 1 phần in (modal ở Danh sách finish) · nhiều phần in (Excel "theo đợt").
 export const getFinishTheoDot = (phanInId) => client.get(`/finish/phan-in/${phanInId}/theo-dot`);
 export const postFinishTheoDot = (ids) => client.post('/finish/theo-dot', { ids });
+// Excel Danh sách finish THEO PHẦN (17/12/2026): cùng API, `gon` = bỏ dòng đợt — chỉ `tong` / `tong_sl` / `tong_bs` / `phan`.
+export const postFinishTheoPhan = (ids) => client.post('/finish/theo-dot', { ids, gon: true });
+// Cả danh sách (GET tham số như `getOqcFinishList` — tránh POST thân lớn trên mạng xưởng).
+export const getFinishTheoPhan = (params) => client.get('/finish/theo-phan', { params });

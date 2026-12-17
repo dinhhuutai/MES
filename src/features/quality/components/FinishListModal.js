@@ -15,11 +15,12 @@ import { khopNhieu } from '../../../utils/timKiem';
 import { nhanChip } from '../../../utils/khuChuyen';
 import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService';
 import {
-  FILTER_FIELDS, oTimCols, khopChip, khopChipDot, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot, FINISH_TABS,
+  FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot, FINISH_TABS, KIEU_FINISH,
 } from '../utils/danhSachFinish';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
-import exportFinishDotExcel from '../utils/exportFinishDotExcel';
-import { postFinishTheoDot } from '../../../services/finishService';
+import exportFinishPhanExcel from '../utils/exportFinishPhanExcel';
+import { postFinishTheoPhan, getFinishTheoPhan } from '../../../services/finishService';
+import HangDau from '../../../components/layout/HangDau';
 import FinishTheoDotModal from '../../finish/components/FinishTheoDotModal';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
 import NutCoChe from './CoCheFinishDone';
@@ -113,12 +114,16 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   // ⚠ Giữ NGUYÊN giá trị ô trả về (`to` rỗng khi mới bấm ngày đầu) — tự điền `to = from` ngay là ô coi như đã
   //   chọn xong và lần bấm thứ hai sẽ mở khoảng MỚI, không bao giờ chọn được khoảng. Truy vấn thì tạm lấy 1 ngày.
   const [range, setRange] = useState(() => { const t = ngayLocalISO(new Date()); return { from: t, to: t }; });
+  // "Xóa" ô ngày: Chưa finish ⇒ TẤT CẢ phần in đã xác nhận chạy mà chưa finish (17/12/2026); Đã finish ⇒ về hôm nay.
   const doiNgay = (v) => {
     if (v?.from) setRange(v);
-    else { const t = ngayLocalISO(new Date()); setRange({ from: t, to: t }); } // "Xóa" ⇒ về hôm nay (danh sách cần ngày)
+    else if (chua) setRange({ from: '', to: '' });
+    else { const t = ngayLocalISO(new Date()); setRange({ from: t, to: t }); }
   };
-  const tuNgay = range.from;
-  const denNgay = range.to || range.from;
+  const tatCa = chua && !range.from;
+  const homNay = ngayLocalISO(new Date());
+  const tuNgay = range.from || homNay;
+  const denNgay = range.to || range.from || homNay;
   const [heThong, setHeThong] = useState(false);    // gồm hàng script hệ thống tự chạy đến giao
   const [conLoi, setConLoi] = useState(false);      // chỉ dòng còn SL lỗi chưa xử lý
   const [chiChuyen, setChiChuyen] = useState(false); // chế độ Chưa finish: chỉ dòng chuyển finish được
@@ -130,9 +135,8 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   const [filters, setFilters] = useState({});
   const [moLoc, setMoLoc] = useState(false);
   const [dongChuyen, setDongChuyen] = useState(null); // dòng đang mở hộp "Chuyển finish"
-  // 17/12/2026: bấm 1 dòng ⇒ modal chi tiết finish THEO ĐỢT VẢI; Xuất Excel hỏi "theo phần / theo đợt".
+  // 17/12/2026: bấm 1 dòng ⇒ modal chi tiết finish THEO ĐỢT VẢI; Xuất Excel = mẫu "DANH SÁCH FINISH" theo PHẦN IN (bỏ theo đợt).
   const [xemDot, setXemDot] = useState(null);
-  const [hoiXuat, setHoiXuat] = useState(false);
   const [dangXuat, setDangXuat] = useState(false);
 
   // `ngam` = tải lại do socket: không spinner, không toast lỗi (giữ bảng cũ).
@@ -140,14 +144,14 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     if (!open) return;
     if (!ngam) setLoading(true);
     try {
-      const r = await getOqcFinishList(tuNgay, denNgay, heThong, nguon, laSx ? cheDo : undefined);
+      const r = await getOqcFinishList(tuNgay, denNgay, heThong, nguon, laSx ? cheDo : undefined, tatCa);
       setData(r.data || null);
     } catch (e) {
       if (!ngam) { show(e.message || 'Lỗi tải danh sách finish', 'error'); setData(null); }
     } finally {
       if (!ngam) setLoading(false);
     }
-  }, [open, tuNgay, denNgay, heThong, nguon, laSx, cheDo, show]);
+  }, [open, tuNgay, denNgay, heThong, nguon, laSx, cheDo, tatCa, show]);
 
   useEffect(() => { load(); }, [load]);
   // Tích giao / OQC / KCS / chạy hoàn tất đều đổi điều kiện ⇒ nghe đủ 3 kênh.
@@ -186,31 +190,35 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     }
   };
 
-  const xuatTheoPhan = () => exportFinishListExcel(viewItems, {
-    ngay: ngayTieuDe, mucTieu, ketQua,
-    ...(chua ? { tieuDe: 'DANH SÁCH CHƯA FINISH — XÁC NHẬN CHẠY / CHẠY HOÀN TẤT NGÀY' } : {}),
-  }, chua ? 'danh-sach-chua-finish' : 'danh-sach-finish');
-  const xuatTheoDot = async () => {
+  // Chế độ OQC cũ (không màn nào gọi) giữ khuôn 1 dòng / phần in cũ.
+  const xuatOqcCu = () => exportFinishListExcel(viewItems, { ngay: ngayTieuDe, mucTieu, ketQua }, 'danh-sach-finish');
+  // Chế độ SX: mẫu "DANH SÁCH FINISH" theo phần in. Ít dòng ⇒ POST đúng mã (thân nhỏ); nhiều ⇒ GET số của cả danh sách theo
+  //   tham số (mạng xưởng rớt POST thân lớn) rồi lấy dòng đang xem.
+  const xuatExcel = async () => {
     setDangXuat(true);
     try {
-      const r = await postFinishTheoDot(viewItems.map((x) => x.phan_in_id));
-      await exportFinishDotExcel(r.data || [], viewItems, {
-        ngay: ngayTieuDe, khu: chip ? nhanChip(chip) : '', mucTieu, ketQua,
-        // Chip khu / loại chuyền đang chọn ⇒ chỉ dòng ĐỢT chạy ở khu đó (phần in chạy nhiều khu không kéo đợt khu khác theo).
-        locDot: chip ? (d) => khopChipDot(d, chip) : null,
-        fileName: chua ? 'danh-sach-chua-finish-theo-dot' : 'danh-sach-finish-theo-dot',
+      const r = viewItems.length <= 25
+        ? await postFinishTheoPhan(viewItems.map((x) => x.phan_in_id))
+        : await getFinishTheoPhan({ tuNgay, denNgay, heThong: heThong ? 1 : undefined, cheDo, tatCa: tatCa ? 1 : undefined });
+      const khu = chip ? ` ${nhanChip(chip).toUpperCase()}` : '';
+      const khoang = tuNgay === denNgay ? fmtDMY(denNgay) : `${fmtDMY(tuNgay)} - ${fmtDMY(denNgay)}`;
+      await exportFinishPhanExcel(viewItems, r.data || [], {
+        tieuDe: chua
+          ? `DANH SÁCH CHƯA FINISH${khu} ${tatCa ? `(TẤT CẢ) ĐẾN ${fmtDMY(denNgay)}` : khoang}`
+          : `DANH SÁCH FINISH${khu} ${khoang}`,
+        mucTieu, nhanKetQua: chua ? 'CHƯA FINISH' : 'KẾT QUẢ FINISH',
+        fileName: chua ? 'danh-sach-chua-finish' : 'danh-sach-finish', ngay: tatCa ? `tat-ca-${denNgay}` : denNgay,
       });
-      setHoiXuat(false);
     } catch (e) {
-      show(e.message || 'Xuất Excel theo đợt thất bại', 'error');
+      show(e.message || 'Xuất Excel thất bại', 'error');
     } finally {
       setDangXuat(false);
     }
   };
 
   const soLoc = Object.values(filters).filter((v) => (v || '').trim()).length + (q.trim() ? 1 : 0);
-  const th = 'px-2 py-2 text-xs font-semibold text-ink-soft align-bottom';
-  const td = 'px-2 py-1.5 align-top whitespace-nowrap';
+  const th = 'px-2 py-1.5 text-xs font-semibold text-ink-soft align-bottom';
+  const td = 'px-2 py-1 align-top whitespace-nowrap';
   const soCot = COT.length + 1 + (laSx ? 1 : 0) + (chua ? 1 : 0);
 
   // Toggle ở tiêu đề: Đã finish / Chưa finish (chỉ chế độ SX).
@@ -235,90 +243,136 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     </span>
   ) : `Danh sách finish ngày ${fmtDMY(ngayTieuDe)}`;
 
+  // Các khối đầu trang — modal xếp 3 hàng như cũ; trang (`trang`) đưa tiêu đề + ngày + ô tìm + Excel lên KHE HÀNG ĐẦU của
+  //   `ModuleLayout` (cùng hàng breadcrumb) và gộp ô tích + khối tổng 1 hàng ⇒ bảng cao thêm (17/12/2026).
+  const oNgay = (
+    <div className="flex shrink-0 items-center gap-2 text-xs">
+      <span className="hidden text-ink-soft sm:inline">{!laSx ? 'Ngày OQC' : chua ? 'Ngày chạy / hoàn tất' : 'Ngày finish (tích giao)'}</span>
+      <span title={chua ? 'Bấm "Xóa" trong ô ngày để xem TẤT CẢ phần in chưa finish (mọi ngày)' : undefined}>
+        <DateRangePicker gon value={range} onChange={doiNgay} placeholder={chua ? 'Tất cả ngày' : 'Chọn ngày'} />
+      </span>
+    </div>
+  );
+  const oTim = (
+    <div className="relative min-w-[12rem] flex-1">
+      <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
+      <input value={q} onChange={(e) => setQ(e.target.value)}
+        placeholder="Tìm máy/bàn, khách, đơn, mã hàng, code phần, màu, kích, barcode..."
+        className="h-8 w-full rounded-input border border-line bg-surface pl-8 pr-8 text-base md:text-sm outline-none focus:border-primary" />
+      {q && (
+        <button onClick={() => setQ('')} aria-label="Xóa tìm kiếm"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-soft hover:text-danger">
+          <Icon name="x" size={14} />
+        </button>
+      )}
+    </div>
+  );
+  const nutExcel = (
+    <Button chiXemOk variant="secondary" icon="download" disabled={dangXuat || (!viewItems.length && !mucTieu.phan)}
+      onClick={laSx ? xuatExcel : xuatOqcCu}>{dangXuat ? 'Đang xuất…' : 'Xuất Excel'}</Button>
+  );
+  const oTich = (
+    <>
+      <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft">
+        <input type="checkbox" checked={conLoi} onChange={(e) => setConLoi(e.target.checked)} />
+        Chỉ dòng còn SL lỗi
+      </label>
+      {chua && (
+        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft"
+          title="Đủ 6 điều kiện mà SL đạt < SLĐH · SL đạt ≥ SLĐH mà phân loại lỗi / sửa chưa xong · hoặc admin đã mở điều kiện">
+          <input type="checkbox" checked={chiChuyen} onChange={(e) => setChiChuyen(e.target.checked)} />
+          Chỉ dòng chuyển finish được ({fmtNum(soDuocChuyen)})
+        </label>
+      )}
+      {chua && (
+        <span className="inline-flex items-center gap-1 text-xs">
+          <span className="text-ink-soft">Chốt finish:</span>
+          <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
+            {[{ ma: '', ten: 'Tất cả' }, ...LOC_CHOT].map((x) => (
+              <button key={x.ma || 'tat-ca'} type="button" title={x.giaiThich} onClick={() => setLocChot(x.ma)}
+                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold transition ${locChot === x.ma
+                  ? 'bg-primary text-white shadow-sm' : 'text-ink-soft hover:bg-surface-muted'}`}>
+                {x.ten}{x.ma ? ` (${fmtNum(demLocChot[x.ma])})` : ''}
+              </button>
+            ))}
+          </span>
+        </span>
+      )}
+      {!chua && (
+        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft"
+          title="Hàng do script dọn tồn sản xuất (hệ thống tự chạy đến giao) — mặc định không lên danh sách">
+          <input type="checkbox" checked={heThong} onChange={(e) => setHeThong(e.target.checked)} />
+          Gồm hàng hệ thống tự chạy
+        </label>
+      )}
+    </>
+  );
+  const khoiTong = (
+    <>
+      <DongTong nhan="MỤC TIÊU" t={mucTieu} tone="bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+        giaiThich={`Phần in có đợt vải hạn giao ${fmtDMY(ngayTieuDe)}`} />
+      {chua ? (
+        <DongTong nhan="CHƯA FINISH" t={ketQua} tone="bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+          giaiThich={tatCa ? 'Mọi phần in đã xác nhận chạy mà chưa finish (đang xem)'
+            : 'Phần in xác nhận chạy hoặc chạy hoàn tất trong khoảng ngày mà chưa finish (đang xem)'} />
+      ) : (
+        <DongTong nhan="KẾT QUẢ" t={ketQua} tone="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+          giaiThich={laSx ? `Phần in finish ngày ${fmtDMY(ngayTieuDe)}` : `Phần in finish (OQC cho qua giao) ngày ${fmtDMY(ngayTieuDe)}`} />
+      )}
+      <span className="text-xs text-ink-soft"
+        title={laSx ? 'Finish khi đủ: chạy hoàn tất · kiểm xong · phân loại lỗi xong · sửa xong · qua OQC · đã tích tem giao · SL đạt (đã tích) ≥ SLĐH' : undefined}>
+        <b className="text-ink">{fmtNum(viewItems.length)}</b> code phần
+      </span>
+    </>
+  );
+  const boLoc = (
+    <FieldFilters fields={FILTER_FIELDS} values={filters} open={moLoc}
+      onField={(k, v) => setFilters((x) => ({ ...x, [k]: v }))}
+      onClear={() => { setFilters({}); setQ(''); }} />
+  );
+  const chips = <ChipTabs gon tabs={FINISH_TABS} value={chip} counts={counts} onChange={setChip} />;
+
+  const dauTrang = trang ? (
+    <div className="shrink-0">
+      <HangDau>
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+          <div className="shrink-0 whitespace-nowrap text-sm font-semibold text-ink">{tieuDe}</div>
+          {oNgay}
+          {oTim}
+          <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
+          {nutExcel}
+        </div>
+      </HangDau>
+      {boLoc}
+      <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+        {oTich}
+        <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">{khoiTong}</div>
+      </div>
+      {chips}
+    </div>
+  ) : (
+    <div className="shrink-0">
+      {/* HÀNG 1 — khoảng ngày · ô tìm · Bộ lọc · ô tích · Xuất Excel */}
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {oNgay}
+        {oTim}
+        <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
+        {oTich}
+        <div className="ml-auto flex items-center gap-2">{nutExcel}</div>
+      </div>
+      {boLoc}
+      {/* HÀNG 2 — khối tổng như tờ giấy, 1 hàng ngang */}
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-control border border-line bg-surface-muted/40 px-3 py-1">
+        {khoiTong}
+      </div>
+      {/* HÀNG 3 — chip loại chuyền / khu */}
+      {chips}
+    </div>
+  );
+
   const noiDung = (
     <>
-      <div className="shrink-0">
-        {/* HÀNG 1 — khoảng ngày · ô tìm · Bộ lọc · ô tích · Xuất Excel (đầu modal gọn ⇒ bảng thấy nhiều dòng hơn) */}
-        <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-ink-soft">{!laSx ? 'Ngày OQC' : chua ? 'Ngày chạy / hoàn tất' : 'Ngày finish (tích giao)'}</span>
-            <DateRangePicker gon value={range} onChange={doiNgay} placeholder="Chọn ngày" />
-          </div>
-          <div className="relative min-w-[14rem] flex-1">
-            <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
-            <input value={q} onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm máy/bàn, khách, đơn, mã hàng, code phần, màu, kích, barcode..."
-              className="h-8 w-full rounded-input border border-line bg-surface pl-8 pr-8 text-base md:text-sm outline-none focus:border-primary" />
-            {q && (
-              <button onClick={() => setQ('')} aria-label="Xóa tìm kiếm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-soft hover:text-danger">
-                <Icon name="x" size={14} />
-              </button>
-            )}
-          </div>
-          <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft">
-            <input type="checkbox" checked={conLoi} onChange={(e) => setConLoi(e.target.checked)} />
-            Chỉ dòng còn SL lỗi
-          </label>
-          {chua && (
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft"
-              title="Đủ 6 điều kiện mà SL đạt < SLĐH, hoặc admin đã mở điều kiện">
-              <input type="checkbox" checked={chiChuyen} onChange={(e) => setChiChuyen(e.target.checked)} />
-              Chỉ dòng chuyển finish được ({fmtNum(soDuocChuyen)})
-            </label>
-          )}
-          {chua && (
-            <span className="inline-flex items-center gap-1 text-xs">
-              <span className="text-ink-soft">Chốt finish:</span>
-              <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
-                {[{ ma: '', ten: 'Tất cả' }, ...LOC_CHOT].map((x) => (
-                  <button key={x.ma || 'tat-ca'} type="button" title={x.giaiThich} onClick={() => setLocChot(x.ma)}
-                    className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold transition ${locChot === x.ma
-                      ? 'bg-primary text-white shadow-sm' : 'text-ink-soft hover:bg-surface-muted'}`}>
-                    {x.ten}{x.ma ? ` (${fmtNum(demLocChot[x.ma])})` : ''}
-                  </button>
-                ))}
-              </span>
-            </span>
-          )}
-          {!chua && (
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft"
-              title="Hàng do script dọn tồn sản xuất (hệ thống tự chạy đến giao) — mặc định không lên danh sách">
-              <input type="checkbox" checked={heThong} onChange={(e) => setHeThong(e.target.checked)} />
-              Gồm hàng hệ thống tự chạy
-            </label>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            <Button chiXemOk variant="secondary" icon="download" disabled={!viewItems.length && !mucTieu.phan}
-              onClick={() => (laSx ? setHoiXuat(true) : xuatTheoPhan())}>Xuất Excel</Button>
-          </div>
-        </div>
-
-        <FieldFilters fields={FILTER_FIELDS} values={filters} open={moLoc}
-          onField={(k, v) => setFilters((s) => ({ ...s, [k]: v }))}
-          onClear={() => { setFilters({}); setQ(''); }} />
-
-        {/* HÀNG 2 — khối tổng như tờ giấy, 1 hàng ngang (hẹp màn thì xuống dòng) */}
-        <div className="mb-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-control border border-line bg-surface-muted/40 px-3 py-1">
-          <DongTong nhan="MỤC TIÊU" t={mucTieu} tone="bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-            giaiThich={`Phần in có đợt vải hạn giao ${fmtDMY(ngayTieuDe)}`} />
-          {chua ? (
-            <DongTong nhan="CHƯA FINISH" t={ketQua} tone="bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
-              giaiThich="Phần in xác nhận chạy hoặc chạy hoàn tất trong khoảng ngày mà chưa finish (đang xem)" />
-          ) : (
-            <DongTong nhan="KẾT QUẢ" t={ketQua} tone="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-              giaiThich={laSx ? `Phần in finish ngày ${fmtDMY(ngayTieuDe)}` : `Phần in finish (OQC cho qua giao) ngày ${fmtDMY(ngayTieuDe)}`} />
-          )}
-          <span className="text-xs text-ink-soft"
-            title={laSx ? 'Finish khi đủ: chạy hoàn tất · kiểm xong · phân loại lỗi xong · sửa xong · qua OQC · đã tích tem giao · SL đạt (đã tích) ≥ SLĐH' : undefined}>
-            <b className="text-ink">{fmtNum(viewItems.length)}</b> code phần
-          </span>
-        </div>
-
-        {/* HÀNG 3 — chip loại chuyền / khu, 1 hàng (thừa thì cuộn ngang) */}
-        <ChipTabs gon tabs={FINISH_TABS} value={chip} counts={counts} onChange={setChip} />
-      </div>
+      {dauTrang}
 
       {/* VÙNG CUỘN DUY NHẤT (`min-h-0` bắt buộc — xem Danh sách release) */}
       <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
@@ -428,12 +482,16 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
 
       <HuyLyDoModal muc={dongChuyen} onClose={() => setDongChuyen(null)} onXacNhan={xacNhanChuyen}
         tieuDe="Chuyển finish" nhanNut="Chuyển finish" kieuNut="primary" nhanLyDo="Lý do chuyển finish"
-        goiY="Vì sao cho finish khi chưa đủ SL (vd: khách chốt giao thiếu, hàng hư không bù)..." ghiChuErp=""
+        goiY="Vì sao duyệt ngoại lệ (vd: khách chốt giao thiếu, hàng hư không bù, đã đủ SL — hàng sửa giao sau)..." ghiChuErp=""
         moTa={(r) => (
           <div className="space-y-1">
             <div><b>{r.ma_phan}</b> · {r.ten_khach_hang} · {r.ma_don_hang}</div>
+            <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+              {KIEU_FINISH[`NGOAI_LE_${r.loai_ngoai_le}`] || ''}
+            </div>
             <div className="text-xs text-ink-soft">
               SL đạt (đã tích giao) <b className="text-ink">{fmtNum(r.sl_dat)}</b> / SLĐH <b className="text-ink">{fmtNum(r.so_luong_don_hang)}</b>
+              {r.loai_ngoai_le === 'SUA_DU_SL' && r.ghi_chu ? ` · Còn dở: ${r.ghi_chu}` : ''}
               {r.mo_dieu_kien && r.thieu?.length ? ` · Admin đã mở điều kiện — còn thiếu: ${r.ghi_chu}` : ''}
             </div>
           </div>
@@ -442,32 +500,15 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
 
       <FinishTheoDotModal phanIn={xemDot} onClose={() => setXemDot(null)} />
 
-      <Modal open={hoiXuat} onClose={() => !dangXuat && setHoiXuat(false)} size="sm" title="Xuất Excel">
-        <div className="space-y-2">
-          <p className="text-sm text-ink-soft">{fmtNum(viewItems.length)} phần in đang xem — xuất theo:</p>
-          <button type="button" disabled={dangXuat} onClick={() => { xuatTheoPhan(); setHoiXuat(false); }}
-            className="w-full rounded-control border border-line px-3 py-2 text-left hover:border-primary hover:bg-primary-wash/40 disabled:opacity-50">
-            <div className="text-sm font-semibold text-ink">Theo phần in</div>
-            <div className="text-xs text-ink-soft">1 dòng / phần in — như hiện tại</div>
-          </button>
-          <button type="button" disabled={dangXuat || !viewItems.length} onClick={xuatTheoDot}
-            className="w-full rounded-control border border-line px-3 py-2 text-left hover:border-primary hover:bg-primary-wash/40 disabled:opacity-50">
-            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-              Theo đợt vải {dangXuat && <span className="text-xs font-normal text-ink-soft">đang lấy số liệu…</span>}
-            </div>
-            <div className="text-xs text-ink-soft">1 dòng / đợt vải — mẫu "DANH SÁCH FINISH" (ID · chuyền · giờ BD/KT · thợ in · đạt · sửa đạt · hủy…)</div>
-          </button>
-        </div>
-      </Modal>
-
       <Toast toast={toast} />
     </>
   );
   // `trang` = vẽ thẳng trong trang (Sản xuất › Danh sách chưa finish · Finish › Danh sách đã finish) thay vì modal.
   if (trang) {
     return (
-      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-3 py-3 sm:px-5 sm:py-4">
-        <div className="mb-3 shrink-0 text-base font-semibold text-ink">{tieuDe}</div>
+      // Tiêu đề + công cụ đã lên khe hàng đầu (`HangDau`) ⇒ khung chỉ còn ô tích / tổng / chip + bảng; cao = màn − thanh trên
+      //   (72) − hàng đầu − lề (như Kế hoạch tự động, 156 px).
+      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-2 py-2 md:h-[calc(100dvh-156px)] sm:px-3">
         {noiDung}
       </div>
     );

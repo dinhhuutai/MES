@@ -42,11 +42,12 @@ export function datGt(obj, duong, giaTri) {
   return goc;
 }
 
-// Bảng danh sách nhập tay (Nghẽn · Top 3 Release ngày mai · Top 3 HOLD).
+// Bảng danh sách nhập tay (Nghẽn · dòng THÊM TAY dưới 2 danh sách tự động "Release ngày mai" / "HOLD"). Khóa `top_*` giữ tên cũ
+//   (dữ liệu đã lưu các ngày trước).
 export const DS_NHAP = {
-  nghen: { toiDa: 3, truong: ['nghen', 'nguyen_nhan', 'anh_huong', 'owner', 'han'] },
-  top_release: { toiDa: 3, truong: ['po', 'ma_hang', 'mau_vai', 'kich_vai', 'kich_phim', 'sl', 'ly_do', 'nguy_co', 'owner'], chon: 'READY' },
-  top_hold: { toiDa: 3, truong: ['po', 'ma_hang', 'mau_vai', 'kich_vai', 'kich_phim', 'sl', 'ly_do', 'dieu_kien', 'owner'], chon: 'OPEN_READY' },
+  nghen: { toiDa: 20, truong: ['nghen', 'nguyen_nhan', 'anh_huong', 'owner', 'han'] },
+  top_release: { toiDa: 30, truong: ['po', 'ma_hang', 'mau_vai', 'kich_vai', 'kich_phim', 'sl', 'ly_do', 'nguy_co', 'owner'], chon: 'READY' },
+  top_hold: { toiDa: 30, truong: ['po', 'ma_hang', 'mau_vai', 'kich_vai', 'kich_phim', 'sl', 'ly_do', 'dieu_kien', 'owner'], chon: 'OPEN_READY' },
 };
 const CO_GIA_TRI = (r) => r && Object.values(r).some((v) => String(v ?? '').trim() !== '');
 
@@ -91,6 +92,32 @@ function bangDanhSach(nhap, ds, dau, cot, xuat) {
     k: 'bang', cot, dau: [dau],
     dong: rows.map((r, i) => cfg.truong.map((t) => nhapO(nhap, `${ds}.${i}.${t}`, { canh: 'giua' }))),
     sua: { ds, ...cfg },
+  };
+}
+
+// Danh sách TỰ ĐỘNG (4.5 / 4.6 — BE `ds_release_mai` / `ds_hold`) + dòng thêm tay (`nhap[ds]`) bên dưới. Dòng tự động: 7 cột
+//   số liệu + `cotTay` = [[trường, giá trị mặc định(r)]] sửa được, lưu theo KHÓA dòng ở `nhap.tay_<ds>.<khoa>.<trường>`.
+//   `cho` = số chưa tính xong (danh sách nằm ở phần tồn).
+function bangTuDong({ nhap, ds, tuDong, cotTay, dau, cot, xuat, cho }) {
+  const cfg = DS_NHAP[ds];
+  const oTay = (r, t, macDinh) => {
+    const duong = `tay_${ds}.${r.khoa}.${t}`;
+    const v = layGt(nhap, duong) ?? macDinh;
+    return xuat ? C(v, { canh: 'giua' }) : { v, nhap: duong, canh: 'giua' };
+  };
+  const dongTu = cho ? [[C('Đang tính…', { gc: cot.length, canh: 'giua' })]] : (tuDong || []).map((r) => [
+    C(r.po, { canh: 'giua' }), C(r.ma_hang, { canh: 'giua' }), C(r.mau_vai, { canh: 'giua' }), C(r.kich_vai, { canh: 'giua' }),
+    C(r.kich_phim, { canh: 'giua' }), N(r.sl), C(r.ly_do, { canh: 'giua' }), ...cotTay.map(([t, md]) => oTay(r, t, md(r))),
+  ]);
+  const rows = Array.isArray(nhap[ds]) ? nhap[ds] : [];
+  if (xuat) {
+    const dong = [...dongTu, ...rows.filter(CO_GIA_TRI).map((r) => cfg.truong.map((t) => C(r[t] ?? '', { canh: 'giua' })))];
+    return { k: 'bang', cot, dau: [dau], dong: dong.length ? dong : [[C('Đã kiểm tra và không phát sinh', { gc: cot.length, canh: 'giua', dam: true })]] };
+  }
+  return {
+    k: 'bang', cot, dau: [dau],
+    dong: [...dongTu, ...rows.map((r, i) => cfg.truong.map((t) => nhapO(nhap, `${ds}.${i}.${t}`, { canh: 'giua' })))],
+    sua: { ds, ...cfg, tuDong: dongTu.length },
   };
 }
 
@@ -264,7 +291,7 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   });
 
   // ── 3. NGHẼN ──
-  k.push({ k: 'muc', v: '3. NGHẼN HỆ THỐNG (TOP 3) | 시스템 병목 (TOP 3)', mau: 'do' });
+  k.push({ k: 'muc', v: '3. NGHẼN HỆ THỐNG | 시스템 병목', mau: 'do' });
   k.push(bangDanhSach(nhap, 'nghen',
     [H('Nghẽn'), H('Nguyên nhân'), H('Ảnh hưởng'), H('Owner'), H('Thời hạn xử lý')], [1.8, 2.6, 2.2, 1.2, 1.1], xuat));
 
@@ -274,15 +301,26 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   k.push({ k: 'chu', v: '4.2. Tạm dừng toàn bộ đơn thuộc OPEN | OPEN 오더 전체 일시 중지' });
   k.push({ k: 'doan', nhan: '4.3. Ưu tiên sản xuất | 생산 우선 적용:', o: nhapO(nhap, 'uu_tien'), cung: true });
   k.push({ k: 'doan', nhan: '4.4. Giãn / dời đơn | 오더 지연 / 이동 :', o: nhapO(nhap, 'gian_doi'), cung: true });
-  const COT_TOP = [1.4, 1.5, 1.1, 1, 1, 1, 1.6, 1.4, 1];
+  const COT_TOP = [1.3, 1.4, 1.1, 0.9, 0.9, 0.8, 2.4, 1.3, 1.1];
   const DAU_TOP = [H('PO'), H('Mã hàng'), H('Màu vải'), H('Kích vải'), H('Kích phim'), H('SL Release')];
-  const khongPhatSinh = (ds) => !(Array.isArray(nhap[ds]) && nhap[ds].some(CO_GIA_TRI));
-  k.push({ k: 'muc', v: '4.5. TOP 3 đơn phải RELEASE ngày mai', mau: 'do', nho: true });
-  k.push(bangDanhSach(nhap, 'top_release', [...DAU_TOP, H('Lý do ưu tiên'), H('Nguy cơ nếu\nkhông RELEASE'), H('Owner')], COT_TOP, xuat));
-  if (khongPhatSinh('top_release')) k.push({ k: 'chu', v: 'Đã kiểm tra và không phát sinh', dam: true });
-  k.push({ k: 'muc', v: '4.6. TOP 3 đơn HOLD/Tạm dừng', mau: 'do', nho: true });
-  k.push(bangDanhSach(nhap, 'top_hold', [...DAU_TOP, H('Lý do HOLD'), H('Điều kiện mở\nHOLD'), H('Owner')], COT_TOP, xuat));
-  if (khongPhatSinh('top_hold')) k.push({ k: 'chu', v: 'Đã kiểm tra và không phát sinh', dam: true });
+  // 4.5: khách VIP (SL · SL-GLOVIS · KN · VN-* · SG-*) có đợt CHƯA Release 1, hạn giao đã qua, phần in chưa giao đủ (BE `ds_release_mai`).
+  k.push({ k: 'muc', v: '4.5. Danh sách đơn phải RELEASE ngày mai (khách VIP trễ hạn giao)', mau: 'do', nho: true });
+  k.push(bangTuDong({
+    nhap, ds: 'top_release', cot: COT_TOP, xuat, cho,
+    dau: [...DAU_TOP, H('Lý do ưu tiên'), H('Nguy cơ nếu\nkhông RELEASE'), H('Owner')],
+    tuDong: (t.ds_release_mai || []).map((r) => ({
+      ...r, ly_do: `KH ${r.khach} – trễ ${so(r.tre_ngay)} ngày (hạn ${ngayVN(r.han_giao_hang)})\n${r.tinh_trang}`,
+    })),
+    cotTay: [['nguy_co', () => 'Trễ giao khách VIP'], ['owner', (r) => r.bp || '']],
+  }));
+  // 4.6: phần in bị QC READY · Test Run · OQC trả về trong ngày (BE `ds_hold`).
+  k.push({ k: 'muc', v: '4.6. Danh sách đơn HOLD/Tạm dừng (QC READY · Test Run · OQC trả về trong ngày)', mau: 'do', nho: true });
+  k.push(bangTuDong({
+    nhap, ds: 'top_hold', cot: COT_TOP, xuat,
+    dau: [...DAU_TOP.slice(0, 5), H('SL'), H('Lý do HOLD'), H('Điều kiện mở\nHOLD'), H('Owner')],
+    tuDong: t.ds_hold || [],
+    cotTay: [['dieu_kien', (r) => r.dieu_kien || ''], ['owner', (r) => r.bp || '']],
+  }));
   return k;
 }
 

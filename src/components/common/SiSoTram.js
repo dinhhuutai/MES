@@ -280,7 +280,15 @@ const gioVN = (v) => (v
   : '—');
 
 // ─── 4 ô sĩ số (đặt ở góc trên bên phải màn) ─────────────────────────────────
-export default function SiSoTram({ maTrang, tuDong = true }) {
+// `tre` (ms, 17/12/2026): màn có câu sĩ số NẶNG (Finish ~3–4 s) ⇒ đợi trang tải xong bảng chính rồi mới tải dải này (khai
+//   `siSoTre` ở `constants/modules.js`); trước đó dải chưa hiện, socket cũng chưa tải.
+export default function SiSoTram({ maTrang, tuDong = true, tre = 0 }) {
+  const [sanSang, setSanSang] = useState(!tre);
+  useEffect(() => {
+    if (!tre) return undefined;
+    const id = setTimeout(() => setSanSang(true), tre);
+    return () => clearTimeout(id);
+  }, [tre]);
   const { toast, show } = useToast();
   const homNay = ngayLocalISO(new Date());
   const [ky, setKy] = useState({ tu: homNay, den: homNay });
@@ -315,10 +323,10 @@ export default function SiSoTram({ maTrang, tuDong = true }) {
     } finally { if (!ngam) setDangTai(false); }
   }, [maTrang, ky.tu, ky.den, goiLoc, donVi]);
 
-  useEffect(() => { if (tuDong) tai(); }, [tai, tuDong]);
+  useEffect(() => { if (tuDong && sanSang) tai(); }, [tai, tuDong, sanSang]);
 
   // Có người xác nhận ở BẤT KỲ máy nào → 4 số tự nhảy (tải ngầm, gộp nhiều sự kiện thành 1 lần).
-  useSocketReload(SU_KIEN, () => { if (tuDong) tai(true); }, DELAY_SOCKET);
+  useSocketReload(SU_KIEN, () => { if (tuDong && sanSang) tai(true); }, DELAY_SOCKET);
 
   if (!so && !dangTai) return null;
 

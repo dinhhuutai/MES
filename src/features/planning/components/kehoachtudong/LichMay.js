@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../../../components/common/Icon';
 import { fmtNum } from '../../../../utils/format';
-import { gioPhut, ngayCua, ngayNgan, thuCua } from '../../utils/xepLich';
+import { chuyenTho, gioPhut, ngayCua, ngayNgan, thuCua } from '../../utils/xepLich';
 import { tenChung, timDich, timMon, xemTruoc } from '../../utils/thaoTacLich';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -10,6 +10,9 @@ import { tenChung, timDich, timMon, xemTruoc } from '../../utils/thaoTacLich';
 //   · Lệnh đã lên máy: xám (xanh lá = đang chạy · vàng = vừa dời, chưa lưu), gom các lệnh cùng giờ thành 1 thanh.
 //   · Kéo thân thanh = đổi giờ / đổi máy (cả khối đề xuất lẫn kế hoạch đã xác nhận chưa chạy); thả lên phần in khác ⇒ trang hỏi ghép /
 //     chèn / đổi chỗ / thay thế (`utils/thaoTacLich.js`). Kéo mép phải khối đề xuất = đổi giờ kết thúc ⇒ SL đổi theo.
+//   · Số chuyền chạy cùng lúc < số máy ⇒ MŨI TÊN THỢ CHUYỂN MÁY (17/12/2026): máy in xong rồi nghỉ, tổ thợ sang máy khác — mũi tên
+//     đứt từ đuôi thanh tới đầu thanh máy mới + nhãn "→ M6" ở đuôi thanh (thanh đủ rộng). Đường đi suy bằng `chuyenTho`, chỉ vẽ
+//     các lần chuyển từ bây giờ trở đi; tắt / bật ở dòng chú thích.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const COT_MAY = 124;
@@ -23,6 +26,9 @@ const DAU_GIO = 18; // dòng mốc giờ dưới dòng ca
 const DAU = DAU_NGAY + DAU_CA + DAU_GIO;
 const BAT_DINH = 15; // phút: kéo tới gần đầu ca thì hít vào đầu ca
 const SOC = (mau) => `repeating-linear-gradient(135deg, ${mau} 0 5px, transparent 5px 10px)`;
+const MAU_THO = '#d97706'; // amber-600 — mũi tên thợ chuyển máy
+const KHOA_HIEN_THO = 'khtd.hienTho';
+const docHienTho = () => { try { return window.localStorage.getItem(KHOA_HIEN_THO) !== '0'; } catch { return true; } };
 
 // Gom lệnh đã lên máy thành thanh: đang chạy ⇒ 1 thanh; còn lại theo cùng giờ bắt đầu; đã xong ⇒ các lệnh chồng giờ nhau.
 function gomBan(ban) {
@@ -131,6 +137,18 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
   const [keo, setKeo] = useState(null); // { nguon, kieu, may, bd, kt, sl, hopLe, dich, khongChay }
   const keoRef = useRef(null);
   const dauVao = useRef({}); dauVao.current = { kq, px, tu, onKeo, onChon, xem, chiXem };
+  const [hienTho, setHienTho] = useState(docHienTho);
+  const doiHienTho = () => setHienTho((x) => { try { window.localStorage.setItem(KHOA_HIEN_THO, x ? '0' : '1'); } catch { /* bỏ qua */ } return !x; });
+  // Tổ thợ chuyển máy — tính trên CẢ lịch (không chỉ khung đang xem), chỉ giữ lần chuyển từ bây giờ trở đi.
+  const duongTho = useMemo(() => chuyenTho(
+    kq.may.map((m) => ({ may: m.ma, thanh: [...gomBan(m.ban).map((t) => ({ id: t.id, bd: t.bd, kt: t.kt })), ...m.khoi.map((k) => ({ id: k.id, bd: k.bd, kt: k.kt }))] })),
+    (kq.may[0] && kq.may[0].ca) || [], kq.soChuyen,
+  ).filter((d) => d.den.t >= kq.bayGio), [kq]);
+  const sangMay = useMemo(() => {
+    const m = new Map();
+    duongTho.forEach((d) => m.set(d.tu.id, [...(m.get(d.tu.id) || []), d]));
+    return m;
+  }, [duongTho]);
 
   const hang = useMemo(() => kq.may.map((m) => {
     const thanh = [...gomBan(m.ban).map((t) => ({ ...t, may: m.ma })), ...m.khoi.map((k) => ({ khoi: k, id: k.id, bd: k.bd, kt: k.kt }))].filter((t) => t.kt > tu && t.bd < den);
@@ -310,6 +328,20 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
                       dangKeo={!!keo && keo.nguon.loai === 'BAN' && keo.nguon.ids.includes(t.ds[0].id)} />
                   );
                 })}
+                {hienTho && !keo && thanh.filter((t) => sangMay.has(t.id)).map((t) => {
+                  const xDuoi = (Math.min(t.kt, den) - tu) * px - 1; const top = KHE + t.lan * (cao + KHE);
+                  return sangMay.get(t.id).filter((d) => d.tu.t > tu && d.tu.t <= den).map((d) => {
+                    const xd = (d.tu.t - tu) * px;
+                    const rongThanh = xd - Math.max(0, (t.bd - tu) * px);
+                    if (rongThanh < 56) return null; // thanh hẹp: chỉ mũi tên
+                    return (
+                      <span key={`${t.id}>${d.den.id}`} className="pointer-events-none absolute z-[11] rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold leading-4 text-amber-700 shadow-sm"
+                        style={{ right: `calc(100% - ${Math.min(xd, xDuoi + 1) - 3}px)`, top: top + cao - 18 }}>
+                        → {d.den.may}
+                      </span>
+                    );
+                  });
+                })}
                 {keo && keo.may === m.ma && (
                   <div className={`pointer-events-none absolute z-20 flex items-center rounded-lg border-2 px-2 text-xs font-semibold shadow-card-hover ${keo.dich ? 'border-amber-400 bg-amber-50 text-amber-800' : keo.hopLe ? 'border-primary bg-primary-wash text-primary' : 'border-danger bg-rose-50 text-danger'}`}
                     style={{ left: (keo.bd - tu) * px, width: Math.max(170, (keo.kt - keo.bd) * px), top: KHE, height: cao }}>
@@ -323,6 +355,37 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
             </div>
           );
         })}
+        {hienTho && !keo && duongTho.length > 0 && (() => {
+          // Toạ độ dọc: đỉnh mỗi hàng máy = DAU + Σ cao các hàng trước; thanh nằm ở làn `lan` của hàng.
+          const viTri = new Map(); let y = DAU;
+          hang.forEach(({ thanh, soLan }) => {
+            thanh.forEach((t) => viTri.set(t.id, y + KHE + t.lan * (cao + KHE) + cao / 2));
+            y += soLan * (cao + KHE) + KHE;
+          });
+          const ve = duongTho.filter((d) => viTri.has(d.tu.id) && viTri.has(d.den.id) && d.den.t >= tu && d.tu.t <= den);
+          if (!ve.length) return null;
+          return (
+            <svg className="pointer-events-none absolute left-0 top-0 z-[15]" width={COT_MAY + rong} height={y} aria-hidden="true">
+              <defs>
+                <marker id="mui-tho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" fill={MAU_THO} />
+                </marker>
+              </defs>
+              {ve.map((d) => {
+                const x1 = COT_MAY + (d.tu.t - tu) * px; const y1 = viTri.get(d.tu.id);
+                const x2 = COT_MAY + (d.den.t - tu) * px + 2; const y2 = viTri.get(d.den.id);
+                const dx = Math.max(28, Math.abs(x2 - x1) / 2);
+                return (
+                  <g key={`${d.tu.id}>${d.den.id}`}>
+                    <circle cx={x1} cy={y1} r={3} fill={MAU_THO} />
+                    <path d={`M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`} fill="none" stroke={MAU_THO} strokeWidth={1.75}
+                      strokeDasharray="5 3" markerEnd="url(#mui-tho)" opacity={0.9} />
+                  </g>
+                );
+              })}
+            </svg>
+          );
+        })()}
         {/* Vạch bây giờ */}
         {kq.bayGio >= tu && kq.bayGio < den && (
           <div className="pointer-events-none absolute bottom-0 z-10 w-0.5 bg-danger" style={{ left: COT_MAY + (kq.bayGio - tu) * px, top: DAU }} />
@@ -331,6 +394,13 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
     </div>
     <div className="flex h-8 shrink-0 items-center gap-x-4 overflow-x-auto whitespace-nowrap border-t border-line px-3 text-[11px] text-ink-soft">
       {CHU_THICH.map(([ten, o]) => <span key={ten} className="flex items-center gap-1.5">{o}{ten}</span>)}
+      {kq.soChuyen > 0 && kq.soChuyen < kq.may.length && (
+        <label className="flex cursor-pointer items-center gap-1.5" title={`Chạy cùng lúc ${kq.soChuyen} chuyền: máy in xong rồi nghỉ thì tổ thợ sang máy có mũi tên chỉ tới`}>
+          <input type="checkbox" checked={hienTho} onChange={doiHienTho} className="h-3 w-3" />
+          <svg width="22" height="8" aria-hidden="true"><path d="M1 4 H16" stroke={MAU_THO} strokeWidth="1.75" strokeDasharray="4 2" /><path d="M15 0 L21 4 L15 8 z" fill={MAU_THO} /></svg>
+          Thợ chuyển máy{duongTho.length ? ` (${duongTho.length})` : ''}
+        </label>
+      )}
     </div>
     </div>
   );

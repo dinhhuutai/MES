@@ -79,7 +79,7 @@ export default function ModuleLayout() {
                     ⇒ chọn khoảng ngày ở màn này rồi sang màn khác vẫn **dính ngày cũ**, người dùng
                     tưởng số liệu sai. Có `key` thì mỗi màn bắt đầu lại ở NGÀY HÔM NAY (và đóng luôn
                     modal đang mở của màn trước). */}
-                <SiSoTram key={current.siSo} maTrang={current.siSo} />
+                <SiSoTram key={current.siSo} maTrang={current.siSo} tre={current.siSoTre || 0} />
               </div>
             )}
           </div>
