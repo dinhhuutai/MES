@@ -10,10 +10,11 @@ import TemJourneyPanel from '../../../components/common/TemJourneyPanel';
 import Modal from '../../../components/common/Modal';
 import Icon from '../../../components/common/Icon';
 import { Field, Textarea } from '../../../components/common/controls';
-import { getGiaoHang, confirmGiao, guiLaiErpPhieuGiao, datGiaoHangTai, boTemPhieuGiao } from '../../../services/deliveryService';
+import { getGiaoHang, confirmGiao, guiLaiErpPhieuGiao, datGiaoHangTai, boTemPhieuGiao, datKlgPhieu } from '../../../services/deliveryService';
 import { getTemHanhTrinh } from '../../../services/qualityService';
 import { fmtNum, fmtDate, maTemNhan } from '../../../utils/format';
-import { printPhieuGiao } from '../utils/printPhieuGiao';
+import { printPhieuGiao, laHangRcs, klgSo } from '../utils/printPhieuGiao';
+import KlgRcsNhap from './KlgRcsNhap';
 import PhieuGiaoXemTruoc from './PhieuGiaoXemTruoc';
 import ThemTemPhieuModal from './ThemTemPhieuModal';
 
@@ -39,6 +40,7 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
   // Modal hỏi "Giao hàng tại" trước khi in — `inGop` = kiểu in đang chờ (false/true), null = đóng.
   const [inGop, setInGop] = useState(null);
   const [giaoTai, setGiaoTai] = useState('');
+  const [klgMap, setKlgMap] = useState({});   // KLG hàng RCS — khóa `giao_hang_tem.id`
   // Bỏ 1 tem khỏi phiếu (tích nhầm): dòng đang hỏi lý do + lý do. null = đóng.
   const [boDong, setBoDong] = useState(null);
   const [lyDoBo, setLyDoBo] = useState('');
@@ -95,7 +97,15 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
   // ⚠⚠ HỎI "Giao hàng tại" TRƯỚC KHI IN (20/09/2026) — cùng luật với tab *Phiếu giao* ở trang cha:
   //   ô đổ SẴN giá trị đang lưu, sửa thì GHI ĐÈ vào phiếu rồi mới in. Lưu hỏng ⇒ DỪNG, không in tờ
   //   mang địa điểm cũ trong khi người dùng vừa gõ địa điểm mới.
-  const moIn = (gop) => { setGiaoTai(gh?.giao_hang_tai || ''); setInGop(gop); };
+  //   Hàng RCS (17/12/2026): hỏi thêm Ký / KLG (`KlgRcsNhap`, đổ sẵn số đã lưu) — đổi ⇒ ghi đè vào phiếu rồi mới in, như trang cha.
+  const dongRcs = (gh?.tems || []).filter((t) => laHangRcs(t.ma_hang))
+    .map((t) => ({ key: t.id, ma: maHien(t), maHang: t.ma_hang, sl: Number(t.so_luong_giao) || 0 }));
+  const moIn = (gop) => {
+    setGiaoTai(gh?.giao_hang_tai || '');
+    setKlgMap(Object.fromEntries((gh?.tems || []).filter((t) => laHangRcs(t.ma_hang))
+      .map((t) => [t.id, t.klg != null ? String(Number(t.klg)) : ''])));
+    setInGop(gop);
+  };
 
   const doPrint = async () => {
     const cu = gh?.giao_hang_tai || '';
@@ -106,6 +116,14 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
       if (moi !== cu) {
         await datGiaoHangTai(giaoHangId, moi);
         phieu = { ...gh, giao_hang_tai: moi };
+      }
+      const doiKlg = (gh?.tems || []).filter((t) => laHangRcs(t.ma_hang)
+        && klgSo(klgMap[t.id]) !== (t.klg != null ? Number(t.klg) : null));
+      if (doiKlg.length) {
+        await datKlgPhieu(giaoHangId, doiKlg.map((t) => ({ id: t.id, klg: klgSo(klgMap[t.id]) })));
+        phieu = { ...phieu, tems: (phieu.tems || []).map((t) => (laHangRcs(t.ma_hang) ? { ...t, klg: klgSo(klgMap[t.id]) } : t)) };
+      }
+      if (phieu !== gh) {
         setGh(phieu);
         if (onChanged) onChanged();
       }
@@ -254,6 +272,7 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
           <Textarea rows={2} value={giaoTai} onChange={(e) => setGiaoTai(e.target.value)}
             placeholder="Vd: Kho B — Lô A1, KCN Long An (để trống nếu không cần in địa điểm)" />
         </Field>
+        <KlgRcsNhap dong={dongRcs} klgMap={klgMap} setKlgMap={setKlgMap} />
       </Modal>
 
       <Modal

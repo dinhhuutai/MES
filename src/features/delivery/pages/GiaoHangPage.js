@@ -38,6 +38,7 @@ import TemChuaGiaoModal from '../components/TemChuaGiaoModal';
 import TemDaTichChuaGiao from '../components/TemDaTichChuaGiao';
 import exportBaoCaoGiaoHang from '../utils/exportBaoCaoGiaoHang';
 import { printPhieuGiao, laHangRcs, klgSo } from '../utils/printPhieuGiao';
+import KlgRcsNhap from '../components/KlgRcsNhap';
 import TemJourneyPanel from '../../../components/common/TemJourneyPanel';
 import Icon from '../../../components/common/Icon';
 import { getTemHanhTrinh } from '../../../services/qualityService';
@@ -256,11 +257,6 @@ export default function GiaoHangPage() {
       .map((t) => ({ key: t.id, ma: t.ma_tem, maHang: t.ma_hang, sl: Number(t.so_luong_giao) || 0 }))
     : selectedList.filter((x) => laHangRcs(x.row.ma_hang))
       .map((x) => ({ key: x.row._key, ma: x.row.ma_tem_display || x.row.ma_tem, maHang: x.row.ma_hang, sl: Number(x.qty) || 0 }));
-  // Ô KLG CHUNG (17/12/2026, người dùng: "ô ký đó nhập 1 lần cho nhiều dòng", ký = kg): gõ 1 lần ⇒ điền cho MỌI dòng RCS; bảng
-  //   dưới vẫn sửa riêng từng dòng. Ô chung hiện giá trị khi mọi dòng cùng số, khác nhau ⇒ để trống + gợi ý "nhiều giá trị".
-  const klgChungDs = [...new Set(dongRcs.map((d) => String(klgMap[d.key] ?? '').trim()))];
-  const klgChung = klgChungDs.length === 1 ? klgChungDs[0] : '';
-  const datKlgChung = (v) => setKlgMap((m) => ({ ...m, ...Object.fromEntries(dongRcs.map((d) => [d.key, v])) }));
 
   // TÁCH mỗi tem theo NGUỒN (KCS 15 / Sửa 17) — `tachDongTheoNguon` (utils/dongTemGiao).
   const displayRows = useMemo(() => tachDongTheoNguon(tems), [tems]);
@@ -919,47 +915,7 @@ export default function GiaoHangPage() {
           <Textarea rows={2} value={giaoTai} onChange={(e) => setGiaoTai(e.target.value)}
             placeholder="Vd: Kho B — Lô A1, KCN Long An (để trống nếu không cần in địa điểm)" />
         </Field>
-        {dongRcs.length > 0 && (
-          <div className="mt-3">
-            <div className="mb-1 text-sm font-medium text-ink">Hàng RCS — Ký / KLG (kg / pcs)</div>
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <input inputMode="decimal" value={klgChung} onChange={(e) => datKlgChung(e.target.value)}
-                placeholder={klgChungDs.length > 1 ? 'Nhiều giá trị' : '0.000'}
-                className="h-9 w-32 rounded-input border border-line bg-surface px-2 text-right text-base outline-none focus:border-primary md:text-sm" />
-              <span className="text-xs text-ink-soft">Nhập 1 lần cho cả {fmtNum(dongRcs.length)} dòng RCS — dòng nào khác số thì sửa riêng ở bảng dưới.</span>
-            </div>
-            <p className="mb-2 text-xs text-ink-soft">Phiếu sẽ có thêm cột <b>KLG</b> và <b>Tổng TL (KG)</b> = SL × KLG. Bỏ trống thì ô để trống.</p>
-            <div className="max-h-64 overflow-auto rounded-control border border-line">
-              <table className="w-full text-sm">
-                <thead className="bg-surface-muted text-xs text-ink-soft">
-                  <tr><th className="px-2 py-1 text-left">Mã tem</th><th className="px-2 py-1 text-left">Mã hàng</th>
-                    <th className="px-2 py-1 text-right">SL</th><th className="px-2 py-1 text-right">KLG</th>
-                    <th className="px-2 py-1 text-right">Tổng TL (KG)</th></tr>
-                </thead>
-                <tbody>
-                  {dongRcs.map((d) => {
-                    const k = klgSo(klgMap[d.key]);
-                    return (
-                      <tr key={d.key} className="border-t border-line">
-                        <td className="px-2 py-1 font-mono text-xs">{d.ma}</td>
-                        <td className="px-2 py-1">{d.maHang}</td>
-                        <td className="px-2 py-1 text-right">{fmtNum(d.sl)}</td>
-                        <td className="px-2 py-1 text-right">
-                          <input inputMode="decimal" value={klgMap[d.key] ?? ''} placeholder="0.000"
-                            onChange={(e) => setKlgMap((m) => ({ ...m, [d.key]: e.target.value }))}
-                            className="h-8 w-24 rounded-input border border-line bg-surface px-2 text-right text-base outline-none focus:border-primary md:text-sm" />
-                        </td>
-                        <td className="px-2 py-1 text-right">
-                          {k != null ? (Math.round(d.sl * k * 1000) / 1000).toLocaleString('vi-VN') : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+        <KlgRcsNhap dong={dongRcs} klgMap={klgMap} setKlgMap={setKlgMap} />
         </div>
         <div className="h-[70vh] min-w-0 flex-1 lg:h-full">
           {ghMoi && ghMoi.loi && !inForm?.id ? (
