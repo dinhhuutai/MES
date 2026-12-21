@@ -83,17 +83,23 @@ export function OGio(props) {
   return <div className="w-max [&_select]:!w-[5rem] [&_select]:shrink-0"><TimeSelect minuteStep={5} {...props} /></div>;
 }
 
-// Màu vải · kích vải (gom không trùng — lệnh nhiều đợt cùng phần in lặp lại).
-export function MauKichVai({ rows }) {
+// Ô "Phần in · Màu vải · Kích vải" (2 modal nhiều dòng): code phần (+ công đoạn), dưới là màu vải · kích vải — gom không trùng
+//   (lệnh / dòng nhiều đợt cùng phần in lặp lại). Bề rộng cố định ⇒ code phần không bị bảng bóp xuống từng chữ.
+export function PhanInO({ rows, cd }) {
   const ds = (k) => [...new Set((rows || []).map((x) => x?.[k]).filter(Boolean))].join(', ');
-  const mau = ds('mau_vai'); const kich = ds('kich_vai');
+  const vai = [ds('mau_vai'), ds('kich_vai')].filter(Boolean).join(' · ');
   return (
-    <div className="max-w-[12rem] whitespace-normal break-words text-xs">
-      <div className="text-ink">{mau || '—'}</div>
-      {kich && <div className="text-ink-soft">{kich}</div>}
+    <div className="w-52 whitespace-normal break-words text-xs">
+      <div className="font-medium text-ink">{ds('ma_phan') || '—'}{cd ? <span className="ml-1 text-orange-700 dark:text-orange-300">· {cd}</span> : null}</div>
+      {vai && <div className="text-ink-soft">{vai}</div>}
     </div>
   );
 }
+
+const O_NGAY = 'h-9 w-full rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none';
+
+// Class bảng ngang của 2 modal: ô nhập cao 9 (trừ checkbox).
+export const GON_BANG = '[&_select]:!h-9 [&_input:not([type=checkbox])]:!h-9';
 
 /**
  * @param {Array} lenhs [{ lenh_id, ma_lenh_san_xuat, lenh_trang_thai, rows: [dòng Danh sách release của lệnh] }]
@@ -191,8 +197,6 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
 
   const th = 'border border-line/70 px-2 py-2 text-left text-xs font-semibold text-ink-soft whitespace-nowrap';
   const td = 'border-x border-line/40 px-2 py-1.5 align-top';
-  // Ô trong bảng thấp hơn ô form thường.
-  const gon = '[&_select]:!h-9 [&_input]:!h-9';
   const soDoi = canLuu.length;
 
   return (
@@ -220,18 +224,17 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
-        <table className={`w-full min-w-[1440px] border-collapse text-sm ${gon}`}>
+        <table className={`w-full border-collapse text-sm ${GON_BANG}`}>
           <thead className="sticky top-0 z-10 bg-surface">
             <tr className="bg-surface-muted">
               <th className={th}>#</th>
               <th className={th}>Lệnh</th>
-              <th className={th}>Phần in</th>
-              <th className={th}>Màu vải · Kích vải</th>
-              <th className={th}>Chuyền KH</th>
-              <th className={th}>Ngày KH</th>
+              <th className={th}>Khách · Đơn</th>
+              <th className={th}>Phần in · Màu vải · Kích vải</th>
+              <th className={th}>Chuyền · Ngày KH</th>
               <th className={th}>Giờ BĐ</th>
               <th className={th}>Giờ KT</th>
-              <th className={`${th} text-right`}>SL release</th>
+              <th className={th}>SL release</th>
               <th className={th}>Thợ in KH</th>
               <th className={th}>Định mức</th>
               <th className={th}>Kết quả</th>
@@ -241,27 +244,30 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
               <td className={`${td} text-xs font-semibold text-primary`} colSpan={4}>
                 Nhập chung — áp cho mọi dòng
               </td>
-              <td className={td}><ChonChuyen chuyen={chuyen} value={chung.chuyenId} trong="— không đổi —" onChange={(v) => datChung('chuyenId', v)} /></td>
               <td className={td}>
-                <NgayInput value={chung.ngay} onChange={(e) => datChung('ngay', e.target.value)}
-                  className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
+                <div className="w-44 space-y-1.5">
+                  <ChonChuyen chuyen={chuyen} value={chung.chuyenId} trong="— không đổi —" onChange={(v) => datChung('chuyenId', v)} />
+                  <NgayInput value={chung.ngay} onChange={(e) => datChung('ngay', e.target.value)} className={O_NGAY} />
+                </div>
               </td>
               <td className={td}><OGio value={chung.gioBd} onChange={(v) => datChung('gioBd', v)} /></td>
               <td className={td}><OGio value={chung.gioKt} onChange={(v) => datChung('gioKt', v)} /></td>
-              <td className={`${td} text-right text-xs text-ink-soft`}>—</td>
-              <td className={`${td} min-w-[14rem]`}>
-                <NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." />
+              <td className={`${td} text-xs text-ink-soft`}>—</td>
+              <td className={td}>
+                <div className="w-56"><NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." /></div>
               </td>
               <td className={td}>
-                <Input inputMode="numeric" value={chung.dinhMuc} placeholder="SP/giờ" className="w-24"
-                  onChange={(e) => datChung('dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
+                <div className="w-28">
+                  <Input inputMode="numeric" value={chung.dinhMuc} placeholder="SP/giờ"
+                    onChange={(e) => datChung('dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
+                </div>
               </td>
               <td className={td} colSpan={2} />
             </tr>
           </thead>
           <tbody>
             {dong.length === 0 ? (
-              <tr><td colSpan={13} className="px-3 py-8 text-center text-ink-soft">Chưa chọn lệnh nào.</td></tr>
+              <tr><td colSpan={12} className="px-3 py-8 text-center text-ink-soft">Chưa chọn lệnh nào.</td></tr>
             ) : dong.map((r, i) => {
               const doi = oDoi(r);
               const loi = sua(r) && doi.length ? loiDong(r, chuyen) : '';
@@ -278,32 +284,32 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
                     <div className="text-[11px] text-ink-soft">{TEN_TT[r.tt] || r.tt || ''}{r.daChay ? ' · đã chạy' : ''}</div>
                   </td>
                   <td className={td}>
-                    <div className="max-w-[16rem] whitespace-normal break-words text-xs">
-                      <div className="text-ink">{r.rows.map((x) => x.ma_phan).filter(Boolean).join(', ') || '—'}</div>
-                      <div className="text-ink-soft">{[dau.ten_khach_hang, dau.ma_don_hang].filter(Boolean).join(' · ')}</div>
+                    <div className="w-40 whitespace-normal break-words text-xs text-ink">
+                      {[dau.ten_khach_hang, dau.ma_don_hang].filter(Boolean).join(' · ') || '—'}
                     </div>
                   </td>
-                  <td className={td}><MauKichVai rows={r.rows} /></td>
+                  <td className={td}><PhanInO rows={r.rows} /></td>
                   {r.tai || r.loiTai ? (
-                    <td className={td} colSpan={7}>
+                    <td className={td} colSpan={6}>
                       {r.tai ? <span className="inline-flex items-center gap-2 text-xs text-ink-soft"><Spinner size={14} />Đang tải kế hoạch…</span>
                         : <span className="text-xs text-danger">{r.loiTai}</span>}
                     </td>
                   ) : (
                     <>
-                      <td className={td}><div className={vien('chuyenId')}><ChonChuyen chuyen={dsChuyen} value={r.f.chuyenId} trong="— chọn —" disabled={khoa} onChange={(v) => datO(r.id, 'chuyenId', v)} /></div></td>
                       <td className={td}>
-                        <div className={vien('ngay')}>
-                          <NgayInput value={r.f.ngay} disabled={khoa} onChange={(e) => datO(r.id, 'ngay', e.target.value)}
-                            className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
+                        <div className="w-44 space-y-1.5">
+                          <div className={vien('chuyenId')}><ChonChuyen chuyen={dsChuyen} value={r.f.chuyenId} trong="— chọn —" disabled={khoa} onChange={(v) => datO(r.id, 'chuyenId', v)} /></div>
+                          <div className={vien('ngay')}>
+                            <NgayInput value={r.f.ngay} disabled={khoa} onChange={(e) => datO(r.id, 'ngay', e.target.value)} className={O_NGAY} />
+                          </div>
                         </div>
                       </td>
                       <td className={td}><div className={vien('gioBd')}><OGio value={r.f.gioBd} onChange={(v) => !khoa && datO(r.id, 'gioBd', v)} /></div></td>
                       <td className={td}><div className={vien('gioKt')}><OGio value={r.f.gioKt} onChange={(v) => !khoa && datO(r.id, 'gioKt', v)} /></div></td>
-                      <td className={`${td} text-right`}>
+                      <td className={td}>
                         {dots.length === 1 ? (
-                          <div className={vien('sl')}>
-                            <Input type="number" min={1} max={dots[0].toi_da} value={r.f.sl} disabled={khoa} className="w-24 text-right"
+                          <div className={`w-28 ${vien('sl')}`}>
+                            <Input type="number" min={1} max={dots[0].toi_da} value={r.f.sl} disabled={khoa} className="text-right"
                               title={`Tối đa ${fmtNum(dots[0].toi_da)} (vải về ${fmtNum(dots[0].so_luong_vai_ve)}${Number(dots[0].da_release_khac) > 0 ? `, lệnh khác giữ ${fmtNum(dots[0].da_release_khac)}` : ''})`}
                               onChange={(e) => datO(r.id, 'sl', e.target.value)} />
                           </div>
@@ -313,20 +319,20 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
                           </span>
                         )}
                       </td>
-                      <td className={`${td} min-w-[14rem]`}>
-                        <div className={vien('thoIn')}>
+                      <td className={td}>
+                        <div className={`w-56 ${vien('thoIn')}`}>
                           <NhieuNguoiSelect value={r.f.thoIn} onChange={(v) => !khoa && datO(r.id, 'thoIn', v)} options={users} placeholder="Thợ in..." />
                         </div>
                       </td>
                       <td className={td}>
-                        <div className={vien('dinhMuc')}>
-                          <Input inputMode="numeric" value={r.f.dinhMuc} disabled={khoa} placeholder="SP/giờ" className="w-24"
+                        <div className={`w-28 ${vien('dinhMuc')}`}>
+                          <Input inputMode="numeric" value={r.f.dinhMuc} disabled={khoa} placeholder="SP/giờ"
                             onChange={(e) => datO(r.id, 'dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
                         </div>
                       </td>
                     </>
                   )}
-                  <td className={`${td} min-w-[10rem] max-w-[18rem] whitespace-normal text-xs`}>
+                  <td className={`${td} min-w-[10rem] max-w-[16rem] whitespace-normal text-xs`}>
                     {r.kq?.dang ? <span className="inline-flex items-center gap-1.5 text-ink-soft"><Spinner size={12} />Đang lưu…</span>
                       : r.kq?.ok ? <span className="font-semibold text-success">Đã lưu</span>
                         : r.kq && !r.kq.ok ? <span className="text-danger">{r.kq.msg}</span>

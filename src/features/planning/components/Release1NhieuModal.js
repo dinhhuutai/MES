@@ -10,7 +10,7 @@ import { createRelease1 } from '../../../services/planningService';
 import { fmtNum } from '../../../utils/format';
 import { laEp, nhanCongDoan, epChoLapSau } from '../../../utils/luongSanXuat';
 import { chuanDinhMuc } from './DinhMucField';
-import { ChonChuyen, OGio, MauKichVai } from './SuaKeHoachNhieuModal';
+import { ChonChuyen, OGio, PhanInO, GON_BANG } from './SuaKeHoachNhieuModal';
 import { laChuyenGiaCong } from '../utils/chuyenGiaCong';
 import { gomDotCungCodePhan, dotIdsCuaDong } from '../utils/gomDotRelease1';
 import { mkTs } from '../../system/components/QuanTriToanCanh';
@@ -23,6 +23,7 @@ import { mkTs } from '../../system/components/QuanTriToanCanh';
 // SL release: để nguyên = phần còn lại (gửi null như release gộp cũ); sửa ⇒ gửi đúng số (BE kiểm trần, BTP khác KH được số đầu × SL vải).
 // HÀNG "NHẬP CHUNG": đổi ô nào ⇒ ô đó của mọi dòng chưa xong đổi theo; xóa trắng ô chung ⇒ ô đó của từng dòng về mặc định.
 const COT = ['chuyenId', 'ngay', 'gioBd', 'gioKt', 'thoIn', 'dinhMuc'];
+const O_NGAY = 'h-9 w-full rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none';
 const conCua = (g) => Number(g.con_release ?? g.so_luong_vai_ve) || 0;
 
 function loiDong(r) {
@@ -113,7 +114,6 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
 
   const th = 'border border-line/70 px-2 py-2 text-left text-xs font-semibold text-ink-soft whitespace-nowrap';
   const td = 'border-x border-line/40 px-2 py-1.5 align-top';
-  const gon = '[&_select]:!h-9 [&_input]:!h-9';
 
   return (
     <Modal open={open} onClose={() => (dang ? null : onClose())} size="full" lapDay
@@ -132,55 +132,55 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
         Đợt chưa Ready lưu <b className="text-ink">Kế hoạch tạm</b>; chuyền gia công vào thẳng Kế hoạch › Gia công.
       </p>
       <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
-        <table className={`w-full min-w-[1620px] border-collapse text-sm ${gon}`}>
+        <table className={`w-full border-collapse text-sm ${GON_BANG}`}>
           <thead className="sticky top-0 z-10 bg-surface">
             <tr className="bg-surface-muted">
               <th className={th}>#</th>
-              <th className={th}>Phần in</th>
-              <th className={th}>Màu vải · Kích vải</th>
               <th className={th}>Khách · Đơn · NGC</th>
-              <th className={`${th} text-right`}>Còn release</th>
-              <th className={`${th} text-right`}>SL release</th>
-              <th className={th}>Chuyền</th>
-              <th className={th}>Ngày KH</th>
+              <th className={th}>Phần in · Màu vải · Kích vải</th>
+              <th className={th}>SL release</th>
+              <th className={th}>Chuyền · Ngày KH</th>
               <th className={th}>Giờ BĐ</th>
               <th className={th}>Giờ KT</th>
               <th className={th}>Thợ in</th>
-              <th className={th}>Định mức</th>
-              <th className={th} title="BTP khác kế hoạch — thêm 1 đầu tấm vải">BTP</th>
+              <th className={th} title="BTP khác kế hoạch — thêm 1 đầu tấm vải">Định mức · BTP</th>
               <th className={th}>Kết quả</th>
               <th className={th} aria-label="Bỏ dòng" />
             </tr>
             <tr className="bg-primary-wash/60">
-              <td className={`${td} text-xs font-semibold text-primary`} colSpan={6}>Nhập chung — áp cho mọi dòng</td>
-              <td className={td}><ChonChuyen chuyen={chuyen} value={chung.chuyenId} trong="— chọn chung —" onChange={(v) => datChung('chuyenId', v)} /></td>
+              <td className={`${td} text-xs font-semibold text-primary`} colSpan={4}>Nhập chung — áp cho mọi dòng</td>
               <td className={td}>
-                <NgayInput value={chung.ngay} onChange={(e) => datChung('ngay', e.target.value)}
-                  className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
+                <div className="w-44 space-y-1.5">
+                  <ChonChuyen chuyen={chuyen} value={chung.chuyenId} trong="— chọn chung —" onChange={(v) => datChung('chuyenId', v)} />
+                  <NgayInput value={chung.ngay} onChange={(e) => datChung('ngay', e.target.value)} className={O_NGAY} />
+                </div>
               </td>
               <td className={td}><OGio value={chung.gioBd} onChange={(v) => datChung('gioBd', v)} /></td>
               <td className={td}><OGio value={chung.gioKt} onChange={(v) => datChung('gioKt', v)} /></td>
-              <td className={`${td} min-w-[14rem]`}>
-                <NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." />
+              <td className={td}>
+                <div className="w-56"><NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." /></div>
               </td>
               <td className={td}>
-                <Input inputMode="numeric" value={chung.dinhMuc} placeholder="SP/giờ" className="w-24"
-                  onChange={(e) => datChung('dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
-              </td>
-              <td className={`${td} text-center`}>
-                <input type="checkbox" className="mt-2.5 h-4 w-4 accent-primary" checked={!!chung.btp}
-                  onChange={(e) => {
-                    const v = e.target.checked;
-                    setChung((c) => ({ ...c, btp: v }));
-                    setDong((x) => x.map((r) => (sua(r) && !r.ep ? { ...r, f: { ...r.f, btp: v }, kq: null } : r)));
-                  }} />
+                <div className="w-28 space-y-1.5">
+                  <Input inputMode="numeric" value={chung.dinhMuc} placeholder="SP/giờ"
+                    onChange={(e) => datChung('dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
+                  <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+                    <input type="checkbox" className="h-4 w-4 accent-primary" checked={!!chung.btp}
+                      onChange={(e) => {
+                        const v = e.target.checked;
+                        setChung((c) => ({ ...c, btp: v }));
+                        setDong((x) => x.map((r) => (sua(r) && !r.ep ? { ...r, f: { ...r.f, btp: v }, kq: null } : r)));
+                      }} />
+                    BTP khác KH
+                  </label>
+                </div>
               </td>
               <td className={td} colSpan={2} />
             </tr>
           </thead>
           <tbody>
             {dong.length === 0 ? (
-              <tr><td colSpan={15} className="px-3 py-8 text-center text-ink-soft">Chưa chọn đợt vải nào.</td></tr>
+              <tr><td colSpan={11} className="px-3 py-8 text-center text-ink-soft">Chưa chọn đợt vải nào.</td></tr>
             ) : dong.map((r, i) => {
               const g = r.g;
               const dots = g._dots || [g];
@@ -194,54 +194,52 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                 <tr key={r.key} className={`border-t border-line/60 ${r.kq?.ok ? 'bg-emerald-50/60 dark:bg-emerald-950/20' : ''}`}>
                   <td className={`${td} tabular-nums text-ink-soft`}>{i + 1}</td>
                   <td className={td}>
-                    <div className="max-w-[15rem] whitespace-normal break-words text-xs">
-                      <div className="font-medium text-ink">{g.ma_phan}{cd ? <span className="ml-1 text-orange-700 dark:text-orange-300">· {cd}</span> : null}</div>
-                      {(dots.length > 1 || !g.qc_done) && (
-                        <div className="text-ink-soft">{[dots.length > 1 ? `${dots.length} đợt` : '', !g.qc_done ? 'chờ Ready ⇒ KH tạm' : ''].filter(Boolean).join(' · ')}</div>
-                      )}
-                    </div>
-                  </td>
-                  <td className={td}><MauKichVai rows={dots} /></td>
-                  <td className={td}>
-                    <div className="max-w-[12rem] whitespace-normal break-words text-xs">
+                    <div className="w-40 whitespace-normal break-words text-xs">
                       <div className="text-ink">{[g.ten_khach_hang, g.ma_don_hang].filter(Boolean).join(' · ')}</div>
                       {g.nha_gia_cong && <div className="text-ink-soft">NGC {g.nha_gia_cong}</div>}
                     </div>
                   </td>
-                  <td className={`${td} text-right tabular-nums text-ink-soft`}>{fmtNum(conCua(g))}</td>
-                  <td className={`${td} text-right`}>
-                    <div className={vien('sl')}>
-                      <Input type="number" min={1} value={r.f.sl} disabled={khoa} className="w-24 text-right"
-                        onChange={(e) => datO(r.key, 'sl', e.target.value)} />
+                  <td className={td}><PhanInO rows={dots} cd={cd} /></td>
+                  <td className={td}>
+                    <div className="w-28 space-y-1">
+                      <div className="text-xs text-ink-soft">Còn <b className="tabular-nums text-ink">{fmtNum(conCua(g))}</b></div>
+                      <div className={vien('sl')}>
+                        <Input type="number" min={1} value={r.f.sl} disabled={khoa} className="text-right"
+                          onChange={(e) => datO(r.key, 'sl', e.target.value)} />
+                      </div>
                     </div>
                   </td>
-                  <td className={td}><div className={vien('chuyenId')}><ChonChuyen chuyen={chuyen} value={r.f.chuyenId} trong="— chọn —" disabled={khoa} onChange={(v) => datO(r.key, 'chuyenId', v)} /></div></td>
                   <td className={td}>
-                    <div className={vien('ngay')}>
-                      <NgayInput value={r.f.ngay} disabled={khoa} onChange={(e) => datO(r.key, 'ngay', e.target.value)}
-                        className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
+                    <div className="w-44 space-y-1.5">
+                      <div className={vien('chuyenId')}><ChonChuyen chuyen={chuyen} value={r.f.chuyenId} trong="— chọn —" disabled={khoa} onChange={(v) => datO(r.key, 'chuyenId', v)} /></div>
+                      <div className={vien('ngay')}>
+                        <NgayInput value={r.f.ngay} disabled={khoa} onChange={(e) => datO(r.key, 'ngay', e.target.value)} className={O_NGAY} />
+                      </div>
                     </div>
                   </td>
                   <td className={td}><div className={vien('gioBd')}><OGio value={r.f.gioBd} onChange={(v) => !khoa && datO(r.key, 'gioBd', v)} /></div></td>
                   <td className={td}><div className={vien('gioKt')}><OGio value={r.f.gioKt} onChange={(v) => !khoa && datO(r.key, 'gioKt', v)} /></div></td>
-                  <td className={`${td} min-w-[14rem]`}>
-                    <div className={vien('thoIn')}>
+                  <td className={td}>
+                    <div className={`w-56 ${vien('thoIn')}`}>
                       <NhieuNguoiSelect value={r.f.thoIn} onChange={(v) => !khoa && datO(r.key, 'thoIn', v)} options={users} placeholder="Thợ in..." />
                     </div>
                   </td>
                   <td className={td}>
-                    <div className={vien('dinhMuc')}>
-                      <Input inputMode="numeric" value={r.f.dinhMuc} disabled={khoa} placeholder="SP/giờ" className="w-24"
-                        onChange={(e) => datO(r.key, 'dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
+                    <div className="w-28 space-y-1.5">
+                      <div className={vien('dinhMuc')}>
+                        <Input inputMode="numeric" value={r.f.dinhMuc} disabled={khoa} placeholder="SP/giờ"
+                          onChange={(e) => datO(r.key, 'dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
+                      </div>
+                      {!r.ep && (
+                        <label className="flex items-center gap-1.5 text-xs text-ink-soft">
+                          <input type="checkbox" className="h-4 w-4 accent-primary" checked={!!r.f.btp} disabled={khoa}
+                            onChange={(e) => datO(r.key, 'btp', e.target.checked)} />
+                          BTP khác KH
+                        </label>
+                      )}
                     </div>
                   </td>
-                  <td className={`${td} text-center`}>
-                    {!r.ep && (
-                      <input type="checkbox" className="mt-2.5 h-4 w-4 accent-primary" checked={!!r.f.btp} disabled={khoa}
-                        onChange={(e) => datO(r.key, 'btp', e.target.checked)} />
-                    )}
-                  </td>
-                  <td className={`${td} min-w-[11rem] max-w-[18rem] whitespace-normal text-xs`}>
+                  <td className={`${td} min-w-[10rem] max-w-[16rem] whitespace-normal text-xs`}>
                     {r.kq?.dang ? <span className="inline-flex items-center gap-1.5 text-ink-soft"><Spinner size={12} />Đang release…</span>
                       : r.kq?.ok ? <span className="font-semibold text-success">{r.kq.msg || 'Đã release'}</span>
                         : r.kq && !r.kq.ok ? <span className="text-danger">{r.kq.msg}</span>
