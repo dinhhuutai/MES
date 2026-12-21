@@ -1,3 +1,4 @@
+import { BANG_MODAL } from '../../../utils/bangTrang';
 import { useEffect, useState, useCallback, useMemo, useRef, useLayoutEffect } from 'react';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
@@ -474,7 +475,7 @@ export default function ReleaseListModal({ open, onClose }) {
       <div className="shrink-0 pb-1.5 text-center text-sm font-bold uppercase tracking-wide text-ink">
         {tieuDe.truoc}<span className="text-danger">{tieuDe.ngay}</span>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
+      <div className={`${BANG_MODAL} overflow-auto rounded-control border border-line`}>
         <table className="w-full border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-emerald-50 dark:bg-emerald-950/40">
             <tr>

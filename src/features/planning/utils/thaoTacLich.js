@@ -10,7 +10,7 @@
 //     không bao giờ bị cắt SL.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { boGhim, conToiKhoi, datKhoi, dauViec, ghimKhoi, giuTruoc, lenTron, phut, phutKhoi, slMax, slTrongPhut, slTuNhan, spTrenMay, thoatBan, thuXep, tinhLich, vuongViec } from './xepLich';
+import { boGhim, conToiKhoi, datKhoi, dauViec, ghimKhoi, giuTruoc, lenTron, phut, phutKhoi, slMax, slTrongPhut, slTuNhan, spTrenMay, thoatBan, thuXep, tinhLich, vuongViec, caiDatMay } from './xepLich';
 
 export const SUA_TRONG = { ghim: {}, nhom: {}, nhap: {} };
 export const CACH = ['CHUNG', 'CHEN', 'DOI', 'THAY'];
@@ -85,7 +85,7 @@ function choTrong(m, khoang, tu, dai, dau, caiDat) {
 //   `bo` = id rời máy này · `them` = món đặt vào: { rows, bd, dung?, chung? } hoặc khối đề xuất { bd, kt, dau } · `keoTu` = mốc chỗ trống: các món đứng sau dời lên
 //   `khoa` = id không được xê dịch · `chan` = khoảng giữ chỗ nhưng không đẩy ai. Chỉ có `bo` = các món đứng sau giữ nguyên chỗ đang hiện (chỗ vừa trống để dành).
 function xepLaiBan(kq, nhap, ma, { bo = [], them = [], keoTu = null, khoa = [], chan = [] }) {
-  const m = mayCua(kq, ma); const { caiDat } = kq;
+  const m = mayCua(kq, ma); const caiDat = caiDatMay(kq.caiDat, ma); // phút dọn máy riêng của máy `ma`
   const khoang = [...chan]; const ds = []; const out = { ...nhap };
   const them1 = (x) => { khoang.push(x); khoang.sort((a, b) => a.bd - b.bd); };
   m.khoang.filter((k) => k.ids).forEach((k) => {
@@ -191,7 +191,7 @@ const thanhVien = (v) => (v.thanhVien ? v.thanhVien.map((x) => x.id) : [v.id]);
 // Khoảng giờ khối đề xuất `x` sẽ chiếm nếu đứng ở (ma, bd), giữa các khoảng `khoang`.
 function moPhong(kq, x, ma, bd, khoang) {
   const m = mayCua(kq, ma);
-  const r = thuXep({ viec: x.viec, con: slCua(kq, x, ma, bd).sl, sp: spTrenMay(kq, x.viec, ma), dsCa: m.ca, khoang, tu: bd, caiDat: kq.caiDat, minChen: 60 });
+  const r = thuXep({ viec: x.viec, con: slCua(kq, x, ma, bd).sl, sp: spTrenMay(kq, x.viec, ma), dsCa: m.ca, khoang, tu: bd, caiDat: caiDatMay(kq.caiDat, ma), minChen: 60 });
   return { bd, kt: r.khoi.length ? r.khoi[r.khoi.length - 1].kt : bd + 60, dau: dauViec(x.dong, x.viec.dau.nhom) };
 }
 function chayChungToi(kq, x, ma, bd) { // khối chạy chung chỉ chiếm tới hết ca, phần dư sang ca sau
@@ -235,7 +235,7 @@ export function thaoTac({ duLieu, dsViec, kq }, sua, { cach, nguon, dich }) {
     kq2.may.filter((m) => T.rows.every((r) => chayDuoc(r, m.ma))).forEach((m) => {
       const khoang = m.khoang.filter((k) => k.ids || m.khoi.some((x) => x.id === k.khoiId && x.pin != null));
       const dai = Math.max(...T.rows.map((r) => daiDong(kq, r, m.ma)));
-      const bd = choTrong(m, khoang, lenTron(kq.bayGio), dai, dauViec(T.rows), kq.caiDat);
+      const bd = choTrong(m, khoang, lenTron(kq.bayGio), dai, dauViec(T.rows), caiDatMay(kq.caiDat, m.ma));
       if (!tot || bd + dai < tot.bd + tot.dai) tot = { ma: m.ma, bd, dai };
     });
     T.rows.forEach((r) => { nhap = { ...nhap, [r.id]: { ...(nhap[r.id] || {}), may: tot.ma, bd: tot.bd, kt: tot.bd + daiDong(kq, r, tot.ma) } }; });

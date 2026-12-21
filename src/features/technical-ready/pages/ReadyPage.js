@@ -58,6 +58,7 @@ const FILTER_FIELDS = [
   { key: 'don', label: 'Đơn hàng', col: 'ma_don_hang' }, { key: 'maHang', label: 'Mã hàng', col: 'ma_hang' },
   { key: 'mauVai', label: 'Màu vải', col: 'mau_vai' }, { key: 'kichVai', label: 'Kích vải', col: 'kich_vai' },
   { key: 'kichPhim', label: 'Kích phim', col: 'kich_phim' },
+  { key: 'ngc', label: 'Nhà gia công', col: 'nha_gia_cong' },
 ];
 
 const STATUS = {
@@ -254,14 +255,22 @@ export default function ReadyPage() {
     if (next.has(k)) next.delete(k); else next.add(k);
     return next;
   });
-  const allChecked = rows.length > 0 && rows.every((r) => selected.has(r._key));
-  const toggleAll = () => setSelected(() => (allChecked ? new Set() : new Set(rows.map((r) => r._key))));
+  // ⚠⚠ CHỌN TẤT CẢ / XÁC NHẬN HÀNG LOẠT CHỈ TRÊN DÒNG ĐANG XEM (`viewRows` — sau bộ lọc, 21/12/2026): bản cũ tích MỌI dòng đã tải
+  //   (`rows`) ⇒ lọc 1 khách rồi bấm "Chọn tất cả" là tích luôn dòng đang bị lọc ẩn, xác nhận hàng loạt ăn cả dòng người bấm không
+  //   thấy (19/12 14:25: 76 dòng Mực, có dòng gia công KT không định xác nhận). Dòng đã tích mà bị lọc ẩn KHÔNG tính vào lượt xác nhận.
+  const chonXem = viewRows.filter((r) => selected.has(r._key));
+  const allChecked = viewRows.length > 0 && viewRows.every((r) => selected.has(r._key));
+  const toggleAll = () => setSelected((s) => {
+    const next = new Set(s);
+    if (allChecked) viewRows.forEach((r) => next.delete(r._key)); else viewRows.forEach((r) => next.add(r._key));
+    return next;
+  });
 
   // Chuột phải: dòng nằm trong các dòng đang TÍCH (≥2) ⇒ áp cho mọi dòng đang tích; không thì chỉ dòng đó.
   const moMenuNhanFile = (r, e) => {
     if (!canNhanFile) return;
     e.preventDefault();
-    const chon = selected.size > 1 && selected.has(r._key) ? rows.filter((x) => selected.has(x._key)) : [r];
+    const chon = chonXem.length > 1 && selected.has(r._key) ? chonXem : [r];
     const dong = chon.filter(coDotNhanFile);
     if (!dong.length) { show('Dòng này không gắn đợt vải đang chờ — không đánh dấu nhận file / chờ ký tên được', 'error'); return; }
     setNfMenu({ x: e.clientX, y: e.clientY, dong });
@@ -322,10 +331,10 @@ export default function ReadyPage() {
 
   const doBulk = async () => {
     // Mục đang NGHẼN (quá SLA) ⇒ bắt nhập lý do trước khi xác nhận (mig 106).
-    if (!(await hoiLyDoNghen(rows.filter((r) => selected.has(r._key))))) return;
+    if (!(await hoiLyDoNghen(chonXem))) return;
     setBulkSaving(true);
     try {
-      const chon = rows.filter((r) => selected.has(r._key));
+      const chon = chonXem;
       // ⚠⚠ DÒNG NÀO CÓ `dot_vai_ids` THÌ XÁC NHẬN THEO ĐỢT — kể cả khi phần in chỉ còn 1 đợt chờ
       //   (bỏ điều kiện `tach_theo_loai` cũ). Lý do: phần in đã Ready từ đợt trước thì dòng TỔNG đang
       //   DAT, đi đường "mức phần in" sẽ ăn 409 "Mục đã được xác nhận" và đợt MỚI không xác nhận được
@@ -452,8 +461,8 @@ export default function ReadyPage() {
           <Button variant="secondary" icon="scan-line"
             onClick={() => { if (search) setSearch(''); else refresh(); setScanOpen(true); }}>Quét / tích mã</Button>
         )}
-        {permItems.length > 0 && selected.size > 0 && (
-          <Button onClick={openBulk}>Xác nhận hàng loạt ({selected.size})</Button>
+        {permItems.length > 0 && chonXem.length > 0 && (
+          <Button onClick={openBulk}>Xác nhận hàng loạt ({chonXem.length})</Button>
         )}
         <TraVeFilter checked={onlyReturned} onChecked={setOnlyReturned}
           range={traVeRange} onRange={setTraVeRange} label="Chỉ hiện phần bị trả về" />
@@ -555,7 +564,7 @@ export default function ReadyPage() {
       <Modal
         open={!!bulk}
         onClose={() => setBulk(null)}
-        title={`Xác nhận hàng loạt — ${selected.size} phần in`}
+        title={`Xác nhận hàng loạt — ${chonXem.length} dòng`}
         size="sm"
         footer={
           <>
@@ -572,8 +581,17 @@ export default function ReadyPage() {
           </Select>
         </Field>
         <p className="text-xs text-ink-soft">
-          Áp cho {selected.size} phần in đã chọn — chỉ cần xác nhận (không chọn mới/cũ/gia công). Phần in đã xác nhận mục này (hoặc đã QC) sẽ được bỏ qua.
+          Áp cho {chonXem.length} dòng đã chọn — chỉ cần xác nhận (không chọn mới/cũ/gia công). Phần in đã xác nhận mục này (hoặc đã QC) sẽ được bỏ qua.
         </p>
+        {/* Liệt kê đúng các dòng sẽ xác nhận — người bấm nhìn thấy trước khi xác nhận (21/12/2026). */}
+        <div className="mt-2 max-h-48 overflow-auto rounded-control border border-line bg-surface-muted/40 px-2 py-1 text-xs">
+          {chonXem.map((r) => (
+            <div key={r._key} className="flex justify-between gap-2 border-b border-line/50 py-0.5 last:border-0">
+              <span className="font-medium text-ink">{r.ma_phan}</span>
+              <span className="truncate text-ink-soft">{[r.ten_khach_hang, r.nha_gia_cong].filter(Boolean).join(' · ')}</span>
+            </div>
+          ))}
+        </div>
       </Modal>
 
       <ScanCollectModal

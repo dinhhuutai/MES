@@ -1,3 +1,4 @@
+import { BANG_MODAL } from '../../../utils/bangTrang';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
@@ -92,7 +93,7 @@ export default function TemChuaGiaoModal({ open, onClose, show }) {
           <Button chiXemOk variant="ghost" icon="rotate-cw" onClick={load} loading={loading}>Tải lại</Button>
           <Button chiXemOk variant="secondary" icon="download" onClick={doExcel} disabled={!view.length}>Excel ({view.length})</Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto rounded-card border border-line">
+        <div className={`${BANG_MODAL} overflow-auto rounded-card border border-line`}>
           {loading && !rows.length ? (
             <div className="flex justify-center py-16"><Spinner size={28} /></div>
           ) : (

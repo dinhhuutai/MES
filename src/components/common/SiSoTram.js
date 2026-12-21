@@ -15,6 +15,7 @@ import { fmtNum, fmtDate, ngayLocalISO } from '../../utils/format';
 import { laySiSo, laySiSoChiTiet, laySiSoNgayGiao } from '../../services/siSoService';
 import { useSiSoLocHienTai } from '../../hooks/useSiSoLoc';
 import PhuongAnInBadge from './PhuongAnInBadge';
+import NutLeadTime from './BangLeadTime';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // "SĨ SỐ" CHECKPOINT — dải 1 HÀNG nằm THẲNG HÀNG với breadcrumb, mép phải màn xác nhận:
@@ -402,6 +403,9 @@ export default function SiSoTram({ maTrang, tuDong = true, tre = 0 }) {
             onMoNgayGiao={(ngay) => { setNgayGiaoLoc(ngay); setODangMo(o.ma); }}
           />
         ))}
+        {/* Nút ? — bảng Lead time V.1 (21/12/2026) */}
+        <span className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+        <NutLeadTime nho />
       </div>
 
       {oDangMo && (

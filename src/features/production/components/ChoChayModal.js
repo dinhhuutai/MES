@@ -1,3 +1,4 @@
+import { BANG_MODAL } from '../../../utils/bangTrang';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '../../../components/common/Modal';
 import DataTable from '../../../components/common/DataTable';
@@ -43,6 +44,7 @@ export function LocLenhPanel({ loc, setLoc, chuyen }) {
         {o('mauVai', 'Màu vải', 'Lọc màu...')}
         {o('kichVai', 'Kích vải', 'Lọc kích vải...')}
         {o('kichPhim', 'Kích phim', 'Lọc kích phim...')}
+        {o('ngc', 'Nhà gia công', 'Lọc nhà gia công...')}
         <Field label="Chuyền">
           <select value={loc.chuyenId} onChange={(e) => setLoc({ ...loc, chuyenId: e.target.value })}
             className="h-9 w-full rounded-input border border-line bg-surface px-2 text-sm">
@@ -242,13 +244,14 @@ export default function ChoChayModal({
     //   Dòng gom nhiều lệnh: SL = tổng, giờ KH = từ lệnh sớm nhất tới lệnh muộn nhất.
     cols: [
       ...chenCot(COT_LENH, { header: 'SL nhận vải', width: 12, num: true, value: (r) => (r.sl_nhan_vai == null ? null : Number(r.sl_nhan_vai)) }, 'SL release'),
+      { header: 'Nhà gia công', width: 12, value: (r) => r.nha_gia_cong || '' },
       { header: 'SL đã in', width: 11, num: true, value: (r) => Number(r.da_in_truoc) || 0 },
       ...cotKhoangGio('kế hoạch', (r) => khoangGio(lenhCuaDong(r).map((l) => [l.tg_bd_kh, l.tg_kt_kh]))),
     ],
     rows: hienGom, title: 'Đang chờ chạy', fileName: 'cho-chay',
     moTaLoc: moTaBoLoc({
       'tìm kiếm': search, khách: loc.khach, đơn: loc.don, 'mã hàng': loc.maHang, 'màu vải': loc.mauVai,
-      'kích vải': loc.kichVai, 'kích phim': loc.kichPhim, chuyền: selChuyen ? (selChuyen.ten_chuyen || selChuyen.ma_chuyen) : '',
+      'kích vải': loc.kichVai, 'kích phim': loc.kichPhim, NGC: loc.ngc, chuyền: selChuyen ? (selChuyen.ten_chuyen || selChuyen.ma_chuyen) : '',
       'loại chuyền': nhanChip(loai), 'ngày SX kế hoạch': [ngay.from, ngay.to].filter(Boolean).join(' → '),
     }),
   });
@@ -394,7 +397,7 @@ export default function ChoChayModal({
             </button>
           </div>
         )}
-        <div className="mt-2 min-h-0 flex-1 overflow-auto">
+        <div className={`mt-2 ${BANG_MODAL} overflow-auto`}>
           <DataTable columns={cols} rows={bang} loading={loading} sttStart={0}
             subRows={subRows} rowClassName={lopDong}
             emptyText="Không có lệnh nào chờ chạy" />

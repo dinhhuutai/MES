@@ -1,3 +1,4 @@
+import { BANG_MODAL } from '../../../utils/bangTrang';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
@@ -154,7 +155,7 @@ export default function LichSuHoanTatModal({ open, onClose, show, onDaMoLai }) {
             </span>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div className={`${BANG_MODAL} overflow-auto`}>
           <DataTable columns={columns} rows={rows} loading={loading} rowKey="phieu_id" pageSize={0}
             sttStart={(page - 1) * LIMIT} emptyText="Không có phiếu hoàn tất nào khớp bộ lọc" />
         </div>

@@ -24,8 +24,9 @@ export const KHU_BAN = [
   { key: 'BAN_A', label: 'Bàn khu A', ma: ['4A4B', '5A5B', '6A6B', '7A7B', '8A8B', '9A9B', 'RB1', 'RB2', 'RB3'] },
   { key: 'BAN_B', label: 'Bàn khu B', ma: ['10A', '11A', '12A', '13A', '14A', '10B', '11B', '12B', '13B', '14B'] },
   { key: 'MAU', label: 'Mẫu', ma: ['3A3B'] },
-  { key: 'CANH_HANG', label: 'Canh hàng', ma: ['1A1B'] },
-  { key: 'BO_SUNG_MTD', label: 'Bổ sung MTĐ', ma: ['2A2B'] },
+  // ⚠ 21/12/2026 (người dùng: "1A1B cho vào toggle Bổ sung MTĐ"): bỏ chip "Canh hàng" — 1A1B + 2A2B cùng chip Bổ sung MTĐ
+  //   ở MỌI màn có chip khu (nhãn khu Excel cũng vậy). Finish / DONE vẫn tính 2 bàn này vào Máy (`danhSachFinish.chuyenFinish`).
+  { key: 'BO_SUNG_MTD', label: 'Bổ sung MTĐ', ma: ['1A1B', '2A2B'] },
 ];
 
 // Tra nhanh: mã chuyền CHUẨN → key khu.

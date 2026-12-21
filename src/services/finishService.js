@@ -17,3 +17,7 @@ export const postFinishTheoDot = (ids) => client.post('/finish/theo-dot', { ids 
 export const postFinishTheoPhan = (ids) => client.post('/finish/theo-dot', { ids, gon: true });
 // Cả danh sách (GET tham số như `getOqcFinishList` — tránh POST thân lớn trên mạng xưởng).
 export const getFinishTheoPhan = (params) => client.get('/finish/theo-phan', { params });
+// Mục tiêu finish của 1 ngày (dòng như danh sách + số theo phần) — sheet "Mục tiêu finish" của Excel (21/12/2026).
+export const getFinishMucTieu = (ngay) => client.get('/finish/muc-tieu', { params: { ngay } });
+// Tem đang sửa quá SLA trạm Sửa của phần in chưa finish — nút "Sửa trễ hạn (N)" (21/12/2026).
+export const getSuaTreHan = () => client.get('/finish/sua-tre-han');

@@ -136,6 +136,7 @@ function CoTraVeTruoc({ r, trong = null }) {
 const FILTER_FIELDS = [
   { key: 'khach', label: 'Khách hàng' }, { key: 'don', label: 'Đơn hàng' }, { key: 'maHang', label: 'Mã hàng' },
   { key: 'mauVai', label: 'Màu vải' }, { key: 'kichVai', label: 'Kích vải' }, { key: 'kichPhim', label: 'Kích phim' },
+  { key: 'ngc', label: 'Nhà gia công' },
 ];
 // Ô chọn CHUYỀN (02/12/2026) = chuyền THỰC TẾ của tem (cột Chuyền — BE `chuyenTemSql`: chuyền lúc in / sửa tem → phiếu → lệnh).
 //   Khóa `maChuyen` = mã chuyền, BE so mã chuẩn (`utils/maChuyen`); cùng khóa dải "Theo dõi" đọc (`useSiSoLoc`).

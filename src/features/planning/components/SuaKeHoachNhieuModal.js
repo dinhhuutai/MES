@@ -27,8 +27,8 @@ const CHUNG_TRONG = { chuyenId: '', ngay: '', gioBd: '', gioKt: '', thoIn: '', d
 const SONG_SONG = 4; // số lệnh tải chi tiết cùng lúc
 const TEN_TT = { RELEASE_1: 'Test Run', RELEASE_2: 'Chờ chạy', SAN_XUAT: 'Sản xuất', HOAN_TAT: 'Hoàn tất', GIA_CONG: 'Gia công' };
 
-// Chọn chuyền gọn cho 1 ô bảng — nhóm theo loại chuyền (`optgroup`).
-function ChonChuyen({ chuyen, value, onChange, trong, disabled }) {
+// Chọn chuyền gọn cho 1 ô bảng — nhóm theo loại chuyền (`optgroup`). Dùng chung modal Release 1 nhiều phần in.
+export function ChonChuyen({ chuyen, value, onChange, trong, disabled }) {
   const nhom = useMemo(() => {
     const m = new Map();
     (chuyen || []).forEach((c) => {

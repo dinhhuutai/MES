@@ -24,6 +24,7 @@ import {
   listPhanLoaiLoi, traTemPhanLoai, luuPhanLoaiLoi, listBienPhap, huyPhanLoaiLoi,
 } from '../../../services/phanLoaiLoiService';
 import { fmtDateTime, temCode } from '../../../utils/format';
+import { evalSla, slaRowClass } from '../../../utils/sla';
 import exportCheckpointExcel, { cotTemChung, moTaBoLoc } from '../../../utils/exportCheckpointExcel';
 import taiHetTrang from '../../../utils/taiHetTrang';
 import ChipTabs from '../../../components/common/ChipTabs';
@@ -342,7 +343,10 @@ export default function PhanLoaiLoiPage() {
             </div>
           );
         }
-        return r.created_date ? fmtDateTime(r.created_date) : <Badge tone="warning">Chưa phân loại lỗi</Badge>;
+        if (r.created_date) return fmtDateTime(r.created_date);
+        // Hạn PLL (Lead time V.1 — 8 giờ hành chánh từ KCS; BE quy về `sla_phut` đồng hồ).
+        const quaHan = evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut).status === 'NGHEN';
+        return <Badge tone={quaHan ? 'danger' : 'warning'}>{quaHan ? 'Quá hạn phân loại lỗi' : 'Chưa phân loại lỗi'}</Badge>;
       } },
     {
       key: '_kh_don', header: 'Khách hàng · Đơn hàng',
@@ -411,7 +415,9 @@ export default function PhanLoaiLoiPage() {
       </KhoiTraVeTrenDau>
       <DataTable columns={columns} rows={viewRows} loading={loading} pageSize={0}
         onRowClick={(r) => traTem(r.ma_tem)}
-        rowClassName={(r) => (r.da_phan_loai ? '' : 'bg-amber-50/60 dark:bg-amber-950/20')}
+        rowClassName={(r) => (r.da_phan_loai ? ''
+          : evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut).status === 'NGHEN' ? slaRowClass('NGHEN')
+            : 'bg-amber-50/60 dark:bg-amber-950/20')}
         emptyText={/^\d{9,12}$/.test(String(search || '').trim()) ? 'Không có tem nào khớp mã này (đã tìm mọi ngày)'
           : ngay ? 'Không có tem nào KCS có hàng hư trong ngày này' : 'Chưa có dữ liệu'} />
       <Pagination page={page} total={total} totalPages={Math.ceil(total / 20)} onPage={setPage} />

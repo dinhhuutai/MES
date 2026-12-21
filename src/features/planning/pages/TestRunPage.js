@@ -60,6 +60,7 @@ const FILTER_FIELDS = [
   { key: 'don', label: 'Đơn hàng', col: 'ma_don_hang' }, { key: 'maHang', label: 'Mã hàng', col: 'ma_hang' },
   { key: 'mauVai', label: 'Màu vải', col: 'mau_vai' }, { key: 'kichVai', label: 'Kích vải', col: 'kich_vai' },
   { key: 'kichPhim', label: 'Kích phim', col: 'kich_phim' },
+  { key: 'ngc', label: 'Nhà gia công', col: 'nha_gia_cong' },
 ];
 
 // --- Cột "Lần test 1..N" cho sidebar "Đã hoàn thành" (số cột = số lần test NHIỀU NHẤT trong danh sách).

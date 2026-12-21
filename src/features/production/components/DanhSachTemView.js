@@ -45,6 +45,9 @@ import { laKieng, chuanGd, GD_IN, LUONG_3CD } from '../../../utils/luongSanXuat'
 //   ở đây chỉ dùng để chọn BỘ CỘT. Xem `production.service.listTemDaIn`.
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 
+// Ngày chứng từ hiển thị dd/mm/yyyy (`ngay_ct_hien` 'YYYY-MM-DD', thiếu thì ngày CT đã gửi ERP).
+const ngayCtHien = (r) => { const v = r.ngay_ct_hien || r.ngay_ct; return v ? String(v).slice(0, 10).split('-').reverse().join('/') : ''; };
+
 const LIMIT = 20;
 
 // Ô lọc dạng CHỮ — khớp đúng tên khóa backend nhận (`production.controller.dsTemDaIn`).
@@ -556,6 +559,7 @@ export default function DanhSachTemView({
           { header: laGiaCong ? 'Giờ nhận về' : 'Giờ in tem', width: 18, center: true,
             value: (r) => (r.created_date ? new Date(r.created_date).toLocaleString('vi-VN') : '') },
           ...(laGiaCong ? [] : [
+            { header: 'Ngày chứng từ', width: 13, center: true, value: (r) => ngayCtHien(r) },
             { header: 'Ngày ca', width: 14, value: (r) => (r.ma_ngay_ca == null ? '' : String(r.ma_ngay_ca)) },
             { header: 'Mã lô', width: 22, value: (r) => (r.ma_lo == null ? '' : String(r.ma_lo)) },
             { header: 'Giờ SX', width: 16, center: true,
@@ -620,6 +624,8 @@ export default function DanhSachTemView({
         ? <span><span className="text-danger">{fmtNum(r.sl_vai_huy_tem)}</span> / <span className="text-warning">{fmtNum(r.sl_vai_thieu_tem)}</span></span>
         : <span className="text-ink-soft">—</span>) }]),
     { key: 'created_date', header: laGiaCong ? 'Giờ nhận về' : 'Giờ in tem', render: (r) => <span className="whitespace-nowrap text-ink-soft">{fmtDateTime(r.created_date)}</span> },
+    // Ngày chứng từ của tem (21/12/2026, người dùng) — ngày CT nhập lúc in / sửa / gửi ERP (BE `ngay_ct_hien`).
+    ...(laGiaCong ? [] : [{ key: 'ngay_ct_hien', header: 'Ngày CT', render: (r) => <span className="whitespace-nowrap tabular-nums">{ngayCtHien(r) || '—'}</span> }]),
     ...(laGiaCong
       // Tem 13 do `confirmGiaCongToOqc` tạo lúc Kế hoạch nhận hàng về ⇒ KHÔNG có ngày ca / giờ SX
       // (không ai đứng chuyền in nó) — hiện nhà gia công thay vào chỗ đó.

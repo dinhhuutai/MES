@@ -13,6 +13,7 @@ import useToast from '../../../hooks/useToast';
 import useSocketReload from '../../../hooks/useSocketReload';
 import usePermissions from '../../../hooks/usePermissions';
 import { fmtNum, fmtDateTime, temCode, laMaTemRieng } from '../../../utils/format';
+import { evalSla, slaRowClass } from '../../../utils/sla';
 import {
   listTemChoTich, tichTemGiao, boTichTemGiao, traCuuTemTich,
 } from '../../../services/deliveryService';
@@ -253,6 +254,8 @@ export default function TichGiaoPage() {
       )}
 
       <DataTable columns={cols} rows={rows} loading={loading} rowKey="tem_id"
+        // Hạn "Hàng vào kho" (Lead time V.1 — 4 giờ hành chánh từ OQC cho qua giao; BE quy về `sla_phut`).
+        rowClassName={(r) => (daTich ? '' : slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut).status))}
         emptyText={daTich ? 'Chưa tích tem nào' : 'Không có tem OQC đạt nào chờ tích'} />
 
       {sel.size > 0 && canTich && (

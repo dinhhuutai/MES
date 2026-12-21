@@ -22,7 +22,7 @@ import useSocketReload from '../../../hooks/useSocketReload';
 import taiHetTrang, { LIMIT_TAI_LON } from '../../../utils/taiHetTrang';
 import useNghenMap from '../../../hooks/useNghenMap';
 import useLyDoNghen from '../../../hooks/useLyDoNghen';
-import { slaRowClass } from '../../../utils/sla';
+import { evalSla, slaRowClass } from '../../../utils/sla';
 import {
   listProductionCandidates, startProduction, startProductionBatch, getMonitor, listChuyen, traVeKyThuatSanXuat, gopLenh,
 } from '../../../services/productionService';
@@ -71,6 +71,22 @@ const NUT_GON = '!h-8 !gap-1.5 !px-2.5 !py-0 !text-xs whitespace-nowrap 2xl:!h-9
 //   "Đã chọn N lệnh" có 1 nút "Mở (N)": 1 lệnh ⇒ `RunPanel` như cũ; ≥ 2 ⇒ `RunNhieuPanel` (phân công · ngừng chuyền
 //   làm 1 lần cho tất cả, in tem qua modal danh sách — mỗi tem 1 tờ 15 | 16). Khớp mã: `timLenhTheoMa` (chính xác
 //   mã lệnh / code phần / TDTHĐH → mã HSKT ⇒ tích MỌI lệnh khớp; gần đúng chỉ tích khi ra đúng 1 lệnh).
+// Hạn Lead time V.1 của lệnh đang chạy (DC-36, BE `monitorRunning`): chưa in tem ⇒ cập nhật kết quả ≤ 2 giờ sau Xác nhận
+//   chạy; đã in ⇒ Chạy hoàn tất (đóng đợt) ≤ 4 giờ sau tem cuối.
+function HanSxDangChay({ r }) {
+  if (!r.han_sx) return null;
+  const st = evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut).status;
+  const gio = new Date(r.han_sx).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  const viec = r.loai_han_sx === 'CAP_NHAT' ? 'in tem đầu' : 'chạy hoàn tất';
+  const mau = st === 'NGHEN' ? 'text-danger' : st === 'SAP_NGHEN' ? 'text-amber-700 dark:text-amber-300' : 'text-ink-soft';
+  return (
+    <div className={`mt-0.5 whitespace-nowrap text-[10px] font-semibold ${mau}`}
+      title={r.loai_han_sx === 'CAP_NHAT' ? 'Cập nhật kết quả SX vào MES: 2 giờ từ lúc Xác nhận chạy' : 'Đóng đợt SX: 4 giờ sau tem in cuối'}>
+      {st === 'NGHEN' ? `Quá hạn ${viec}` : `Hạn ${viec}`} {gio}
+    </div>
+  );
+}
+
 export default function XacNhanChayPage() {
   const { can } = usePermissions();
   const { toast, show } = useToast();
@@ -393,7 +409,7 @@ export default function XacNhanChayPage() {
     rows: runFilteredGoc, title: 'Đang sản xuất', fileName: 'dang-san-xuat',
     moTaLoc: moTaBoLoc({
       'tìm kiếm': search, khách: filters.khach, đơn: filters.don, 'mã hàng': filters.maHang,
-      'màu vải': filters.mauVai, 'kích vải': filters.kichVai, 'kích phim': filters.kichPhim,
+      'màu vải': filters.mauVai, 'kích vải': filters.kichVai, 'kích phim': filters.kichPhim, NGC: filters.ngc,
       chuyền: selChuyen ? (selChuyen.ten_chuyen || selChuyen.ma_chuyen) : '',
       'loại chuyền': nhanChip(loai),
       'ngày SX kế hoạch': [ngayRun.from, ngayRun.to].filter(Boolean).join(' → '),
@@ -551,8 +567,12 @@ export default function XacNhanChayPage() {
     { key: 'printed', header: 'Đã in', className: 'text-right tabular-nums',
       render: (r) => (r.__sub && r.__thu > 0 ? '' : `${fmtNum(r.printed)} / ${fmtNum(r.target)}`) },
     { key: 'so_tem', header: 'Tem', className: 'text-right', render: (r) => (r.__sub && r.__thu > 0 ? '' : r.so_tem) },
-    { key: 'tt', header: 'Trạng thái', merge: true, render: (r) =>
-      r.dang_ngung ? <Badge tone="danger">Đang ngừng</Badge> : <Badge tone="success">Đang chạy</Badge> },
+    { key: 'tt', header: 'Trạng thái', merge: true, render: (r) => (
+      <div>
+        {r.dang_ngung ? <Badge tone="danger">Đang ngừng</Badge> : <Badge tone="success">Đang chạy</Badge>}
+        <HanSxDangChay r={r} />
+      </div>
+    ) },
     { key: 'actions', header: '', className: 'text-right whitespace-nowrap', merge: true, render: (r) =>
       <Button chiXemOk variant="secondary" className="!px-2 !py-0.5 !text-[11px] 2xl:!text-xs" onClick={() => moDong(r)}>Mở</Button> },
   ];
@@ -634,6 +654,7 @@ export default function XacNhanChayPage() {
       <DataTable gon columns={runCols} rows={bangRun} loading={loading} rowKey="_khoa" sttStart={0}
         subRows={subRows}
         rowClassName={(r) => lenhCuaDong(r).map((l) => slaRowClass(statusLenh(l.lenh_id))).find(Boolean)
+          || slaRowClass(evalSla(r.tg_vao, r.sla_phut, r.canh_bao_truoc_phut).status)
           || (daTichDong(r) ? 'bg-primary/5' : '')}
         onRowClick={moDong} emptyText="Không có lệnh đang chạy" />
 

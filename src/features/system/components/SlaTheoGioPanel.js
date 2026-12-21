@@ -20,8 +20,20 @@ const TIEU_DE = {
   READY_THEO_HAN_GIAO: 'READY Kỹ thuật (Khuôn / Film / Mực) — theo hạn giao của đợt',
   READY_THEO_GIO: 'READY Kỹ thuật — đợt không có hạn giao (theo giờ đợt lên MES)',
   TEST_RUN_THEO_GIO_SX: 'Test Run — theo giờ sản xuất kế hoạch',
+  GIO_HANH_CHANH: 'Giờ hành chánh (Lead time V.1)',
+  SLA_LEAD_TIME: 'Các mốc Lead time V.1 (READY từng mục · Sản xuất · PLL · Hàng vào kho · Chốt Finish)',
 };
-const THU_TU = ['QC_READY_THEO_GIO', 'READY_THEO_HAN_GIAO', 'READY_THEO_GIO', 'TEST_RUN_THEO_GIO_SX'];
+const THU_TU = ['GIO_HANH_CHANH', 'SLA_LEAD_TIME', 'QC_READY_THEO_GIO', 'READY_THEO_HAN_GIAO', 'READY_THEO_GIO', 'TEST_RUN_THEO_GIO_SX'];
+// Mốc đếm theo giờ hành chánh — chỉ các mốc BE đã nối luật (`slaTheoGio.MA_HC_HOP_LE`).
+const MOC_HC = [['RELEASE_1', 'Release 1'], ['PLL', 'Phân loại lỗi'], ['SUA', 'Sửa'], ['OQC', 'OQC'],
+  ['TICH_GIAO', 'Hàng vào kho (tích tem giao)'], ['FINISH', 'Giao hàng'], ['CHOT_FINISH', 'Chốt Finish (finish → DONE)']];
+const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+const LEAD_TIME = [['film_moi_phut', 'READY — Film mới'], ['muc_may_phut', 'READY — Mực PA Máy (hoặc chưa có PA)'],
+  ['muc_ban_phut', 'READY — Mực PA Bàn / Robot / Ép / Logo'], ['cap_nhat_sx_phut', 'Sản xuất — in tem đầu sau Xác nhận chạy'],
+  ['dong_dot_sx_phut', 'Sản xuất — Chạy hoàn tất sau tem cuối'], ['pll_phut', 'Phân loại lỗi (giờ HC, từ KCS)'],
+  ['tich_giao_phut', 'Hàng vào kho — tích tem giao (giờ HC, từ OQC)'], ['chot_finish_phut', 'Chốt Finish — finish → DONE (giờ HC)']];
+// Ngày lễ nhập 1 dòng 1 ngày: YYYY-MM-DD hoặc DD/MM/YYYY ⇒ YYYY-MM-DD (dòng sai giữ nguyên để BE báo lỗi).
+const chuanNgay = (x) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(x); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : x; };
 
 const hhmm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
 const gio = (p) => { const x = ((p % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
@@ -38,7 +50,7 @@ function gioNgoaiKhung(khung) {
 }
 
 // Câu ghi chú của từng luật — dựng từ số đang chạy.
-function ghiChu(it, duPhong) {
+function ghiChu(it, duPhong, coHamHc = true) {
   const g = it.gia_tri || {};
   const ready = duPhong.find((d) => d.ma_tram === 'READY') || {};
   const test = duPhong.find((d) => d.ma_tram === 'TEST_RUN') || {};
@@ -66,11 +78,21 @@ function ghiChu(it, duPhong) {
       dong.push(`Lệnh bị Test Run trả về Kế hoạch ⇒ ${thoiLuong(g.toi_thieu_phut)} này tính lại từ lúc Kế hoạch xác nhận Release 1 lại.`);
     }
     dong.push(`Lệnh chưa đặt giờ SX ⇒ lấy ngày kế hoạch lúc ${g.gio_sx_mac_dinh}; không có cả ngày ⇒ SLA checkpoint TEST_RUN: ${test.tram_sla != null ? thoiLuong(test.tram_sla) : 'chưa cấu hình'}.`);
+  } else if (it.ma === 'GIO_HANH_CHANH') {
+    dong.push(`Đồng hồ chỉ chạy ${g.bd}–${g.kt}${g.nghi_tu ? `, trừ nghỉ trưa ${g.nghi_tu}–${g.nghi_den}` : ''}; ${(g.thu_nghi || []).length ? `${(g.thu_nghi || []).map((t) => THU[t]).join(', ')} nghỉ` : 'không có ngày nghỉ trong tuần'}${(g.ngay_le || []).length ? ` + ${g.ngay_le.length} ngày lễ` : ''}.`);
+    dong.push(`Áp cho: ${(g.tram || []).map((m) => (MOC_HC.find((x) => x[0] === m) || [m, m])[1]).join(', ') || '(chưa chọn mốc nào)'}.`);
+    dong.push('Vào ngoài giờ ⇒ bắt đầu đếm từ đầu giờ làm kế tiếp (Release 1 "4 giờ + 1 đêm"). Ví dụ SLA 4 giờ, vào 15:00 ⇒ hạn 10:00 sáng hôm sau.');
+    if (!coHamHc) dong.push('⚠ Chưa chạy migration 144 (hàm han_hc) ⇒ luật CHƯA có hiệu lực, mọi nơi vẫn đếm giờ đồng hồ.');
+  } else if (it.ma === 'SLA_LEAD_TIME') {
+    LEAD_TIME.forEach(([k, ten]) => dong.push(`${ten}: ${thoiLuong(g[k])}.`));
+    dong.push('READY: giữ song song luật theo hạn giao / giờ lên MES — lấy hạn sớm hơn. Khuôn · HSKT dùng SLA checklist.');
   }
   return dong;
 }
 
 function tatNoi(it, duPhong) {
+  if (it.ma === 'GIO_HANH_CHANH') return 'Luật đang TẮT ⇒ mọi mốc đếm giờ đồng hồ liên tục.';
+  if (it.ma === 'SLA_LEAD_TIME') return 'Luật đang TẮT ⇒ READY / Sản xuất về luật cũ; PLL · Hàng vào kho · Chốt Finish không đo hạn.';
   const ready = duPhong.find((d) => d.ma_tram === 'READY') || {};
   const test = duPhong.find((d) => d.ma_tram === 'TEST_RUN') || {};
   if (it.ma === 'QC_READY_THEO_GIO') return `Luật đang TẮT ⇒ QC luôn dùng SLA checklist "QC xác nhận" (${ready.qc_sla != null ? thoiLuong(ready.qc_sla) : 'chưa cấu hình'}).`;
@@ -100,6 +122,12 @@ function SuaModal({ it, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [loi, setLoi] = useState('');
   const coKhung = it.ma === 'READY_THEO_GIO' || it.ma === 'QC_READY_THEO_GIO';
+  const [leText, setLeText] = useState(() => (it.gia_tri?.ngay_le || []).join('\n'));
+  const doiMang = (k, v) => setG((x) => {
+    const ds = new Set(x[k] || []);
+    if (ds.has(v)) ds.delete(v); else ds.add(v);
+    return { ...x, [k]: [...ds] };
+  });
 
   const datKhung = (i, patch) => setG((x) => ({ ...x, khung: x.khung.map((k, j) => (j === i ? { ...k, ...patch } : k)) }));
   const save = async () => {
@@ -107,7 +135,10 @@ function SuaModal({ it, onClose, onSaved }) {
     try {
       const giaTri = coKhung
         ? { khung: g.khung.map((k) => ({ ...k, phut: Number(k.phut) })) }
-        : Object.fromEntries(Object.entries(g).map(([k, v]) => [k, k === 'gio_sx_mac_dinh' ? v : Number(v)]));
+        : it.ma === 'GIO_HANH_CHANH'
+          ? { ...g, nghi_tu: g.nghi_tu || null, nghi_den: g.nghi_den || null,
+            ngay_le: String(leText).split(/[\n,;]+/).map((x) => chuanNgay(x.trim())).filter(Boolean) }
+          : Object.fromEntries(Object.entries(g).map(([k, v]) => [k, k === 'gio_sx_mac_dinh' ? v : Number(v)]));
       const res = await saveSlaTheoGio(it.ma, { bat, giaTri, ghiChu: note.trim() || null });
       onSaved(res.data);
     } catch (e) { setLoi(e.message || 'Lưu thất bại'); }
@@ -118,7 +149,7 @@ function SuaModal({ it, onClose, onSaved }) {
     <Modal open onClose={onClose} title={`Sửa luật SLA: ${TIEU_DE[it.ma]}`} size="lg"
       footer={<>
         <Button chiXemOk variant="ghost" onClick={onClose}>Hủy</Button>
-        <Button variant="ghost" onClick={() => setG(JSON.parse(JSON.stringify(it.mac_dinh)))}>Về mặc định</Button>
+        <Button variant="ghost" onClick={() => { setG(JSON.parse(JSON.stringify(it.mac_dinh))); setLeText((it.mac_dinh?.ngay_le || []).join('\n')); }}>Về mặc định</Button>
         <Button onClick={save} loading={saving}>Lưu</Button>
       </>}>
       <label className="mb-4 flex items-center gap-2 text-sm font-medium text-ink">
@@ -165,6 +196,48 @@ function SuaModal({ it, onClose, onSaved }) {
         </div>
       )}
 
+      {it.ma === 'GIO_HANH_CHANH' && (
+        <div className="mb-4 space-y-3">
+          <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+            <Field label="Giờ vào"><TimeSelect value={g.bd} onChange={(v) => setG({ ...g, bd: v })} /></Field>
+            <Field label="Giờ ra"><TimeSelect value={g.kt} onChange={(v) => setG({ ...g, kt: v })} /></Field>
+            <Field label="Nghỉ trưa từ"><TimeSelect value={g.nghi_tu || ''} onChange={(v) => setG({ ...g, nghi_tu: v })} /></Field>
+            <Field label="Nghỉ trưa đến"><TimeSelect value={g.nghi_den || ''} onChange={(v) => setG({ ...g, nghi_den: v })} /></Field>
+          </div>
+          <Field label="Ngày nghỉ trong tuần (đồng hồ đứng yên)">
+            <div className="flex flex-wrap gap-3">
+              {THU.map((t, i) => (
+                <label key={t} className="flex items-center gap-1.5 text-sm text-ink">
+                  <input type="checkbox" checked={(g.thu_nghi || []).includes(i)} onChange={() => doiMang('thu_nghi', i)} />{t}
+                </label>
+              ))}
+            </div>
+          </Field>
+          <Field label="Ngày lễ" hint="Mỗi dòng 1 ngày — YYYY-MM-DD hoặc DD/MM/YYYY">
+            <Textarea rows={3} value={leText} onChange={(e) => setLeText(e.target.value)} />
+          </Field>
+          <Field label="Mốc đếm theo giờ hành chánh">
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {MOC_HC.map(([ma, ten]) => (
+                <label key={ma} className="flex items-center gap-1.5 text-sm text-ink">
+                  <input type="checkbox" checked={(g.tram || []).includes(ma)} onChange={() => doiMang('tram', ma)} />{ten}
+                </label>
+              ))}
+            </div>
+          </Field>
+        </div>
+      )}
+
+      {it.ma === 'SLA_LEAD_TIME' && (
+        <div className="mb-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+          {LEAD_TIME.map(([k, ten]) => (
+            <Field key={k} label={`${ten} (phút)`} hint={g[k] ? thoiLuong(Number(g[k])) : ''}>
+              <Input type="number" min="1" value={g[k] ?? ''} onChange={(e) => setG({ ...g, [k]: e.target.value })} />
+            </Field>
+          ))}
+        </div>
+      )}
+
       <Field label="Ghi chú (lý do đổi)">
         <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
@@ -204,7 +277,7 @@ export default function SlaTheoGioPanel({ canManage, show }) {
               </div>
             </div>
             <ul className="list-disc space-y-1 pl-5 text-sm text-ink-soft">
-              {(it.bat ? ghiChu(it, duPhong) : [tatNoi(it, duPhong)]).map((d) => <li key={d}>{d}</li>)}
+              {(it.bat ? ghiChu(it, duPhong, data.co_ham_hc !== false) : [tatNoi(it, duPhong)]).map((d) => <li key={d}>{d}</li>)}
             </ul>
             {(it.ghi_chu || it.nguoi_sua) && (
               <div className="mt-2 text-xs text-ink-soft">

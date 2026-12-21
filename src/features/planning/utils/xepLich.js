@@ -94,6 +94,18 @@ export function nghiGiua(a, b, caiDat) {
   if (!a || !b || noiTiepDuoc(a, b)) return 0;
   return caiDat.nghi_phan_in;
 }
+// PHÚT DỌN MÁY THEO TỪNG MÁY (21/12/2026, người dùng: "cài đặt thời gian nghỉ giữa 2 phần theo từng chuyền"): `nghi_phan_in_may`
+//   { M1: 90, … } ghi đè số chung `nghi_phan_in`; máy không ghi ⇒ số chung. Mọi chỗ xếp / kiểm trên 1 máy dùng bản này (nhớ theo
+//   object cài đặt ⇒ cùng máy luôn ra cùng 1 object, không tạo mới mỗi lần).
+const _cdMay = new WeakMap();
+export function caiDatMay(caiDat, ma) {
+  const rieng = caiDat && caiDat.nghi_phan_in_may && caiDat.nghi_phan_in_may[ma];
+  if (rieng == null || rieng === '') return caiDat;
+  if (!_cdMay.has(caiDat)) _cdMay.set(caiDat, {});
+  const nho = _cdMay.get(caiDat);
+  if (!nho[ma]) nho[ma] = { ...caiDat, nghi_phan_in: Number(rieng) };
+  return nho[ma];
+}
 const chuan = (s) => String(s ?? '').toUpperCase().replace(/\s+/g, '');
 const tapCo = (ds) => new Set(ds.filter(Boolean));
 export const dauViec = (ds, nhom) => ({
@@ -442,7 +454,7 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
   const heSo = heSoMay(duLieu);
   const may = duLieu.may.map((m) => {
     const ca = caTheoMay(duLieu, m.ma);
-    const { ban, khoang } = tinhBan(duLieu.ban.filter((r) => r.may === m.ma), ca, heSo[m.ma], bayGio, caiDat);
+    const { ban, khoang } = tinhBan(duLieu.ban.filter((r) => r.may === m.ma), ca, heSo[m.ma], bayGio, caiDatMay(caiDat, m.ma));
     return { ...m, ca, ban, khoang, heSo: heSo[m.ma], khoi: [], don: [] };
   });
   const theoMa = Object.fromEntries(may.map((m) => [m.ma, m]));
@@ -523,7 +535,7 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
     const ca = m.ca.find((c) => c.bd <= bd && bd < c.kt) || null;
     const theoNgay = !sl && !!v.slNgay;
     if (theoNgay && !ban) {
-      const ds = xepMotNgay({ v, con, sp, m, tu, caiDat, dung, minChen: KHOI_MIN });
+      const ds = xepMotNgay({ v, con, sp, m, tu, caiDat: caiDatMay(caiDat, m.ma), dung, minChen: KHOI_MIN });
       if (!ds.length) return;
       dat(v, p.may, ds, them);
       conCua[v.id] = ds.reduce((s, k) => truSl(s, k.sl), con);
@@ -537,13 +549,13 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
     }
     const cho = ca ? ca.ktSx - bd + LAN_GIO : 0;
     const khoi = [];
-    if (ban || (sl && !vuongViec(m.khoang, bd, bd + phutKhoi(con, sp), dauKhoi(v, con), caiDat) && (!ca || !ca.mo || phutKhoi(con, sp) <= cho))) {
+    if (ban || (sl && !vuongViec(m.khoang, bd, bd + phutKhoi(con, sp), dauKhoi(v, con), caiDatMay(caiDat, m.ma)) && (!ca || !ca.mo || phutKhoi(con, sp) <= cho))) {
       const cat = ban && ca && ca.mo && cho > LAN_GIO + LAM_TRON * 3 && phutKhoi(con, sp) > cho ? slTrongPhut(con, ca.ktSx - bd, sp) : con;
       khoi.push({ bd, kt: bd + phutKhoi(cat, sp), sl: cat, ca });
       con = truSl(con, cat); tu = ca ? ca.kt : khoi[0].kt;
     }
     if (slMax(con) > 0 && !theoNgay) {
-      const kq = thuXep({ viec: v, con, sp, dsCa: m.ca, khoang: [...m.khoang, ...khoi.map((k) => ({ ...k, viec: dauKhoi(v, k.sl) }))].sort((a, b) => a.bd - b.bd), tu, caiDat, minChen: KHOI_MIN });
+      const kq = thuXep({ viec: v, con, sp, dsCa: m.ca, khoang: [...m.khoang, ...khoi.map((k) => ({ ...k, viec: dauKhoi(v, k.sl) }))].sort((a, b) => a.bd - b.bd), tu, caiDat: caiDatMay(caiDat, m.ma), minChen: KHOI_MIN });
       khoi.push(...kq.khoi); con = kq.con;
     }
     if (!khoi.length) { if (sl) conCua[v.id] = congSl(conCua[v.id], sl); return; }
@@ -577,7 +589,7 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
       may.forEach((m) => {
         const sp = spCua(v, m.ma);
         if (!sp || (tiep && tiep.may !== m.ma)) return;
-        const kq = thuXep({ viec: v, con: cat, sp, dsCa: m.ca.filter((c) => c.ngay === ngay), khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat, tho: thoCua(m.ma) });
+        const kq = thuXep({ viec: v, con: cat, sp, dsCa: m.ca.filter((c) => c.ngay === ngay), khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat: caiDatMay(caiDat, m.ma), tho: thoCua(m.ma) });
         if (!kq.khoi.length) return;
         const x = { ma: m.ma, khoi: kq.khoi, hang: [slMax(kq.con), m.ma === mayCu ? 0 : 1, kq.khoi[kq.khoi.length - 1].kt, soMay(m.ma)] };
         const i = tot ? x.hang.findIndex((h, j) => h !== tot.hang[j]) : 0;
@@ -600,7 +612,7 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
   const somHonNoiKhac = (v, ma, moc) => !tuCua[v.id] && may.some((m) => {
     const sp = m.ma !== ma && spCua(v, m.ma);
     if (!sp) return false;
-    const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca.filter((c) => c.bd < moc), khoang: m.khoang, tu: somNhat(v, m, null), caiDat, tho: thoCua(m.ma) });
+    const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca.filter((c) => c.bd < moc), khoang: m.khoang, tu: somNhat(v, m, null), caiDat: caiDatMay(caiDat, m.ma), tho: thoCua(m.ma) });
     return kq.khoi.length > 0 && kq.khoi[0].bd < moc;
   });
   // Phần in nối tiếp được sau khoảng `cuoi` của máy `ma`: đứng sau `tuViTri` trong `dsB`, máy chạy được, không có việc nào chen giữa, và KHÔNG có
@@ -615,7 +627,7 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
       const sp = spCua(v, ma); const tiep = tuCua[v.id];
       if (noiTiepDuoc(cuoi.viec, v.dau) && sp && (!tiep || tiep.may === ma)) {
         thu += 1;
-        const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca, khoang: m.khoang, tu: Math.max(cuoi.kt, somNhat(v, m, tiep)), caiDat, tho: thoCua(ma) });
+        const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca, khoang: m.khoang, tu: Math.max(cuoi.kt, somNhat(v, m, tiep)), caiDat: caiDatMay(caiDat, m.ma), tho: thoCua(ma) });
         const dau0 = kq.khoi[0];
         if (dau0 && !m.khoang.some((k) => k !== cuoi && k.bd >= cuoi.kt && k.bd < dau0.bd) && !somHonNoiKhac(v, ma, dau0.bd)) return { v, kq };
       }
@@ -645,7 +657,7 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
     may.forEach((m) => {
       const sp = spCua(v, m.ma);
       if (!sp || (tiep && tiep.may !== m.ma)) return;
-      const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca, khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat, tho: thoCua(m.ma) });
+      const kq = thuXep({ viec: v, con: conCua[v.id], sp, dsCa: m.ca, khoang: m.khoang, tu: somNhat(v, m, tiep), caiDat: caiDatMay(caiDat, m.ma), tho: thoCua(m.ma) });
       if (!kq.khoi.length) return;
       const x = { ma: m.ma, kq, kt: kq.xong ? kq.khoi[kq.khoi.length - 1].kt : Infinity, con: slMax(kq.con), bd: kq.khoi[0].bd };
       if (!tot || x.kt < tot.kt || (x.kt === tot.kt && (x.con < tot.con || (x.con === tot.con && (x.bd < tot.bd || (x.bd === tot.bd && soMay(x.ma) < soMay(tot.ma))))))) tot = x;
@@ -695,9 +707,9 @@ function xepMot(duLieu, dsViec, ghim, { noiTiep, baoVe = new Set() }) {
       if (khac.some((k) => k.bd < x.kt && k.kt > x.bd)) cb.push('Chồng giờ với việc khác trên máy');
       const truoc = khac.filter((k) => k.kt <= x.bd).reduce((a, k) => (!a || k.kt > a.kt ? k : a), null);
       const sau = khac.filter((k) => k.bd >= x.kt).reduce((a, k) => (!a || k.bd < a.bd ? k : a), null);
-      const nghi = truoc ? nghiGiua(truoc.viec, dau, caiDat) : 0;
+      const nghi = truoc ? nghiGiua(truoc.viec, dau, caiDatMay(caiDat, m.ma)) : 0;
       if (truoc && x.bd - truoc.kt < nghi) cb.push(`Chưa đủ ${nghi} phút dọn máy`);
-      const nghiSau = sau ? nghiGiua(dau, sau.viec, caiDat) : 0;
+      const nghiSau = sau ? nghiGiua(dau, sau.viec, caiDatMay(caiDat, m.ma)) : 0;
       if (sau && sau.bd - x.kt < nghiSau) cb.push(`Việc sau chưa đủ ${nghiSau} phút dọn máy`);
       if (!x.ca || !x.ca.mo) cb.push('Ngoài ca làm việc');
       else if (x.kt > x.ca.kt) cb.push(`Lố ca ${x.ca.ma}`);

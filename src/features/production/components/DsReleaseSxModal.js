@@ -1,3 +1,4 @@
+import { BANG_MODAL } from '../../../utils/bangTrang';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
@@ -360,7 +361,7 @@ export default function DsReleaseSxModal({ open, onClose }) {
           </span>
         </div>
       )}
-      <div className={`min-h-0 flex-1 overflow-auto rounded-card border border-line transition-opacity ${dangTai && nguon.length ? 'opacity-60' : ''}`}>
+      <div className={`${BANG_MODAL} overflow-auto rounded-card border border-line transition-opacity ${dangTai && nguon.length ? 'opacity-60' : ''}`}>
         {dangTai && !nguon.length ? (
           <div className="flex justify-center py-16"><Spinner size={28} /></div>
         ) : !rows.length ? (

@@ -1,3 +1,4 @@
+import { BANG_MODAL } from '../../../utils/bangTrang';
 import { useEffect, useMemo, useState } from 'react';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
@@ -159,7 +160,7 @@ export default function KpiDrillModal({ ma, rows, nguong = 2, onClose }) {
           </div>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
+      <div className={`${BANG_MODAL} overflow-auto rounded-control border border-line`}>
         <table className="w-full border-collapse text-left text-xs">
           <thead className="sticky top-0 z-10 bg-surface-muted">
             <tr>

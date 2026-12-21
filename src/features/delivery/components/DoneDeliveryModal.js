@@ -1,3 +1,4 @@
+import { BANG_TRANG, BANG_MODAL } from '../../../utils/bangTrang';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
@@ -335,7 +336,7 @@ export default function DoneDeliveryModal({ open, onClose, chiCheDo, trang = fal
         <ChipTabs tabs={FINISH_TABS} value={chip} counts={counts} onChange={setChip} />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
+      <div className={`${trang ? BANG_TRANG : BANG_MODAL} overflow-auto rounded-control border border-line`}>
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-surface-muted">
             <tr className="border-b border-line">
@@ -489,7 +490,8 @@ export default function DoneDeliveryModal({ open, onClose, chiCheDo, trang = fal
   );
   if (trang) {
     return (
-      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-3 py-3 sm:px-5 sm:py-4">
+      // Trang: khung cao TỰ NHIÊN, bảng cố định ~1 màn (`BANG_TRANG`) — mở bộ lọc thì trang dài ra, bảng không co (21/12/2026).
+      <div className="rounded-card border border-line bg-surface px-3 py-3 sm:px-5 sm:py-4">
         <div className="mb-3 shrink-0 text-base font-semibold text-ink">{tieuDe}</div>
         {noiDung}
       </div>

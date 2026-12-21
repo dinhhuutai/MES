@@ -30,6 +30,7 @@ const COLS = [
   { h: 'STT', w: 6, key: (r, i) => i + 1, center: true },
   { h: 'Code phần', w: 24, key: (r) => r.ma_phan || '' },
   { h: 'Khách hàng', w: 20, key: (r) => r.ten_khach_hang || '' },
+  { h: 'Nhà gia công', w: 12, key: (r) => r.nha_gia_cong || '' },
   { h: 'Đơn hàng', w: 16, key: (r) => r.ma_don_hang || '' },
   { h: 'Mã hàng', w: 16, key: (r) => r.ma_hang || '' },
   { h: 'Màu vải', w: 16, key: (r) => r.mau_vai || '' },

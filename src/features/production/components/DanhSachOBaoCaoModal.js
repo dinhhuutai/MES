@@ -1,3 +1,4 @@
+import { BANG_MODAL } from '../../../utils/bangTrang';
 import { useMemo } from 'react';
 import Modal from '../../../components/common/Modal';
 import DataTable from '../../../components/common/DataTable';
@@ -137,7 +138,7 @@ export default function DanhSachOBaoCaoModal({ o, ngay, onClose }) {
             <Button variant="secondary" chiXemOk onClick={xuat} disabled={!rows.length}>Xuất Excel</Button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto rounded-card border border-line">
+        <div className={`${BANG_MODAL} overflow-auto rounded-card border border-line`}>
           <DataTable columns={laKh ? COT_KH : COT_TT} rows={rows} rowKey="_k" sttStart={0} pageSize={0}
             emptyText={laKh ? 'Ô này không có kế hoạch' : 'Ô này không có tem'} />
         </div>

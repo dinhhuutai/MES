@@ -61,6 +61,7 @@ const FILTER_FIELDS = [
   { key: 'don', label: 'Đơn hàng', col: 'ma_don_hang' }, { key: 'maHang', label: 'Mã hàng', col: 'ma_hang' },
   { key: 'mauVai', label: 'Màu vải', col: 'mau_vai' }, { key: 'kichVai', label: 'Kích vải', col: 'kich_vai' },
   { key: 'kichPhim', label: 'Kích phim', col: 'kich_phim' },
+  { key: 'ngc', label: 'Nhà gia công', col: 'nha_gia_cong' },
 ];
 
 // Mức MODULE (không lồng trong component) để dùng trong useMemo/useCallback khỏi vướng deps.
@@ -258,15 +259,21 @@ export default function ReadyQcPage() {
 
   // Khóa chọn = `_key` của DÒNG (mỗi dòng = 1 đợt vải) — xác nhận theo đợt nên 2 dòng cùng phần in
   // phải chọn được riêng.
-  const readyKeys = useMemo(() => rows.filter(isReady).map((r) => r._key), [rows]);
 
   const toggleOne = (id) => setSelected((s) => {
     const next = new Set(s);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  const allChecked = readyKeys.length > 0 && readyKeys.every((k) => selected.has(k));
-  const toggleAll = () => setSelected(() => (allChecked ? new Set() : new Set(readyKeys)));
+  // ⚠ "Chọn tất cả" chỉ tích dòng ĐANG XEM (sau ô tìm / bộ lọc — 21/12/2026, cùng lỗi màn READY: tích cả dòng đang bị lọc ẩn).
+  //   Dòng tích bằng modal Quét / tích vẫn giữ (người quét đã chọn đúng mã đó).
+  const viewKeys = useMemo(() => viewRows.filter(isReady).map((r) => r._key), [viewRows]);
+  const allChecked = viewKeys.length > 0 && viewKeys.every((k) => selected.has(k));
+  const toggleAll = () => setSelected((s) => {
+    const next = new Set(s);
+    viewKeys.forEach((k) => (allChecked ? next.delete(k) : next.add(k)));
+    return next;
+  });
 
   // 1 dòng / PHẦN IN cho modal quét (máy quét chỉ đọc code phần, không biết đợt nào) — quét 1 lần
   // chọn MỌI đợt đủ mục của phần in đó (cùng luật với màn READY Kỹ thuật).
@@ -388,6 +395,7 @@ export default function ReadyQcPage() {
       <div className="leading-tight">
         <div className="font-medium text-ink">{r.ten_khach_hang || '—'}</div>
         <div className="text-xs text-ink-soft">{r.ma_don_hang || '—'}</div>
+        {r.nha_gia_cong && <div className="text-xs text-ink-soft">NGC {r.nha_gia_cong}</div>}
       </div>
     ) },
     { key: 'ma_hang', header: 'Mã hàng' },

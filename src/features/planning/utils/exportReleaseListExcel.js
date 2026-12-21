@@ -5,7 +5,7 @@
 // ⚠ SỐ DÒNG ĐẾM THEO ĐỢT SẢN XUẤT: lệnh gom set cũ ra nhiều dòng (1 dòng/phần in) nhưng các ô MỨC LỆNH
 //   (`mucLenh` trong bộ cột) được **mergeCells** dọc trên các dòng của cùng 1 đợt ⇒ mở Excel ra giống hệt
 //   bảng trên màn hình. Dùng chung `gopTheoLenh` với modal.
-import { gopTheoLenh } from './gopDongRelease';
+import { gopTheoLenh, demLenh } from './gopDongRelease';
 import { COT_CHECKLIST, dongTieuDe, tieuDeChecklist, tongDoanhThuRelease, slReleaseDong } from './cotChecklistRelease';
 
 const XANH = 'FFE2EFDA';   // nền tiêu đề như mẫu
@@ -41,10 +41,32 @@ export default async function exportReleaseListExcel(items, meta, { chip = '', f
   t.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(1).height = 30;
 
-  // Dòng 2–3 — tiêu đề nhóm + tiêu đề cột.
+  // Dòng 2 — SỐ TỔNG của tập đang xuất (21/12/2026, người dùng: "thêm hàng này trên đầu"): giống dải số tổng trên modal
+  //   (Tổng đơn · Tổng mã · Tổng phần · SL release · Tổng doanh thu · đợt SX · dòng phần in). `meta` = `metaXem` của modal (đã tính
+  //   lại theo bộ lọc); doanh thu + đợt SX tính lại trên đúng `items`.
+  const soVn = (v, le = false) => (Number(v) || 0).toLocaleString('vi-VN', le ? { maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
+  const dt = tongDoanhThuRelease(items);
+  const slRel = meta?.sl_release != null ? meta.sl_release : items.reduce((a, r) => a + slReleaseDong(r), 0);
+  const tongCap = [
+    ['Tổng đơn', soVn(meta?.tong_don)], ['Tổng mã', soVn(meta?.tong_ma)], ['Tổng phần', soVn(meta?.tong_phan)],
+    ['SL release', soVn(slRel)], ['Tổng doanh thu', `${soVn(dt.tong_doanh_thu, true)}${dt.so_thieu_gia ? ` (${dt.so_thieu_gia} phần chưa có giá)` : ''}`],
+  ];
+  ws.mergeCells(2, 1, 2, N);
+  const o2 = ws.getCell(2, 1);
+  o2.value = { richText: [
+    ...tongCap.flatMap(([ten, v], i) => [
+      { text: `${i ? '     ' : ''}${ten} `, font: { name: 'Times New Roman', size: 12 } },
+      { text: v, font: { name: 'Times New Roman', size: 12, bold: true } },
+    ]),
+    { text: `     ${soVn(demLenh(items))} đợt SX · ${soVn(items.length)} dòng phần in`, font: { name: 'Times New Roman', size: 12 } },
+  ] };
+  o2.alignment = { horizontal: 'left', vertical: 'middle' };
+  ws.getRow(2).height = 22;
+
+  // Dòng 3–4 — tiêu đề nhóm + tiêu đề cột.
   const { tren } = dongTieuDe(cols);
-  const R1 = 2;
-  const R2 = 3;
+  const R1 = 3;
+  const R2 = 4;
   const kieuTieuDe = (cell) => {
     cell.font = { bold: true, name: 'Times New Roman', size: 11 };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XANH } };

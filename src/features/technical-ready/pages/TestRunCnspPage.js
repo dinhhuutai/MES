@@ -24,6 +24,7 @@ const FILTER_FIELDS = [
   { key: 'don', label: 'Đơn hàng', col: 'ma_don_hang' }, { key: 'maHang', label: 'Mã hàng', col: 'ma_hang' },
   { key: 'mauVai', label: 'Màu vải', col: 'mau_vai' }, { key: 'kichVai', label: 'Kích vải', col: 'kich_vai' },
   { key: 'kichPhim', label: 'Kích phim', col: 'kich_phim' },
+  { key: 'ngc', label: 'Nhà gia công', col: 'nha_gia_cong' },
 ];
 
 const fmt = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '');
@@ -121,7 +122,8 @@ export default function TestRunCnspPage() {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  const selRows = rows.filter(selectable);
+  // Chọn tất cả chỉ trên dòng ĐANG XEM (sau ô tìm — 21/12/2026), không tích dòng bị lọc ẩn.
+  const selRows = filtered.filter(selectable);
   const allChecked = selRows.length > 0 && selRows.every((r) => selected.has(r.id));
   const toggleAll = () => setSelected(() => (allChecked ? new Set() : new Set(selRows.map((r) => r.id))));
 
@@ -151,6 +153,7 @@ export default function TestRunCnspPage() {
           onChange={() => toggleOne(r.id)} aria-label="Chọn lệnh" />
       ) },
     { key: 'ten_khach_hang', header: 'Khách hàng', className: 'font-medium text-ink', render: (r) => r.ten_khach_hang || '—' },
+    { key: 'nha_gia_cong', header: 'Nhà gia công', render: (r) => r.nha_gia_cong || '—' },
     { key: 'ma_don_hang', header: 'Đơn hàng', render: (r) => r.ma_don_hang || '—' },
     { key: 'ma_hang', header: 'Mã hàng', render: (r) => (
       <div>{r.ma_hang || '—'}{r.so_dot_vai > 1 && <div className="mt-0.5"><GomBadge soDotVai={r.so_dot_vai} soPhanIn={r.so_phan_in} /></div>}</div>

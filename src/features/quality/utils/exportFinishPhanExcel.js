@@ -7,6 +7,9 @@
 //   Số lấy từ BE `finish/finishTheoDot.js` (`tong` / `tong_sl` / `tong_bs` = cộng dòng đợt, `phan` = vải nhận · in BS.KH/CTY ·
 //   vải dư cùng luật Theo dõi PO); NHẬP KHO = SL đạt đã GN tích tem ở Giao hàng (`sgiao`); GHI CHÚ = kiểu finish (`KIEU_FINISH`) —
 //   chưa finish ⇒ điều kiện còn thiếu. Số 0 hiện "-" (định dạng ô, giá trị vẫn là số). Lazy import exceljs.
+//   SHEET 2 "Mục tiêu finish" (21/12/2026, người dùng: "đưa danh sách mục tiêu vào sheet kế bên — giống bảng finish, tới cột nhập
+//   kho rồi ngày giao"): các phần in MỤC TIÊU của ngày tiêu đề (BE `GET /finish/muc-tieu`), cùng bộ cột + cột NGÀY GIAO sau NHẬP KHO;
+//   TRẠNG THÁI = FINISH / CHƯA FINISH của từng phần in.
 import { KIEU_FINISH } from './danhSachFinish';
 
 const so = (v) => Number(v) || 0;
@@ -19,6 +22,7 @@ const K = 'KCS'; const KD = 'SLKĐ'; const SH = 'Sửa hàng'; const O = 'OQC - 
 const COT = [
   { k: 'stt', p: [TT, 'STT'], w: 5 },
   { k: 'kh', p: [TT, 'Khách hàng'], w: 10 },
+  { k: 'ngc', p: [TT, 'Nhà gia công'], w: 9 },
   { k: 'don', p: [TT, 'Đơn hàng'], w: 15 },
   { k: 'ma', p: [TT, 'Mã hàng'], w: 18 },
   { k: 'mau', p: [TT, 'Màu vải'], w: 11 },
@@ -60,7 +64,6 @@ const COT = [
   { k: 'qa', p: ['QA XÁC NHẬN'], w: 10 },
   { k: 'ghi_chu', p: ['GHI CHÚ'], w: 42 },
 ];
-const iCot = (k) => COT.findIndex((c) => c.k === k) + 1;
 // % là tỷ lệ, không cộng ở dòng tổng (tính lại từ tổng).
 const tyLe = (r) => {
   r.pt_kiem = r.kiem ? r.kcs_dat / r.kiem : null;
@@ -72,7 +75,7 @@ const tyLe = (r) => {
 function dongPhanIn(f, p) {
   const t = p?.tong || {}; const ph = p?.phan || {};
   const r = {
-    kh: f.ten_khach_hang || '', don: f.ma_don_hang || '', ma: f.ma_hang || '', mau: f.mau_vai || '', kv: f.kich_vai || '',
+    kh: f.ten_khach_hang || '', ngc: f.nha_gia_cong || '', don: f.ma_don_hang || '', ma: f.ma_hang || '', mau: f.mau_vai || '', kv: f.kich_vai || '',
     kp: f.kich_phim || '', code: f.ma_phan || '', sldh: so(f.so_luong_don_hang),
     sl_nhan: so(ph.sl_nhan), sl_nhan_sl: so(ph.sl_nhan_sl), sl_nhan_bs: so(ph.sl_nhan_bs), nbs_kh: so(ph.nbs_kh), nbs_cty: so(ph.nbs_cty),
     release: so(t.sl_release),
@@ -83,6 +86,7 @@ function dongPhanIn(f, p) {
     k_thieu: so(t.sl_kiem_thieu), k_du: so(t.sl_kiem_du), sua_dat: so(t.sl_sua_dat), sua_huy: so(t.sl_sua_huy),
     tong_dat: so(t.sl_kcs_dat) + so(t.sl_sua_dat), tong_huy: so(t.tong_huy),
     nhap_kho: so(f.sgiao),
+    ngay_giao: f.han_giao_hang ? String(f.han_giao_hang).slice(0, 10).split('-').reverse().join('/') : '',
     trang_thai: f.finish === false ? 'CHƯA FINISH' : 'FINISH',
     owner: '', qa: '',
     ghi_chu: f.finish === false ? (f.ghi_chu || '') : (KIEU_FINISH[f.kieu_finish] || ''),
@@ -91,25 +95,36 @@ function dongPhanIn(f, p) {
   return tyLe(r);
 }
 
-/**
- * @param {Array} items    dòng Danh sách finish đang xem (thứ tự giữ nguyên)
- * @param {Array} theoPhan kết quả BE theo phần (`GET /finish/theo-phan` hoặc `POST /finish/theo-dot {gon}`)
- * @param {object} o       { tieuDe, mucTieu: { tong_po, tong_ma, phan, sldh, slnv }, nhanKetQua, fileName, ngay }
- */
-export default async function exportFinishPhanExcel(items, theoPhan, {
-  tieuDe = 'DANH SÁCH FINISH', mucTieu = null, nhanKetQua = 'KẾT QUẢ FINISH', fileName = 'danh-sach-finish', ngay = '',
-} = {}) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
-  const theoId = new Map((theoPhan || []).map((p) => [String(p.phan_in_id), p]));
-  const rows = (items || []).map((f) => dongPhanIn(f, theoId.get(String(f.phan_in_id))));
+// Cột NGÀY GIAO (sheet Mục tiêu) chèn ngay sau NHẬP KHO.
+const COT_MUC_TIEU = (() => {
+  const i = COT.findIndex((c) => c.k === 'nhap_kho') + 1;
+  return [...COT.slice(0, i), { k: 'ngay_giao', p: ['NGÀY GIAO'], w: 11 }, ...COT.slice(i)];
+})();
 
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Danh sách finish');
-  ws.columns = COT.map((c) => ({ width: c.w }));
-  const N = COT.length;
-  const thin = { style: 'thin', color: { argb: 'FF000000' } };
-  const border = { top: thin, left: thin, bottom: thin, right: thin };
-  const giua = { horizontal: 'center', vertical: 'middle', wrapText: true };
+const thin = { style: 'thin', color: { argb: 'FF000000' } };
+const border = { top: thin, left: thin, bottom: thin, right: thin };
+const giua = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+// Khối tổng của 1 tập dòng (đếm phần in 1 lần).
+const tong = (ds) => {
+  const pin = new Map(ds.map((r) => [r._phan, r]));
+  return {
+    tong_po: new Set(ds.map((r) => r._po).filter(Boolean)).size,
+    tong_ma: new Set(ds.map((r) => r._ma)).size,
+    phan: pin.size,
+    sldh: [...pin.values()].reduce((a, r) => a + r.sldh, 0),
+    slnv: [...pin.values()].reduce((a, r) => a + r._slnv, 0),
+    sl_finish: ds.reduce((a, r) => a + r.nhap_kho, 0),
+    sl_release: ds.reduce((a, r) => a + r.release, 0),
+  };
+};
+
+// Vẽ 1 sheet: tiêu đề · khối tổng (`dongKhoi` = [[nhãn, số]]) · tiêu đề 3 tầng · dòng · Tổng cộng.
+function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
+  const ws = wb.addWorksheet(tenSheet);
+  ws.columns = cot.map((c) => ({ width: c.w }));
+  const N = cot.length;
+  const iCotS = (k) => cot.findIndex((c) => c.k === k) + 1;
 
   // Dòng 1 — tiêu đề.
   const t = ws.getCell(1, 1);
@@ -118,33 +133,17 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
   ws.getRow(1).height = 26;
 
   // Dòng 3–6 — khối tổng (mỗi mục gộp 2 cột cho dễ đọc).
-  const tong = (ds) => {
-    const pin = new Map(ds.map((r) => [r._phan, r]));
-    return {
-      tong_po: new Set(ds.map((r) => r._po).filter(Boolean)).size,
-      tong_ma: new Set(ds.map((r) => r._ma)).size,
-      phan: pin.size,
-      sldh: [...pin.values()].reduce((a, r) => a + r.sldh, 0),
-      slnv: [...pin.values()].reduce((a, r) => a + r._slnv, 0),
-      sl_finish: ds.reduce((a, r) => a + r.nhap_kho, 0),
-      sl_release: ds.reduce((a, r) => a + r.release, 0),
-    };
-  };
   const KHOI = [['HẠNG MỤC', null], ['TỔNG PO', 'tong_po'], ['TỔNG MÃ', 'tong_ma'], ['PHẦN', 'phan'], ['SLĐH', 'sldh'],
     ['SLNV', 'slnv'], ['SL FINISH', 'sl_finish'], ['SL RELEASE', 'sl_release']];
-  const dongKhoi = [
-    ['MỤC TIÊU FINISH', mucTieu ? { ...mucTieu, sl_finish: null, sl_release: null } : null],
-    [nhanKetQua, tong(rows)],
-    ['RELEASE', (() => { const x = tong(rows.filter((r) => r.release > 0)); return { ...x, sl_finish: null }; })()],
-  ];
+  const R0 = 3; const rCuoi = R0 + dongKhoi.length;
   const C0 = 2; // khối bắt đầu ở cột B
   KHOI.forEach(([nhan, k], j) => {
     const c = C0 + j * 2;
-    ws.mergeCells(3, c, 3, c + 1);
-    const h = ws.getCell(3, c);
+    ws.mergeCells(R0, c, R0, c + 1);
+    const h = ws.getCell(R0, c);
     h.value = nhan; h.font = { bold: true, size: 10 }; h.alignment = giua;
     dongKhoi.forEach(([ten, v], i) => {
-      const r = 4 + i;
+      const r = R0 + 1 + i;
       ws.mergeCells(r, c, r, c + 1);
       const o = ws.getCell(r, c);
       if (!k) { o.value = ten; o.font = { size: 10 }; o.alignment = { vertical: 'middle' }; } else {
@@ -153,28 +152,27 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
         o.numFmt = SO; o.font = { bold: true, size: 12 }; o.alignment = giua;
       }
     });
-    for (let r = 3; r <= 6; r += 1) for (let x = c; x <= c + 1; x += 1) ws.getCell(r, x).border = border;
+    for (let r = R0; r <= rCuoi; r += 1) for (let x = c; x <= c + 1; x += 1) ws.getCell(r, x).border = border;
   });
-  [3, 4, 5, 6].forEach((r) => { ws.getRow(r).height = 20; });
+  for (let r = R0; r <= rCuoi; r += 1) ws.getRow(r).height = 20;
 
-  // Dòng 8–10 — tiêu đề 3 tầng. Gộp ngang các cột liền nhau cùng nhóm ở tầng 1 / 2; ô lá gộp dọc tới tầng 3.
-  const R = [8, 9, 10];
+  // Tiêu đề 3 tầng (sau khối tổng 1 dòng trống). Gộp ngang các cột liền nhau cùng nhóm ở tầng 1 / 2; ô lá gộp dọc tới tầng 3.
+  const R = [rCuoi + 2, rCuoi + 3, rCuoi + 4];
   const oTieuDe = (r, c, v) => {
     const o = ws.getCell(r, c);
     o.value = v; o.font = { bold: true, size: 10 }; o.alignment = giua;
   };
   for (let tang = 0; tang < 3; tang += 1) {
     for (let i = 0; i < N;) {
-      const c = COT[i];
+      const c = cot[i];
       if (c.p.length - 1 === tang) {
-        // Ô lá ở tầng này ⇒ gộp dọc tới tầng 3.
         if (tang < 2) ws.mergeCells(R[tang], i + 1, R[2], i + 1);
         oTieuDe(R[tang], i + 1, c.p[tang]);
         i += 1;
       } else if (c.p.length - 1 > tang) {
         let j = i;
         const cung = (x) => x.p.length - 1 > tang && x.p.slice(0, tang + 1).join('|') === c.p.slice(0, tang + 1).join('|');
-        while (j + 1 < N && cung(COT[j + 1])) j += 1;
+        while (j + 1 < N && cung(cot[j + 1])) j += 1;
         if (j > i) ws.mergeCells(R[tang], i + 1, R[tang], j + 1);
         oTieuDe(R[tang], i + 1, c.p[tang]);
         i = j + 1;
@@ -182,13 +180,13 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
     }
   }
   R.forEach((r) => { for (let c = 1; c <= N; c += 1) ws.getCell(r, c).border = border; });
-  ws.getRow(8).height = 20; ws.getRow(9).height = 20; ws.getRow(10).height = 34;
-  ws.views = [{ state: 'frozen', xSplit: iCot('code'), ySplit: 10 }];
+  ws.getRow(R[0]).height = 20; ws.getRow(R[1]).height = 20; ws.getRow(R[2]).height = 34;
+  ws.views = [{ state: 'frozen', xSplit: iCotS('code'), ySplit: R[2] }];
 
   // Dữ liệu.
-  const trai = new Set(['kh', 'don', 'ma', 'mau', 'code', 'ghi_chu']);
+  const trai = new Set(['kh', 'ngc', 'don', 'ma', 'mau', 'code', 'ghi_chu']);
   const veDong = (dong, dam) => dong.eachCell({ includeEmpty: true }, (o, j) => {
-    const c = COT[j - 1];
+    const c = cot[j - 1];
     o.border = border;
     o.font = { size: 10, bold: !!dam };
     if (c.so) { o.numFmt = SO; o.alignment = { horizontal: 'right', vertical: 'middle' }; } else if (c.pt) {
@@ -199,18 +197,51 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
     }
   });
   rows.forEach((r, i) => {
-    veDong(ws.addRow(COT.map((c) => (c.k === 'stt' ? i + 1 : (r[c.k] ?? (c.so || c.pt ? null : ''))))));
+    veDong(ws.addRow(cot.map((c) => (c.k === 'stt' ? i + 1 : (r[c.k] ?? (c.so || c.pt ? null : ''))))));
   });
 
   // Dòng "Tổng cộng": cộng mọi cột số (vải dư bỏ dòng null), % tính lại từ tổng.
   const t2 = {};
-  COT.filter((c) => c.so).forEach((c) => { t2[c.k] = rows.reduce((a, r) => a + so(r[c.k]), 0); });
+  cot.filter((c) => c.so).forEach((c) => { t2[c.k] = rows.reduce((a, r) => a + so(r[c.k]), 0); });
   tyLe(t2);
-  const dt = ws.addRow(COT.map((c) => (c.so || c.pt ? t2[c.k] : '')));
-  ws.mergeCells(dt.number, 1, dt.number, iCot('code'));
+  const dt = ws.addRow(cot.map((c) => (c.so || c.pt ? t2[c.k] : '')));
+  ws.mergeCells(dt.number, 1, dt.number, iCotS('code'));
   dt.getCell(1).value = 'Tổng cộng';
   veDong(dt, true);
   dt.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+  return ws;
+}
+
+/**
+ * @param {Array} items    dòng Danh sách finish đang xem (thứ tự giữ nguyên)
+ * @param {Array} theoPhan kết quả BE theo phần (`GET /finish/theo-phan` hoặc `POST /finish/theo-dot {gon}`)
+ * @param {object} o       { tieuDe, mucTieu: { tong_po, tong_ma, phan, sldh, slnv }, nhanKetQua, fileName, ngay,
+ *                           mucTieuDs: { items, theoPhan, tieuDe } — có thì thêm sheet "Mục tiêu finish" }
+ */
+export default async function exportFinishPhanExcel(items, theoPhan, {
+  tieuDe = 'DANH SÁCH FINISH', mucTieu = null, nhanKetQua = 'KẾT QUẢ FINISH', fileName = 'danh-sach-finish', ngay = '', mucTieuDs = null,
+} = {}) {
+  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const theoId = new Map((theoPhan || []).map((p) => [String(p.phan_in_id), p]));
+  const rows = (items || []).map((f) => dongPhanIn(f, theoId.get(String(f.phan_in_id))));
+
+  const wb = new ExcelJS.Workbook();
+  veSheet(wb, 'Danh sách finish', COT, rows, tieuDe, [
+    ['MỤC TIÊU FINISH', mucTieu ? { ...mucTieu, sl_finish: null, sl_release: null } : null],
+    [nhanKetQua, tong(rows)],
+    ['RELEASE', (() => { const x = tong(rows.filter((r) => r.release > 0)); return { ...x, sl_finish: null }; })()],
+  ]);
+
+  if (mucTieuDs) {
+    const idMt = new Map((mucTieuDs.theoPhan || []).map((p) => [String(p.phan_in_id), p]));
+    const mt = (mucTieuDs.items || []).map((f) => dongPhanIn(f, idMt.get(String(f.phan_in_id))));
+    const daF = mt.filter((r) => r.trang_thai === 'FINISH');
+    veSheet(wb, 'Mục tiêu finish', COT_MUC_TIEU, mt, mucTieuDs.tieuDe || 'MỤC TIÊU FINISH', [
+      ['MỤC TIÊU FINISH', { ...tong(mt), sl_finish: null }],
+      ['ĐÃ FINISH', tong(daF)],
+      ['CHƯA FINISH', { ...tong(mt.filter((r) => r.trang_thai !== 'FINISH')), sl_finish: null }],
+    ]);
+  }
 
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

@@ -62,7 +62,8 @@ const DAU_MA = H('Mã | 품번');
 const DAU_PHAN = H('Phần | 공정');
 
 // Ô nhập tay: `v` lấy từ `nhap` để bản xuất có chữ.
-const nhapO = (nhap, duong, o = {}) => ({ v: layGt(nhap, duong) ?? '', nhap: duong, ...o });
+// `o.macDinh`: giá trị khi CHƯA ai nhập ô (đã nhập — kể cả xóa trắng — thì giữ cái đã nhập).
+const nhapO = (nhap, duong, { macDinh = '', ...o } = {}) => ({ v: layGt(nhap, duong) ?? macDinh, nhap: duong, ...o });
 
 // Gộp dòng các ô LIỀN NHAU cùng giá trị ở cột `ci` (Nguyên nhân / BP của bảng "Nhận xét").
 function gopDoc(dong, ci) {
@@ -264,8 +265,10 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
       H('Owner'), H('Thời hạn đóng')]],
     dong: CHI_SO.map(([key, ten], i) => [
       C(ten, { dam: true, canh: 'giua' }), N(fi.muc_tieu[key], { dam: true }), N(fi.ket_qua[key], { dam: true }), N(fi.chua_dat[key], { dam: true }),
-      ...(i === 0 ? [nhapO(nhap, 'finish.nguyen_nhan', { gd: 4, canh: 'giua', dai: true }), nhapO(nhap, 'finish.owner', { gd: 4, canh: 'giua' }),
-        nhapO(nhap, 'finish.han', { gd: 4, canh: 'giua' })] : []),
+      // Mặc định (21/12/2026): nguyên nhân = số phần chưa đạt theo khu (BE tự ghi) · owner "Linda, Hiếu" · thời hạn "Đang cập nhật".
+      ...(i === 0 ? [nhapO(nhap, 'finish.nguyen_nhan', { gd: 4, canh: 'giua', dai: true, macDinh: cho ? '' : (fi.nguyen_nhan || '') }),
+        nhapO(nhap, 'finish.owner', { gd: 4, canh: 'giua', macDinh: 'Linda, Hiếu' }),
+        nhapO(nhap, 'finish.han', { gd: 4, canh: 'giua', macDinh: 'Đang cập nhật' })] : []),
     ]),
   });
 

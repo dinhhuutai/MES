@@ -33,7 +33,7 @@ export default function DateRangePicker({ value = {}, onChange, placeholder = 'C
   const nutRef = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
-    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) { setOpen(false); setMoc(null); } };
     const tinhLai = () => { if (nutRef.current) setPos(viTriLich(nutRef.current)); };
     document.addEventListener('mousedown', h);
     document.addEventListener('touchstart', h);
@@ -61,14 +61,22 @@ export default function DateRangePicker({ value = {}, onChange, placeholder = 'C
     return arr;
   }, [view]);
 
+  // BẤM 1 LẦN = CHỌN ĐÚNG NGÀY ĐÓ (21/12/2026, người dùng: "bấm 1 ngày phải bấm 2 lần mới hiểu"): lần bấm đầu gửi luôn
+  //   { from: d, to: d } (trang tải ngay theo 1 ngày) và nhớ `moc` = ngày đầu; lịch vẫn mở — bấm tiếp ngày KHÁC ⇒ thành khoảng
+  //   (moc → ngày đó) rồi đóng; bấm lại đúng ngày đó / bấm ra ngoài ⇒ giữ 1 ngày. `moc` chỉ sống trong 1 lượt mở lịch, nên trang
+  //   không còn phải xử lý `to` rỗng. (Trang cũ đọc `to || from` vẫn đúng.)
+  const [moc, setMoc] = useState(null);
   const pick = (d) => {
-    if (!fromD || (fromD && toD)) {
-      onChange({ from: toISO(d), to: '' }); // bắt đầu khoảng mới
-    } else {
-      if (d < fromD) onChange({ from: toISO(d), to: from });
-      else onChange({ from, to: toISO(d) });
-      setOpen(false); // đã đủ bắt đầu + kết thúc
+    if (!moc) {
+      onChange({ from: toISO(d), to: toISO(d) });
+      setMoc(d);
+      return;
     }
+    if (sameDay(d, moc)) { setMoc(null); setOpen(false); return; }
+    if (d < moc) onChange({ from: toISO(d), to: toISO(moc) });
+    else onChange({ from: toISO(moc), to: toISO(d) });
+    setMoc(null);
+    setOpen(false); // đã đủ bắt đầu + kết thúc
   };
 
   const toggle = () => {
@@ -76,6 +84,7 @@ export default function DateRangePicker({ value = {}, onChange, placeholder = 'C
       setView(fromISO(from) || new Date());
       if (nutRef.current) setPos(viTriLich(nutRef.current));
     }
+    setMoc(null);
     setOpen(!open);
   };
   const shift = (n) => setView(new Date(view.getFullYear(), view.getMonth() + n, 1));
@@ -116,12 +125,14 @@ export default function DateRangePicker({ value = {}, onChange, placeholder = 'C
             })}
           </div>
           <div className="mt-2 flex justify-between">
-            <button type="button" onClick={() => { const t = toISO(new Date()); onChange({ from: t, to: t }); setOpen(false); }}
+            <button type="button" onClick={() => { const t = toISO(new Date()); onChange({ from: t, to: t }); setMoc(null); setOpen(false); }}
               className="text-xs text-primary hover:underline">Hôm nay</button>
-            <button type="button" onClick={() => { onChange({ from: '', to: '' }); setOpen(false); }}
+            <button type="button" onClick={() => { onChange({ from: '', to: '' }); setMoc(null); setOpen(false); }}
               className="text-xs text-ink-soft hover:text-danger">Xóa</button>
           </div>
-          {from && !to && <p className="mt-1 text-center text-[11px] text-ink-soft">Chọn tiếp ngày kết thúc</p>}
+          <p className="mt-1 text-center text-[11px] text-ink-soft">
+            {moc ? `Đã chọn ${dispVN(toISO(moc))} — bấm thêm 1 ngày nữa nếu muốn chọn khoảng` : 'Bấm 1 ngày = chọn ngày đó · bấm 2 ngày = chọn khoảng'}
+          </p>
         </div>
       )}
     </div>

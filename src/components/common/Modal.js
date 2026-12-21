@@ -55,7 +55,7 @@ export default function Modal({ open, onClose, title, children, footer, size = '
               <Icon name="x" size={20} />
             </button>
           </div>
-          <div className={`min-h-0 flex-1 ${gon ? 'px-2 py-2 sm:px-4 sm:py-2.5' : 'px-3 py-3 sm:px-6 sm:py-5'} ${lapDay ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
+          <div className={`min-h-0 flex-1 ${gon ? 'px-2 py-2 sm:px-4 sm:py-2.5' : 'px-3 py-3 sm:px-6 sm:py-5'} ${lapDay ? 'flex flex-col overflow-y-auto' : 'overflow-y-auto'}`}>
             {children}
           </div>
           {footer && (

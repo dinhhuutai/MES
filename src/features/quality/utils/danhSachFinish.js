@@ -10,7 +10,7 @@ import { chuanMaChuyen } from '../../../utils/maChuyen';
 export const MA_BAN_TINH_MAY = ['1A1B', '2A2B'];
 const laBanTinhMay = (ma) => !!ma && MA_BAN_TINH_MAY.includes(chuanMaChuyen(ma));
 export const chuyenFinish = (c) => (c && laBanTinhMay(c.ma_chuyen) ? { ...c, ma_loai_chuyen: 'MAY' } : c);
-export const FINISH_TABS = LOAI_TABS.filter((t) => !['KHU:CANH_HANG', 'KHU:BO_SUNG_MTD'].includes(t.v));
+export const FINISH_TABS = LOAI_TABS.filter((t) => t.v !== 'KHU:BO_SUNG_MTD');
 // Nhãn khu (cột Khu / Excel) — 1A1B, 2A2B ghi như Máy ("MTD").
 export const nhanKhuFinish = (maChuyen, maLoai) => (laBanTinhMay(maChuyen) ? nhanKhuChuyen(null, 'MAY') : nhanKhuChuyen(maChuyen, maLoai));
 
@@ -25,9 +25,10 @@ export const FILTER_FIELDS = [
   { key: 'kichVai', label: 'Kích vải', col: 'kich_vai' },
   { key: 'kichPhim', label: 'Kích film', col: 'kich_phim' },
   { key: 'barcode', label: 'Barcode', col: 'barcode' },
+  { key: 'ngc', label: 'Nhà gia công', col: 'nha_gia_cong' },
 ];
 export const oTimCols = (r) => [
-  r.ma_chuyen, r.ten_khach_hang, r.ma_don_hang, r.ma_hang, r.ma_phan, r.mau_vai, r.kich_vai, r.kich_phim, r.barcode,
+  r.ma_chuyen, r.ten_khach_hang, r.ma_don_hang, r.ma_hang, r.ma_phan, r.mau_vai, r.kich_vai, r.kich_phim, r.barcode, r.nha_gia_cong,
 ];
 
 // 1 dòng có thể ứng NHIỀU chuyền (phần in OQC trong ngày từ nhiều lệnh) ⇒ `r.chuyen` = mảng {ma_chuyen, ma_loai_chuyen};

@@ -182,6 +182,7 @@ export const LOC_DS_RELEASE = [
   { key: 'don', label: 'Đơn hàng / PO', col: '_don_po' },
   { key: 'ma_hang', label: 'Mã hàng', col: 'ma_hang' },
   { key: 'mau_vai', label: 'Màu vải', col: 'mau_vai' },
+  { key: 'ngc', label: 'Nhà gia công', col: 'nha_gia_cong' },
   { key: 'chuyen', label: 'Chuyền', col: '_chuyen' },
   { key: 'tho_in', label: 'Thợ in', col: '_tho' },
   { key: 'lenh', label: 'Mã lệnh SX', col: 'ma_lenh_san_xuat' },

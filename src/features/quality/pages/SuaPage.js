@@ -69,6 +69,7 @@ const FILTER_FIELDS = [
   { key: 'mauVai', label: 'Màu vải' },
   { key: 'kichVai', label: 'Kích vải' },
   { key: 'kichPhim', label: 'Kích phim' },
+  { key: 'ngc', label: 'Nhà gia công' },
 ];
 const FIELD_LABEL = { ...Object.fromEntries(FILTER_FIELDS.map((f) => [f.key, f.label])) };
 

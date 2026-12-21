@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import NutLeadTime from '../../../components/common/BangLeadTime';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList, Legend, ReferenceLine } from 'recharts';
 import Icon from '../../../components/common/Icon';
 import Badge from '../../../components/common/Badge';
@@ -879,7 +880,7 @@ export default function DashboardPage() {
     <div>
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ink">Dashboard</h1>
+          <h1 className="flex items-center gap-1 text-xl font-bold text-ink">Dashboard <NutLeadTime /></h1>
           <p className="text-sm text-ink-soft">Theo dõi dòng chảy sản xuất theo thời gian thực</p>
         </div>
         <Badge tone="success"><span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" />Realtime</Badge>

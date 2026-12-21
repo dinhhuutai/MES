@@ -10,7 +10,7 @@ import { khoaCongDoan } from '../../../utils/luongSanXuat';
 // để 2 nơi cùng một luật: ô tìm · 6 ô lọc phần in · ô chuyền · chip loại chuyền/khu · khoảng ngày.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const LOC_TRONG = { khach: '', don: '', maHang: '', mauVai: '', kichVai: '', kichPhim: '', chuyenId: '' };
+export const LOC_TRONG = { khach: '', don: '', maHang: '', mauVai: '', kichVai: '', kichPhim: '', ngc: '', chuyenId: '' };
 
 const dsPin = (r) => (r.phan_in_list && r.phan_in_list.length ? r.phan_in_list : [r]);
 
@@ -18,7 +18,7 @@ const dsPin = (r) => (r.phan_in_list && r.phan_in_list.length ? r.phan_in_list :
 // (`ma_quet` từ backend = mọi mã TDTHĐH + mã HSKT của lệnh — lệnh gom set đủ mã của từng phần in).
 export function khopTimLenh(r, q) {
   if (!String(q || '').trim()) return true;
-  const gt = [r.ma_lenh_san_xuat, r.ma_chuyen, r.ten_chuyen, r.phan_list, r.ma_quet];
+  const gt = [r.ma_lenh_san_xuat, r.ma_chuyen, r.ten_chuyen, r.phan_list, r.ma_quet, r.nha_gia_cong];
   dsPin(r).forEach((p) => gt.push(p.ma_phan, p.ten_khach_hang, p.ma_don_hang, p.ma_hang, p.mau_vai, p.kich_vai, p.kich_phim));
   return khopNhieu(gt, q);
 }
@@ -29,6 +29,7 @@ function khopLoc(r, f, selChuyen) {
     && khop(p.ma_hang, f.maHang) && khop(p.mau_vai, f.mauVai)
     && khop(p.kich_vai, f.kichVai) && khop(p.kich_phim, f.kichPhim));
   if (!pin) return false;
+  if (!khop(r.nha_gia_cong, f.ngc)) return false; // Nhà gia công của lệnh (21/12/2026)
   if (!f.chuyenId || !selChuyen) return true;
   const ten = [selChuyen.ten_chuyen, selChuyen.ma_chuyen].filter(Boolean).map((s) => s.toLowerCase());
   return [r.ten_chuyen, r.ma_chuyen].filter(Boolean).some((v) => ten.includes(v.toLowerCase()));

@@ -4,7 +4,8 @@ import { ngayLocalISO } from '../../../utils/format';
 
 // NGỪNG CHUYỀN — NGÀY + GIỜ nhập tay (RunPanel + RunNhieuPanel dùng chung).
 // Có ô NGÀY để hệ thống KHÔNG tự đoán "hôm qua / qua đêm" nữa: giờ ghép đúng ngày người dùng chọn,
-// kết thúc không sau bắt đầu ⇒ báo ngay, không gửi. Luật y hệt ở BE (`production.service` `kiemMocNgung`).
+// kết thúc TRƯỚC bắt đầu ⇒ báo ngay, không gửi (chỉ là ghi nhận — mốc nào cũng lưu được, 21/12/2026). Luật y hệt ở BE
+//   (`production.service` `kiemMocNgung`).
 // Giờ bỏ trống = bây giờ (bắt đầu / hoạt động lại) hoặc = chưa xong (kết thúc lúc tạo) ⇒ ngày đi kèm bị bỏ qua.
 
 export const homNayISO = () => ngayLocalISO(new Date());
@@ -30,7 +31,7 @@ export function loiMocNgung({ ngayBd, gioBd, ngayKt, gioKt, mocBd, coBatDau = tr
   if (!ngayKt) return coBatDau ? 'Chọn ngày kết thúc' : 'Chọn ngày hoạt động lại';
   const kt = moc(ngayKt, gioKt);
   const bd = coBatDau ? (moc(ngayBd, gioBd) || new Date()) : (mocBd ? new Date(mocBd) : null);
-  if (bd && kt.getTime() <= bd.getTime()) {
+  if (bd && kt.getTime() < bd.getTime()) {
     const nhanKt = coBatDau ? 'kết thúc' : 'hoạt động lại';
     const nhanBd = coBatDau && !gioBd ? `${hienMoc(bd)} — giờ bắt đầu trống = bây giờ` : hienMoc(bd);
     return `Ngày giờ ${nhanKt} (${hienMoc(kt)}) đang TRƯỚC ngày giờ bắt đầu ngừng (${nhanBd}) — kiểm lại ngày / giờ`;

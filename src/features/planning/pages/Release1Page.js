@@ -31,6 +31,7 @@ import ScanCollectModal from '../../../components/common/ScanCollectModal';
 import TraVeGnModal, { ungVienGn } from '../../../components/common/TraVeGnModal';
 import LoaiDotVaiBadge from '../components/LoaiDotVaiBadge';
 import ReleaseListModal from '../components/ReleaseListModal';
+import Release1NhieuModal from '../components/Release1NhieuModal';
 import TinhChatInCell from '../../../components/common/TinhChatInCell';
 import PhuongAnInBadge from '../../../components/common/PhuongAnInBadge';
 import PhuongAnInCell from '../../../components/common/PhuongAnInCell';
@@ -270,7 +271,6 @@ export default function Release1Page() {
   const [detail, setDetail] = useState(null);        // row lẻ đang xem
   const [form, setForm] = useState({ chuyenId: '', soLuongRelease: '', ngayKeHoach: '', gioBd: '', gioKt: '', thoIn: '', dinhMuc: '', btp: false });
   const [releaseOpen, setReleaseOpen] = useState(false); // modal release gộp
-  const [relForm, setRelForm] = useState({ chuyenId: '', ngayKeHoach: '', gioBd: '', gioKt: '', thoIn: '', dinhMuc: '', btp: false });
   const [users, setUsers] = useState([]);            // tài khoản cho ô "Thợ in" (mig 111)
   const [saving, setSaving] = useState(false);
   const [traVeOpen, setTraVeOpen] = useState(false);     // modal "Trả về Kỹ thuật" (lý do bắt buộc)
@@ -537,51 +537,22 @@ export default function Release1Page() {
     } finally { setSaving(false); }
   };
 
-  const openReleaseAll = () => {
-    setRelForm({ chuyenId: chuyen[0]?.id || '', ngayKeHoach: dateOffsetStr(1), gioBd: '', gioKt: '', thoIn: '', dinhMuc: '', btp: false });
-    setReleaseOpen(true);
-  };
+  const openReleaseAll = () => setReleaseOpen(true);
 
-  // Release gộp: MỖI ĐỢT VẢI → 1 lệnh riêng (kể cả đợt thuộc gom set — chốt 15/08/2026).
-  // Đợt chưa Ready thì backend tự lưu Kế hoạch tạm thay vì tạo lệnh (`createRelease1` tách 2 nhánh).
-  const doReleaseAll = async () => {
-    if (dangGui.current) return; // chốt bấm đúp — xem `dangGui`
-    dangGui.current = true;
-    try {
-      await doReleaseAllLoi();
-    } finally { dangGui.current = false; }
+  // RELEASE NHIỀU PHẦN IN (21/12/2026): modal gần full màn hình, mỗi dòng (= 1 lệnh, đợt cùng code phần gom chung) 1 hàng ngang có
+  //   SL release + hàng nhập chung (`Release1NhieuModal`) — mỗi dòng gọi `createRelease1` như sidebar 1 phần in.
+  const moTaKq = (res, ep) => {
+    const d = res?.data || {};
+    const tam = d.ke_hoach_tam_count || 0;
+    const chinh = d.chi_tam ? 'Đã lưu Kế hoạch tạm'
+      : d.gia_cong ? 'Vào Kế hoạch › Gia công'
+        : ep ? 'Lệnh ép vào Chờ chạy'
+          : (d.skipped_test_count || 0) > 0 ? 'Logo vào thẳng Chờ chạy' : 'Lệnh vào Test Run';
+    return `${chinh}${!d.chi_tam && tam > 0 ? ` · ${tam} đợt KH tạm` : ''}${canhBaoThoIn(res)}`;
   };
-  const doReleaseAllLoi = async () => {
-    if (!(await hoiLyDoNghen(looseList))) return; // mig 106
-    setSaving(true);
-    try {
-      const mkTsR = (gio) => (relForm.ngayKeHoach && gio ? `${relForm.ngayKeHoach}T${gio}:00` : null);
-      // Mig 126: dòng ép ủi ⇒ `dotVaiIdsEp` (BE chạy phần in trước, phần ép sau; ép lỗi không hỏng phần in).
-      const ids = looseList.filter((r) => !laEp(r)).map((r) => r.dot_vai_id);
-      const idsEp = looseList.filter((r) => laEp(r) && !epChoLapSau(r)).map((r) => r.dot_vai_id);
-      const res = await createRelease1({
-        dotVaiIds: ids, dotVaiIdsEp: idsEp,
-        chuyenId: relForm.chuyenId, soLuongRelease: null, ngayKeHoach: relForm.ngayKeHoach || null,
-        tgBdKh: mkTsR(relForm.gioBd), tgKtKh: mkTsR(relForm.gioKt),
-        thoIn: relForm.thoIn || null,
-        dinhMuc: chuanDinhMuc(relForm.dinhMuc),
-        btpKhacKh: !!relForm.btp,
-      });
-      const tam = res?.data?.ke_hoach_tam_count || 0;
-      const daTao = res?.data?.created_count || 0;
-      const soDot = res?.data?.so_dot_vai || daTao;
-      const soEp = res?.data?.ep_count || 0;
-      const epChoChay = res?.data?.ep_cho_chay_count || 0;
-      const logo = ids.length ? (res?.data?.skipped_test_count || 0) : 0;
-      show(`Đã tạo ${daTao} lệnh${soDot > daTao ? ` (gom ${soDot} đợt vải cùng code phần)` : ''}`
-        + `${soEp > 0 ? ` · trong đó ${soEp} lệnh ép ủi${epChoChay > 0 ? ' (vào thẳng Chờ chạy)' : ''}` : ''}${logo > 0 ? ` · ${logo} lệnh Logo vào thẳng Chờ chạy` : ''}`
-        + `${tam > 0 ? ` · ${tam} đợt chưa Ready → lưu Kế hoạch tạm` : ''}${canhBaoThoIn(res)}`
-        + `${res?.data?.ep_loi ? ` · PHẦN ÉP ỦI LỖI: ${res.data.ep_loi}` : ''}`, res?.data?.ep_loi ? 'error' : 'success');
-      setSelected({}); setReleaseOpen(false);
-      load();
-    } catch (e) {
-      show(e.message || 'Release thất bại', 'error');
-    } finally { setSaving(false); }
+  const xongReleaseNhieu = (dots) => {
+    setSelected((s) => { const n = { ...s }; dots.forEach((d) => delete n[rowKey(d)]); return n; });
+    load();
   };
 
   const colCount = 13; // +1 "Tính chất in", +1 "Phương án in", +1 "Nhà gia công" (mig 072)
@@ -775,78 +746,9 @@ export default function Release1Page() {
         </>
       )}
 
-      {/* Modal release nhiều đợt — MỖI ĐỢT 1 LỆNH RIÊNG (kể cả đợt thuộc gom set). */}
-      <Modal
-        open={releaseOpen}
-        onClose={() => setReleaseOpen(false)}
-        title="Release 1"
-        footer={
-          <>
-            <Button chiXemOk variant="ghost" onClick={() => setReleaseOpen(false)}>Hủy</Button>
-            <Button onClick={doReleaseAll} loading={saving} disabled={!relForm.chuyenId}>
-              {laChuyenGiaCong(chuyen, relForm.chuyenId) ? `Release vào Gia công (${looseList.length})` : 'Xác nhận Release'}
-            </Button>
-          </>
-        }
-      >
-        <div className="mb-3 rounded-control bg-surface-muted px-3 py-2 text-sm text-ink-soft">
-          <div>{looseList.length} đợt vải → <b>mỗi code phần 1 lệnh</b> (các đợt cùng code phần gom số lượng vào chung 1 lệnh)</div>
-          {looseList.some((r) => r.ma_set) && (
-            <div className="mt-1 text-xs">
-              Trong đó có đợt thuộc gom set — mỗi phần in vẫn ra lệnh riêng, không gom chung với phần in khác.
-            </div>
-          )}
-          {looseList.some((r) => !r.qc_done && !epChoLapSau(r)) && (
-            <div className="mt-1 text-xs text-amber-600">
-              Đợt chưa Ready sẽ được lưu <b>Kế hoạch tạm</b> thay vì tạo lệnh.
-            </div>
-          )}
-          {looseList.some((r) => laEp(r)) && (
-            <div className="mt-1 text-xs text-orange-700 dark:text-orange-300">
-              Có <b>{looseList.filter((r) => laEp(r)).length}</b> dòng <b>ép ủi</b> — ra lệnh ép riêng (công đoạn ép), không gom với lệnh in,
-              vào thẳng <b>Chờ chạy</b> — không qua Test Run / Release 2.
-            </div>
-          )}
-          {looseList.some((r) => laLogo(r.luong_sx) && !laEp(r)) && (
-            <div className="mt-1 text-xs text-teal-700 dark:text-teal-300">
-              Hàng <b>Logo</b> vào thẳng <b>Chờ chạy</b> — không qua Test Run / Release 2.
-            </div>
-          )}
-        </div>
-        <Field label="Chuyền in" required>
-          <ChuyenPicker chuyen={chuyen} value={relForm.chuyenId} onChange={(id) => setRelForm({ ...relForm, chuyenId: id })} />
-        </Field>
-        {laChuyenGiaCong(chuyen, relForm.chuyenId) && (
-          <div className="mb-3">
-            <CanhBaoGiaCong tenChuyen={tenChuyen(chuyen, relForm.chuyenId)}>
-              <b>{looseList.filter((r) => r.qc_done).length}</b> đợt đã Ready sẽ vào ngay <b>Kế hoạch › Gia công</b> (gửi nhà
-              gia công — không qua Test Run / Sản xuất).
-              {looseList.some((r) => !r.qc_done) && (
-                <> <b>{looseList.filter((r) => !r.qc_done).length}</b> đợt chưa Ready lưu Kế hoạch tạm trên chuyền này —
-                  sau này bấm "Xác nhận Release 1" ở Kế hoạch tạm cũng vào Gia công.</>
-              )}
-            </CanhBaoGiaCong>
-          </div>
-        )}
-        <Field label="Ngày kế hoạch">
-          <Input type="date" value={relForm.ngayKeHoach} onChange={(e) => setRelForm({ ...relForm, ngayKeHoach: e.target.value })} />
-        </Field>
-        {/* Giờ BD/KT — ghép với ngày kế hoạch thành `tg_bd_kh`/`tg_kt_kh`; bỏ trống thì không ghi giờ.
-            Dùng `TimeSelect` (24h) chứ KHÔNG `<input type="time">` — ô đó hiện AM/PM theo locale máy. */}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Giờ bắt đầu">
-            <TimeSelect value={relForm.gioBd} onChange={(v) => setRelForm({ ...relForm, gioBd: v })} minuteStep={5} />
-          </Field>
-          <Field label="Giờ kết thúc">
-            <TimeSelect value={relForm.gioKt} onChange={(v) => setRelForm({ ...relForm, gioKt: v })} minuteStep={5} />
-          </Field>
-        </div>
-        <ThoInField value={relForm.thoIn} users={users}
-          onChange={(v) => setRelForm((f) => ({ ...f, thoIn: v }))} />
-        <DinhMucField value={relForm.dinhMuc} onChange={(v) => setRelForm((f) => ({ ...f, dinhMuc: v }))} />
-        <BtpKhacKhField checked={relForm.btp} onChange={(v) => setRelForm((f) => ({ ...f, btp: v }))}
-          dauDangLap={looseList.length === 1 ? chuDauDangLap(looseList[0]._dots || [looseList[0]]) : ''} />
-      </Modal>
+      {/* Modal release nhiều phần in — mỗi dòng 1 lệnh (đợt cùng code phần gom chung), có hàng nhập chung. */}
+      <Release1NhieuModal open={releaseOpen} onClose={() => setReleaseOpen(false)} chon={looseList} chuyen={chuyen} users={users}
+        ngayMacDinh={dateOffsetStr(1)} truocKhiGui={hoiLyDoNghen} moTaKq={moTaKq} show={show} onDone={xongReleaseNhieu} />
 
       {/* Chi tiết / release 1 đợt vải lẻ */}
       <SidePanel

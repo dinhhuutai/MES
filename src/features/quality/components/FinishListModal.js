@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { BANG_TRANG, BANG_MODAL } from '../../../utils/bangTrang';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
 import Toast from '../../../components/common/Toast';
@@ -19,10 +20,26 @@ import {
 } from '../utils/danhSachFinish';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
 import exportFinishPhanExcel from '../utils/exportFinishPhanExcel';
-import { postFinishTheoPhan, getFinishTheoPhan } from '../../../services/finishService';
+import { postFinishTheoPhan, getFinishTheoPhan, getFinishMucTieu } from '../../../services/finishService';
 import FinishTheoDotModal from '../../finish/components/FinishTheoDotModal';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
 import NutCoChe from './CoCheFinishDone';
+import NutSuaTreHan from './SuaTreHan';
+
+// Chốt Finish (Lead time V.1 DC-41): finish → DONE ≤ 8 giờ hành chánh. BE gắn `han_chot_finish` · `tg_done` · `chot_finish_tre`.
+const gioNgan = (v) => (v ? new Date(v).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '');
+function ChotFinishChip({ r }) {
+  if (!r.han_chot_finish) return null;
+  const [nhan, mau] = r.da_done
+    ? [r.chot_finish_tre ? 'DONE trễ hạn' : 'DONE đúng hạn', r.chot_finish_tre ? 'text-danger' : 'text-emerald-700 dark:text-emerald-300']
+    : [r.chot_finish_tre ? 'Quá hạn DONE' : 'Chờ DONE', r.chot_finish_tre ? 'text-danger' : 'text-amber-700 dark:text-amber-300'];
+  return (
+    <div className={`mt-1 whitespace-nowrap text-[10px] font-semibold ${mau}`}
+      title={`Chốt Finish: finish ${gioNgan(r.tg_finish)} → hạn DONE ${gioNgan(r.han_chot_finish)} (8 giờ hành chánh)${r.tg_done ? ` · DONE ${gioNgan(r.tg_done)}` : ''}`}>
+      {nhan} · hạn {gioNgan(r.han_chot_finish)}
+    </div>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DANH SÁCH FINISH — khuôn tờ Excel xưởng "DANH SÁCH FINISH NGÀY …", 1 dòng / PHẦN IN (code phần); khối MỤC TIÊU (phần
@@ -44,6 +61,9 @@ function OChu({ v, rong = '12rem' }) {
 
 // Ô số của bảng: 0 (hoặc trống) ghi "-" cho dễ nhìn (17/12/2026, người dùng yêu cầu).
 const soG = (v) => (Number(v) ? fmtNum(v) : '-');
+
+const HIEN_DAU = 150;  // số dòng vẽ ngay
+const HIEN_THEM = 300; // số dòng vẽ thêm mỗi nhịp
 
 // Số có dấu: âm tô đỏ (chênh lệch thiếu so với PO / trễ hạn).
 function SoAm({ v }) {
@@ -112,7 +132,11 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   // 1 ô chọn KHOẢNG ngày (cùng component Hồ sơ kỹ thuật): bấm ngày đầu → ngày cuối; bấm 1 ngày 2 lần = đúng ngày đó.
   // ⚠ Giữ NGUYÊN giá trị ô trả về (`to` rỗng khi mới bấm ngày đầu) — tự điền `to = from` ngay là ô coi như đã
   //   chọn xong và lần bấm thứ hai sẽ mở khoảng MỚI, không bao giờ chọn được khoảng. Truy vấn thì tạm lấy 1 ngày.
-  const [range, setRange] = useState(() => { const t = ngayLocalISO(new Date()); return { from: t, to: t }; });
+  // Chưa finish MỚI VÀO = TẤT CẢ (ô ngày trống — 21/12/2026, người dùng); Đã finish mới vào = hôm nay.
+  const [range, setRange] = useState(() => {
+    if (nguon === 'SX' && chiCheDo === 'CHUA') return { from: '', to: '' };
+    const t = ngayLocalISO(new Date()); return { from: t, to: t };
+  });
   // "Xóa" ô ngày: Chưa finish ⇒ TẤT CẢ phần in đã xác nhận chạy mà chưa finish (17/12/2026); Đã finish ⇒ về hôm nay.
   const doiNgay = (v) => {
     if (v?.from) setRange(v);
@@ -172,6 +196,17 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     [truocLocChot, chua, locChot]);
   const viewItems = useMemo(() => truocChip.filter((r) => khopChip(r, chip)), [truocChip, chip]);
   const counts = useMemo(() => demChipFinish(truocChip), [truocChip]);
+  // HIỆN DẦN (21/12/2026 — "Tất cả" chưa finish ~3.800 dòng × 25 cột ⇒ vẽ 1 lần là đứng trình duyệt): vẽ ngay `HIEN_DAU` dòng,
+  //   sau đó mỗi nhịp thêm `HIEN_THEM` dòng tới hết. Số tổng / chip / Excel vẫn tính trên đủ `viewItems`.
+  const [soHien, setSoHien] = useState(HIEN_DAU);
+  // Về lại từ đầu khi ĐỔI bộ lọc / ngày; tải lại ngầm (socket) thì giữ số dòng đang hiện (không nháy bảng).
+  useEffect(() => { setSoHien(HIEN_DAU); }, [q, filters, chip, locChot, chiChuyen, conLoi, tuNgay, denNgay, tatCa, cheDo]);
+  useEffect(() => {
+    if (soHien >= viewItems.length) return undefined;
+    const t = setTimeout(() => setSoHien((n) => n + HIEN_THEM), 80);
+    return () => clearTimeout(t);
+  }, [soHien, viewItems.length]);
+  const dongVe = useMemo(() => viewItems.slice(0, soHien), [viewItems, soHien]);
   const mucTieu = useMemo(() => tongHop(quaLoc(mucTieuGoc).filter((r) => khopChip(r, chip))), [quaLoc, mucTieuGoc, chip]);
   const ketQua = useMemo(() => tongHop(chua ? viewItems : viewItems.filter((r) => r.ngay === ngayTieuDe)),
     [viewItems, ngayTieuDe, chua]);
@@ -196,9 +231,14 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   const xuatExcel = async () => {
     setDangXuat(true);
     try {
-      const r = viewItems.length <= 25
-        ? await postFinishTheoPhan(viewItems.map((x) => x.phan_in_id))
-        : await getFinishTheoPhan({ tuNgay, denNgay, heThong: heThong ? 1 : undefined, cheDo, tatCa: tatCa ? 1 : undefined });
+      const [r, mt] = await Promise.all([
+        viewItems.length <= 25
+          ? postFinishTheoPhan(viewItems.map((x) => x.phan_in_id))
+          : getFinishTheoPhan({ tuNgay, denNgay, heThong: heThong ? 1 : undefined, cheDo, tatCa: tatCa ? 1 : undefined }),
+        getFinishMucTieu(ngayTieuDe),
+      ]);
+      // Sheet "Mục tiêu finish": cùng ô tìm / bộ lọc / chip với khối MỤC TIÊU trên màn.
+      const mtItems = quaLoc(mt.data?.items || []).filter((x) => khopChip(x, chip));
       const khu = chip ? ` ${nhanChip(chip).toUpperCase()}` : '';
       const khoang = tuNgay === denNgay ? fmtDMY(denNgay) : `${fmtDMY(tuNgay)} - ${fmtDMY(denNgay)}`;
       await exportFinishPhanExcel(viewItems, r.data || [], {
@@ -207,6 +247,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           : `DANH SÁCH FINISH${khu} ${khoang}`,
         mucTieu, nhanKetQua: chua ? 'CHƯA FINISH' : 'KẾT QUẢ FINISH',
         fileName: chua ? 'danh-sach-chua-finish' : 'danh-sach-finish', ngay: tatCa ? `tat-ca-${denNgay}` : denNgay,
+        mucTieuDs: { items: mtItems, theoPhan: mt.data?.theo_phan || [], tieuDe: `MỤC TIÊU FINISH${khu} ${fmtDMY(ngayTieuDe)} (hạn giao ${fmtDMY(ngayTieuDe)})` },
       });
     } catch (e) {
       show(e.message || 'Xuất Excel thất bại', 'error');
@@ -341,6 +382,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           {oTim}
           <div className="flex shrink-0 items-center gap-2">
             <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
+            {chua && <NutSuaTreHan />}
             {nutExcel}
           </div>
         </div>
@@ -360,7 +402,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
         {oTim}
         <FilterToggle open={moLoc} count={soLoc} onClick={() => setMoLoc((v) => !v)} />
         {oTich}
-        <div className="ml-auto flex items-center gap-2">{nutExcel}</div>
+        <div className="ml-auto flex items-center gap-2">{chua && <NutSuaTreHan />}{nutExcel}</div>
       </div>
       {boLoc}
       {/* HÀNG 2 — khối tổng như tờ giấy, 1 hàng ngang */}
@@ -377,7 +419,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
       {dauTrang}
 
       {/* VÙNG CUỘN DUY NHẤT (`min-h-0` bắt buộc — xem Danh sách release) */}
-      <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
+      <div className={`${trang ? BANG_TRANG : BANG_MODAL} overflow-auto rounded-control border border-line`}>
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-surface-muted">
             <tr className="border-b border-line">
@@ -413,7 +455,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
                       : laSx ? 'Chưa có phần in nào finish (tích tem giao đủ điều kiện) trong khoảng ngày này'
                         : 'Chưa có phần in nào được OQC cho qua giao trong khoảng ngày này'}
               </td></tr>
-            ) : viewItems.map((r, i) => (
+            ) : dongVe.map((r, i) => (
               <tr key={r.phan_in_id} onClick={laSx ? () => setXemDot(r) : undefined}
                 title={laSx ? 'Bấm để xem chi tiết finish theo đợt vải' : undefined}
                 className={`border-t border-line/60 hover:bg-surface-muted/50 ${laSx ? 'cursor-pointer' : ''}`}>
@@ -440,10 +482,13 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
                         <DieuKienFinishChips r={r} />
                         <MoDieuKienBadge r={r} />
                       </div>
-                    ) : <LoaiFinishBadge r={r} />}
+                    ) : <><LoaiFinishBadge r={r} /><ChotFinishChip r={r} /></>}
                   </td>
                 )}
-                <td className={td}><OChu v={r.ten_khach_hang} rong="6rem" /></td>
+                <td className={td}>
+                  <OChu v={r.ten_khach_hang} rong="6rem" />
+                  {r.nha_gia_cong && <div className="text-[11px] text-ink-soft" title="Nhà gia công">NGC {r.nha_gia_cong}</div>}
+                </td>
                 <td className={td}><OChu v={r.ma_don_hang} rong="9rem" /></td>
                 <td className={td}>
                   <OChu v={r.ma_hang} rong="13rem" />
@@ -480,6 +525,11 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
             ))}
           </tbody>
         </table>
+        {!loading && soHien < viewItems.length && (
+          <div className="sticky left-0 px-3 py-2 text-center text-xs text-ink-soft">
+            Đang hiện {fmtNum(Math.min(soHien, viewItems.length))}/{fmtNum(viewItems.length)} dòng…
+          </div>
+        )}
       </div>
 
       <HuyLyDoModal muc={dongChuyen} onClose={() => setDongChuyen(null)} onXacNhan={xacNhanChuyen}
@@ -508,8 +558,8 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   // `trang` = vẽ thẳng trong trang (Sản xuất › Danh sách chưa finish · Finish › Danh sách đã finish) thay vì modal.
   if (trang) {
     return (
-      // Cao = màn − thanh trên (72) − hàng breadcrumb + dải Theo dõi − lề trên/dưới (~176 px) ⇒ chỉ bảng cuộn.
-      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-card border border-line bg-surface px-3 py-3 md:h-[calc(100dvh-176px)] sm:px-4">
+      // Khung cao TỰ NHIÊN, vùng cuộn của bảng cố định ~1 màn (`BANG_TRANG`) — mở bộ lọc thì trang dài ra, bảng không co (21/12/2026).
+      <div className="rounded-card border border-line bg-surface px-3 py-3 sm:px-4">
         {noiDung}
       </div>
     );
