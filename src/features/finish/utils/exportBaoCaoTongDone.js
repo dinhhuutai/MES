@@ -4,6 +4,7 @@
 import { sheetTheoDoi, sheetTon, sheetBang, luuFile, cotCap } from './exportBaoCaoTongFinish';
 import { ngayDMY, canhBaoHan } from './baoCaoTongFinish';
 import { NHOM_DONE, TRAM_DONE, trangThaiDone } from './baoCaoTongDone';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 // Cột sheet chi tiết = thứ tự mẫu "CHI TIẾT – DANH SÁCH ĐIỀU PHỐI" (Phần in tách code phần + 4 thuộc tính) + trạng thái DONE.
 export const COT_CHI_TIET_DONE = [
@@ -38,7 +39,7 @@ const CAP_DONE = { nhan: 'DONE', nhanSl: 'SL đã giao', nhanHan: 'Hạn Done De
 export default async function exportBaoCaoTongDone({
   tu, den, homNay, cheDo, theoTo, theoKh, tenToKh, ton, nhanTon, chiTiet, theoMa = [], theoDon = [], moTaLoc,
 }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ky = tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`;
   const khoang = cheDo === 'trong_ky' ? `Theo ngày chọn: hạn DONE delivery trong ${ky}`

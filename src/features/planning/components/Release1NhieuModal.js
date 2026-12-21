@@ -3,7 +3,6 @@ import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
 import Spinner from '../../../components/common/Spinner';
 import Icon from '../../../components/common/Icon';
-import TimeSelect from '../../../components/common/TimeSelect';
 import NgayInput from '../../../components/common/NgayInput';
 import NhieuNguoiSelect from '../../../components/common/NhieuNguoiSelect';
 import { Input } from '../../../components/common/controls';
@@ -11,7 +10,7 @@ import { createRelease1 } from '../../../services/planningService';
 import { fmtNum } from '../../../utils/format';
 import { laEp, nhanCongDoan, epChoLapSau } from '../../../utils/luongSanXuat';
 import { chuanDinhMuc } from './DinhMucField';
-import { ChonChuyen } from './SuaKeHoachNhieuModal';
+import { ChonChuyen, OGio, MauKichVai } from './SuaKeHoachNhieuModal';
 import { laChuyenGiaCong } from '../utils/chuyenGiaCong';
 import { gomDotCungCodePhan, dotIdsCuaDong } from '../utils/gomDotRelease1';
 import { mkTs } from '../../system/components/QuanTriToanCanh';
@@ -133,11 +132,12 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
         Đợt chưa Ready lưu <b className="text-ink">Kế hoạch tạm</b>; chuyền gia công vào thẳng Kế hoạch › Gia công.
       </p>
       <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
-        <table className={`w-full min-w-[1500px] border-collapse text-sm ${gon}`}>
+        <table className={`w-full min-w-[1620px] border-collapse text-sm ${gon}`}>
           <thead className="sticky top-0 z-10 bg-surface">
             <tr className="bg-surface-muted">
               <th className={th}>#</th>
               <th className={th}>Phần in</th>
+              <th className={th}>Màu vải · Kích vải</th>
               <th className={th}>Khách · Đơn · NGC</th>
               <th className={`${th} text-right`}>Còn release</th>
               <th className={`${th} text-right`}>SL release</th>
@@ -152,14 +152,14 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
               <th className={th} aria-label="Bỏ dòng" />
             </tr>
             <tr className="bg-primary-wash/60">
-              <td className={`${td} text-xs font-semibold text-primary`} colSpan={5}>Nhập chung — áp cho mọi dòng</td>
+              <td className={`${td} text-xs font-semibold text-primary`} colSpan={6}>Nhập chung — áp cho mọi dòng</td>
               <td className={td}><ChonChuyen chuyen={chuyen} value={chung.chuyenId} trong="— chọn chung —" onChange={(v) => datChung('chuyenId', v)} /></td>
               <td className={td}>
                 <NgayInput value={chung.ngay} onChange={(e) => datChung('ngay', e.target.value)}
                   className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
               </td>
-              <td className={td}><TimeSelect value={chung.gioBd} onChange={(v) => datChung('gioBd', v)} minuteStep={5} /></td>
-              <td className={td}><TimeSelect value={chung.gioKt} onChange={(v) => datChung('gioKt', v)} minuteStep={5} /></td>
+              <td className={td}><OGio value={chung.gioBd} onChange={(v) => datChung('gioBd', v)} /></td>
+              <td className={td}><OGio value={chung.gioKt} onChange={(v) => datChung('gioKt', v)} /></td>
               <td className={`${td} min-w-[14rem]`}>
                 <NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." />
               </td>
@@ -180,7 +180,7 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
           </thead>
           <tbody>
             {dong.length === 0 ? (
-              <tr><td colSpan={14} className="px-3 py-8 text-center text-ink-soft">Chưa chọn đợt vải nào.</td></tr>
+              <tr><td colSpan={15} className="px-3 py-8 text-center text-ink-soft">Chưa chọn đợt vải nào.</td></tr>
             ) : dong.map((r, i) => {
               const g = r.g;
               const dots = g._dots || [g];
@@ -196,9 +196,12 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                   <td className={td}>
                     <div className="max-w-[15rem] whitespace-normal break-words text-xs">
                       <div className="font-medium text-ink">{g.ma_phan}{cd ? <span className="ml-1 text-orange-700 dark:text-orange-300">· {cd}</span> : null}</div>
-                      <div className="text-ink-soft">{g.mau_vai}{dots.length > 1 ? ` · ${dots.length} đợt` : ''}{!g.qc_done ? ' · chờ Ready ⇒ KH tạm' : ''}</div>
+                      {(dots.length > 1 || !g.qc_done) && (
+                        <div className="text-ink-soft">{[dots.length > 1 ? `${dots.length} đợt` : '', !g.qc_done ? 'chờ Ready ⇒ KH tạm' : ''].filter(Boolean).join(' · ')}</div>
+                      )}
                     </div>
                   </td>
+                  <td className={td}><MauKichVai rows={dots} /></td>
                   <td className={td}>
                     <div className="max-w-[12rem] whitespace-normal break-words text-xs">
                       <div className="text-ink">{[g.ten_khach_hang, g.ma_don_hang].filter(Boolean).join(' · ')}</div>
@@ -219,8 +222,8 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                         className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
                     </div>
                   </td>
-                  <td className={td}><div className={vien('gioBd')}><TimeSelect value={r.f.gioBd} onChange={(v) => !khoa && datO(r.key, 'gioBd', v)} minuteStep={5} /></div></td>
-                  <td className={td}><div className={vien('gioKt')}><TimeSelect value={r.f.gioKt} onChange={(v) => !khoa && datO(r.key, 'gioKt', v)} minuteStep={5} /></div></td>
+                  <td className={td}><div className={vien('gioBd')}><OGio value={r.f.gioBd} onChange={(v) => !khoa && datO(r.key, 'gioBd', v)} /></div></td>
+                  <td className={td}><div className={vien('gioKt')}><OGio value={r.f.gioKt} onChange={(v) => !khoa && datO(r.key, 'gioKt', v)} /></div></td>
                   <td className={`${td} min-w-[14rem]`}>
                     <div className={vien('thoIn')}>
                       <NhieuNguoiSelect value={r.f.thoIn} onChange={(v) => !khoa && datO(r.key, 'thoIn', v)} options={users} placeholder="Thợ in..." />

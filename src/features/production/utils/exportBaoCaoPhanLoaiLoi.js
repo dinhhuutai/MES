@@ -3,6 +3,7 @@
 //     Sửa + Hủy · % S+H) + 3 dòng cuối Tổng lỗi · % lỗi · SL kiểm (ô SL kiểm gộp 2 cột Sửa/Hủy như tờ mẫu).
 //   · "Chi tiết": 1 dòng / (tem × mã lỗi) — đúng danh sách đang lọc trên trang.
 // Ghi SỐ THẬT + numFmt. `exceljs` LAZY import. Ma trận dựng bằng CHÍNH hàm của trang (`maTranPhanLoaiLoi.dungMaTran`).
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const XANH = 'FF0058BE';
 const XAM = 'FFF2F2F2';
@@ -23,7 +24,7 @@ function oTieuDe(cell, value, nen = XANH, chu = 'FFFFFFFF') {
 }
 
 export default async function exportBaoCaoPhanLoaiLoi(data, { maTran, chiTiet = [], moTaLoc = '' } = {}) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const khoang = data.tu_ngay === data.den_ngay
     ? `Ngày SX ${ngayVN(data.tu_ngay)}` : `Ngày SX ${ngayVN(data.tu_ngay)} → ${ngayVN(data.den_ngay)}`;

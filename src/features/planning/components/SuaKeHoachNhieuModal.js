@@ -78,6 +78,23 @@ function loiDong(r, chuyen) {
   return '';
 }
 
+// Ô giờ trong bảng ngang (2 modal nhiều dòng): 2 select giờ / phút cố định bề rộng — không thì cột bị bảng co lại, chữ giờ bị che.
+export function OGio(props) {
+  return <div className="w-max [&_select]:!w-[5rem] [&_select]:shrink-0"><TimeSelect minuteStep={5} {...props} /></div>;
+}
+
+// Màu vải · kích vải (gom không trùng — lệnh nhiều đợt cùng phần in lặp lại).
+export function MauKichVai({ rows }) {
+  const ds = (k) => [...new Set((rows || []).map((x) => x?.[k]).filter(Boolean))].join(', ');
+  const mau = ds('mau_vai'); const kich = ds('kich_vai');
+  return (
+    <div className="max-w-[12rem] whitespace-normal break-words text-xs">
+      <div className="text-ink">{mau || '—'}</div>
+      {kich && <div className="text-ink-soft">{kich}</div>}
+    </div>
+  );
+}
+
 /**
  * @param {Array} lenhs [{ lenh_id, ma_lenh_san_xuat, lenh_trang_thai, rows: [dòng Danh sách release của lệnh] }]
  * @param {Function} onDone (ids lệnh đã lưu) — nơi gọi tải lại danh sách.
@@ -203,12 +220,13 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
-        <table className={`w-full min-w-[1320px] border-collapse text-sm ${gon}`}>
+        <table className={`w-full min-w-[1440px] border-collapse text-sm ${gon}`}>
           <thead className="sticky top-0 z-10 bg-surface">
             <tr className="bg-surface-muted">
               <th className={th}>#</th>
               <th className={th}>Lệnh</th>
               <th className={th}>Phần in</th>
+              <th className={th}>Màu vải · Kích vải</th>
               <th className={th}>Chuyền KH</th>
               <th className={th}>Ngày KH</th>
               <th className={th}>Giờ BĐ</th>
@@ -220,7 +238,7 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
               <th className={th} aria-label="Bỏ dòng" />
             </tr>
             <tr className="bg-primary-wash/60">
-              <td className={`${td} text-xs font-semibold text-primary`} colSpan={3}>
+              <td className={`${td} text-xs font-semibold text-primary`} colSpan={4}>
                 Nhập chung — áp cho mọi dòng
               </td>
               <td className={td}><ChonChuyen chuyen={chuyen} value={chung.chuyenId} trong="— không đổi —" onChange={(v) => datChung('chuyenId', v)} /></td>
@@ -228,8 +246,8 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
                 <NgayInput value={chung.ngay} onChange={(e) => datChung('ngay', e.target.value)}
                   className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
               </td>
-              <td className={td}><TimeSelect value={chung.gioBd} onChange={(v) => datChung('gioBd', v)} minuteStep={5} /></td>
-              <td className={td}><TimeSelect value={chung.gioKt} onChange={(v) => datChung('gioKt', v)} minuteStep={5} /></td>
+              <td className={td}><OGio value={chung.gioBd} onChange={(v) => datChung('gioBd', v)} /></td>
+              <td className={td}><OGio value={chung.gioKt} onChange={(v) => datChung('gioKt', v)} /></td>
               <td className={`${td} text-right text-xs text-ink-soft`}>—</td>
               <td className={`${td} min-w-[14rem]`}>
                 <NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." />
@@ -243,7 +261,7 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
           </thead>
           <tbody>
             {dong.length === 0 ? (
-              <tr><td colSpan={12} className="px-3 py-8 text-center text-ink-soft">Chưa chọn lệnh nào.</td></tr>
+              <tr><td colSpan={13} className="px-3 py-8 text-center text-ink-soft">Chưa chọn lệnh nào.</td></tr>
             ) : dong.map((r, i) => {
               const doi = oDoi(r);
               const loi = sua(r) && doi.length ? loiDong(r, chuyen) : '';
@@ -265,6 +283,7 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
                       <div className="text-ink-soft">{[dau.ten_khach_hang, dau.ma_don_hang].filter(Boolean).join(' · ')}</div>
                     </div>
                   </td>
+                  <td className={td}><MauKichVai rows={r.rows} /></td>
                   {r.tai || r.loiTai ? (
                     <td className={td} colSpan={7}>
                       {r.tai ? <span className="inline-flex items-center gap-2 text-xs text-ink-soft"><Spinner size={14} />Đang tải kế hoạch…</span>
@@ -279,8 +298,8 @@ export default function SuaKeHoachNhieuModal({ open, onClose, lenhs, show, onDon
                             className="h-9 w-[8.5rem] rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none" />
                         </div>
                       </td>
-                      <td className={td}><div className={vien('gioBd')}><TimeSelect value={r.f.gioBd} onChange={(v) => !khoa && datO(r.id, 'gioBd', v)} minuteStep={5} /></div></td>
-                      <td className={td}><div className={vien('gioKt')}><TimeSelect value={r.f.gioKt} onChange={(v) => !khoa && datO(r.id, 'gioKt', v)} minuteStep={5} /></div></td>
+                      <td className={td}><div className={vien('gioBd')}><OGio value={r.f.gioBd} onChange={(v) => !khoa && datO(r.id, 'gioBd', v)} /></div></td>
+                      <td className={td}><div className={vien('gioKt')}><OGio value={r.f.gioKt} onChange={(v) => !khoa && datO(r.id, 'gioKt', v)} /></div></td>
                       <td className={`${td} text-right`}>
                         {dots.length === 1 ? (
                           <div className={vien('sl')}>

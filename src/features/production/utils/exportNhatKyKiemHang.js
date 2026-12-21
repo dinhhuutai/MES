@@ -8,6 +8,7 @@
 // Ghi SỐ THẬT (ô 0 để trống như tờ ERP) + numFmt. `exceljs` LAZY import.
 import { COT_SO, CHIEU_NK, gomNhatKy, tongNhatKy } from './gomNhatKyKiemHang';
 import { themSheetNhatKyErp } from './sheetNhatKyErp';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const VANG = 'FFFFFF00';
 const den = { style: 'thin', color: { argb: 'FF000000' } };
@@ -223,7 +224,7 @@ function sheetTong(wb, rows, chieu, { tu, den: denNgay, moTa }) {
 }
 
 export default async function exportNhatKyKiemHang({ tu, den: denNgay, rows, moTa = '' }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ds = rows || [];
   themSheetNhatKyErp(wb, ds, { tu, den: denNgay, moTa }); // sheet ĐẦU: đúng mẫu tờ ERP (43 cột + SLĐH · SL ĐÃ IN)

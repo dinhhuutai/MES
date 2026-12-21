@@ -1,6 +1,7 @@
 // Xuất Excel BÁO CÁO TỔNG FINISH (mig 140) — 6 sheet: 4 khối trên trang + "Finish theo mã" / "Finish theo đơn" (mẫu "BẢNG THEO DÕI FINISH TỔNG"):
 //   "Theo tổ" · "Theo khách hàng" (theo tổ đang chọn) · "Tồn ở các trạm" (theo chiều đang xem) · "Chi tiết finish" (đúng
 //   danh sách đang lọc, gồm 3 cột điều phối). Ghi SỐ THẬT + numFmt. `exceljs` LAZY import. Khuôn trình bày = exportBaoCaoSuaHang.
+import { taiExcelJs } from '../../../utils/excelJs';
 import {
   TRAM, NHOM_FINISH, COT_SO_CT, ngayDMY, canhBaoHan, hanUuTien, trangThaiFinish,
 } from './baoCaoTongFinish';
@@ -180,7 +181,7 @@ const CAP_FINISH = { nhan: 'finish', nhanSl: 'SL giao qua kho', nhanHan: 'Hạn 
 export default async function exportBaoCaoTongFinish({
   tu, den, homNay, cheDo, theoTo, theoKh, tenToKh, tram, nhanTram, chiTiet, theoMa = [], theoDon = [], moTaLoc,
 }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ky = tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`;
   const khoang = cheDo === 'trong_ky' ? `Theo ngày chọn: hạn finish trong ${ky}`

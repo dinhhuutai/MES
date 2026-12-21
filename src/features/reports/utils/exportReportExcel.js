@@ -2,6 +2,7 @@
 // + bề rộng cột + cố định hàng/cột + định dạng cơ bản. Lazy import exceljs để không phình bundle chính.
 import { cellKey, parseKey, buildDsMap, colW, COL_W } from '../components/ReportGrid';
 import { giaTriO } from './reportCells';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const THIN = { style: 'thin', color: { argb: 'FFD0D5DD' } };
 const ALL_THIN = { top: THIN, left: THIN, bottom: THIN, right: THIN };
@@ -9,7 +10,7 @@ const ALIGN = { left: 'left', center: 'center', right: 'right' };
 
 // content: { so_cot, so_hang, o, merges, dinh_dang, ket_qua, danh_sach, cot_w, hang_h, dong_bang, ten_bao_cao, ma_bao_cao }
 export default async function exportReportExcel(content, fileName) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(content.ten_bao_cao?.slice(0, 28) || 'Báo cáo');
   const soCot = content.so_cot || 8;

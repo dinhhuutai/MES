@@ -19,6 +19,7 @@ import { chuanMaChuyen } from '../../../utils/maChuyen';
 import { ngayLocalISO } from '../../../utils/format';
 import { nhanKhuChuyen } from '../../../utils/khuChuyen';
 import themSheetTongHop from './sheetTongHopTon';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const so = (v) => (v == null || v === '' ? null : Number(v));
 const soKhac0 = (v) => { const n = so(v); return n ? n : null; };
@@ -113,7 +114,7 @@ const FMT = { so: '#,##0', so2: '#,##0.00', ngay: 'dd/mm/yyyy', gio: 'dd/mm/yyyy
  *   lấy ngày CT sớm / muộn nhất của danh sách; tem chưa có ngày CT ⇒ ngày in tem).
  */
 export default async function exportPhieuChuaKiem(rows, { tuNgay, denNgay, tuGio, denGio, gioDuKien }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const gdk = gioDuKien instanceof Date && !Number.isNaN(gioDuKien.getTime()) ? gioDuKien : new Date();
   const ds = [...(rows || [])].sort((a, b) => (canThao(b, gdk) - canThao(a, gdk))
     || ((a.tg_kt_phoi ? new Date(a.tg_kt_phoi).getTime() : Infinity) - (b.tg_kt_phoi ? new Date(b.tg_kt_phoi).getTime() : Infinity))

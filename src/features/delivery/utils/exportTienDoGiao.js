@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { KET_QUA, KY, gomKy, lyDoChuaXong, ngayVN, tiLe } from './tienDoGiao';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 export const COT_CHI_TIET = [
   { k: 'ket_qua', ten: 'Kết quả', w: 18, val: (r) => KET_QUA[r.ket_qua]?.ten || r.ket_qua },
@@ -39,7 +40,7 @@ function bang(ws, hdr, rows) {
 }
 
 export default async function exportTienDoGiao(items, { ky, tuNgay, denNgay }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const tenKy = KY.find((x) => x.v === ky)?.label || '';
 

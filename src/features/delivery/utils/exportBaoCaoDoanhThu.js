@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { COT_DT, COT_VANG, hangNhom, tongDoanhThu } from './baoCaoDoanhThu';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const THANG = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // 'YYYY-MM-DD' ⇒ "01 Dec 2026 00:00:00" như tờ mẫu.
@@ -18,7 +19,7 @@ const ngayMau = (iso) => {
  * @param {{cheDo: string, tuNgay?: string, denNgay?: string}} opts
  */
 export default async function exportBaoCaoDoanhThu(rows, { cheDo, tuNgay = '', denNgay = '' } = {}) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('BaoCaoDoanhThu', { views: [{ state: 'frozen', ySplit: 8 }] });
   ws.columns = COT_DT.map((c) => ({ width: c.w }));

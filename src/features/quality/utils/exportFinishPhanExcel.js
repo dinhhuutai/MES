@@ -11,6 +11,7 @@
 //   kho rồi ngày giao"): các phần in MỤC TIÊU của ngày tiêu đề (BE `GET /finish/muc-tieu`), cùng bộ cột + cột NGÀY GIAO sau NHẬP KHO;
 //   TRẠNG THÁI = FINISH / CHƯA FINISH của từng phần in.
 import { KIEU_FINISH } from './danhSachFinish';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const so = (v) => Number(v) || 0;
 const SO = '#,##0;-#,##0;"-"';
@@ -221,7 +222,7 @@ function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
 export default async function exportFinishPhanExcel(items, theoPhan, {
   tieuDe = 'DANH SÁCH FINISH', mucTieu = null, nhanKetQua = 'KẾT QUẢ FINISH', fileName = 'danh-sach-finish', ngay = '', mucTieuDs = null,
 } = {}) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const theoId = new Map((theoPhan || []).map((p) => [String(p.phan_in_id), p]));
   const rows = (items || []).map((f) => dongPhanIn(f, theoId.get(String(f.phan_in_id))));
 

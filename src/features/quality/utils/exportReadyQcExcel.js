@@ -4,6 +4,7 @@
 import { khuonRequired, mucRequired, filmHien, soMucKtCan } from '../../technical-ready/constants';
 import slDongReady from '../../technical-ready/utils/slDongReady';
 import { nhanPhim } from '../../technical-ready/components/PhimCuMoi';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const pad = (n) => String(n).padStart(2, '0');
 // Số mục PHẢI BẤM: gia công 1 (Mực) · còn lại 3 (Film + Khuôn + Mực) — xem `soMucKtCan`.
@@ -37,7 +38,7 @@ const COLS = [
 ];
 
 export default async function exportReadyQcExcel(rows, fileName = 'qc-ready') {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('QC READY');
   ws.columns = COLS.map((c) => ({ width: c.w }));

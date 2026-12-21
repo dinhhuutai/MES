@@ -6,6 +6,7 @@
 // Ghi SỐ THẬT + numFmt (cộng/lọc tiếp được). `exceljs` LAZY import. Khuôn trình bày = `exportBaoCaoKiemHang`.
 
 import sheetNhatKyKiemHangSua from './sheetNhatKyKiemHangSua';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const XANH = 'FF0058BE';
 const vien = { style: 'thin', color: { argb: 'FFD0D5DD' } };
@@ -109,7 +110,7 @@ const cotTem = (them) => [
 // `bangChieu` (11/10/2026, tùy chọn) = bảng tổng hợp theo chiều đang xem ⇒ thêm 1 sheet "Theo <chiều>":
 //   { ten, cot: [{ l, get }] (cột thông tin bên trái đang hiện), rows, tong }.
 export default async function exportBaoCaoSuaHang(data, { tems, luot, moTaLoc = '', bangChieu = null, nhatKy = null } = {}) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const khoang = data.tu_ngay === data.den_ngay
     ? `Ngày SX ${ngayVN(data.tu_ngay)}` : `Ngày SX ${ngayVN(data.tu_ngay)} → ${ngayVN(data.den_ngay)}`;

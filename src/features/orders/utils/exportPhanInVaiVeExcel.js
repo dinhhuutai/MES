@@ -4,6 +4,7 @@
 // Lazy import exceljs để không phình bundle chính.
 import { ngayLocalISO } from '../../../utils/format';
 import { nhanCongDoan } from '../../../utils/luongSanXuat';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const HEADERS = [
   'STT', 'Khách hàng', 'Đơn hàng', 'Mã hàng', 'Màu vải', 'Kích vải', 'Kích phim', 'SL đơn hàng',
@@ -24,7 +25,7 @@ const fmtDateTime = (d) => { if (!d) return ''; const x = new Date(d); return Nu
 const ttOqc = (v) => (v === 'DAT' ? 'Đạt' : v === 'KHONG_DAT' ? 'Không đạt' : '');
 
 export default async function exportPhanInVaiVeExcel(rows, fileName = 'danh-sach-phan-in-vai-ve', mode = 'chi_tiet') {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Phần in vải về');
   ws.columns = WIDTHS.map((w) => ({ width: w }));

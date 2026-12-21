@@ -1,6 +1,7 @@
 // Xuất Excel trang Theo dõi PO — đúng khuôn tờ xưởng: tiêu đề 3 tầng gộp ô, dòng dữ liệu + dòng cộng như bảng trên trang.
 // Cột / luật gộp lấy từ `bangPo` (không tính lại). Ghi số thật + numFmt; ô hợp nhất theo đợt gộp dọc nên cộng cột không bị đôi.
 import { cotPo, dungTieuDe, giaTri, chuCo, mucPo, dongPo, dongTongPo } from './bangPo';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const den = { style: 'thin', color: { argb: 'FF000000' } };
 const VIEN = { top: den, left: den, bottom: den, right: den };
@@ -47,7 +48,7 @@ function gopNhanh(ws, ds) {
 }
 
 export default async function exportTheoDoiPo({ rows, cheDo, coDot, moTa = '' }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const chiTiet = cheDo === 'CHI_TIET';
   const cols = cotPo(cheDo, coDot);

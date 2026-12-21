@@ -1,5 +1,6 @@
 // Xuất 1 form ra file Excel (.xlsx) có ô gộp + viền để người dùng chỉnh sửa bố cục.
 // Lazy import exceljs để không phình bundle chính (chỉ tải khi bấm Xuất Excel).
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const THIN = { style: 'thin', color: { argb: 'FF000000' } };
 const ALL_THIN = { top: THIN, left: THIN, bottom: THIN, right: THIN };
@@ -48,7 +49,7 @@ function writeGridSheet(ws, tem, sizeNote) {
 }
 
 export default async function exportFormExcel(form) {
-  const ExcelJS = (await import('exceljs')).default;
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   wb.creator = 'THLA MES';
   wb.created = new Date();

@@ -5,6 +5,7 @@
 import { khuonRequired, mucRequired, filmHien, soMucKtCan } from '../constants';
 import slDongReady from './slDongReady';
 import { nhanPhim } from '../components/PhimCuMoi';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const pad = (n) => String(n).padStart(2, '0');
 // Số mục PHẢI BẤM: gia công 1 (Mực) · còn lại 3 (Film + Khuôn + Mực) — xem `soMucKtCan`.
@@ -64,7 +65,7 @@ const COLS = [
 ];
 
 export default async function exportReadyExcel(rows, fileName = 'chuan-bi-ky-thuat-ready') {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('READY');
   ws.columns = COLS.map((c) => ({ width: c.w }));

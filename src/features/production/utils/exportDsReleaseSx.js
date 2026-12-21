@@ -6,6 +6,7 @@
 //   · 25/11/2026 (người dùng gửi mẫu): đầu tờ release thêm 4 ô VÀNG cạnh "TỔNG SL IN" — IN SL · IN BS · CTY · KH (trên các cột
 //     Vải hư · Vải thiếu · DM+TEST · TỔNG) + sheet thứ 2 "Tổng theo chuyền" (`tongTheoChuyen` — Tổng SL Release · Release SL ·
 //     Release BS · Tổng in · In SL · Tổng in BS · BS do cty · BS do KH, dòng Tổng cộng).
+import { taiExcelJs } from '../../../utils/excelJs';
 import {
   COT_DS_RELEASE_SX, COT_NHAT_KY_IN, COT_TONG_CHUYEN, tieuDeNhom, tongDsRelease, dongTongNhatKy, dongTongDsRelease, tongTheoChuyen, kiemTraInBs,
 } from './dsReleaseSx';
@@ -18,7 +19,7 @@ const ngayHien = (iso) => String(iso || '').split('-').reverse().join('/');
 
 // `nguon` (02/12/2026) = mọi dòng đã tải của modal ⇒ đếm Đơn / Mã / Phần "có in" theo lệnh (xem `tongDsRelease`).
 export default async function exportDsReleaseSx(rows, { tieuDe, ngay, denNgay, cheDo = 'RELEASE', nguon = rows }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const nhatKy = cheDo === 'NHAT_KY';
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(nhatKy ? 'Nhật ký in' : 'Danh sách release');

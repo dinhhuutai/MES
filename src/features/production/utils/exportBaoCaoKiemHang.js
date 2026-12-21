@@ -3,6 +3,7 @@
 //     SL chưa đạt · %Chưa đạt · SL sửa · %Sửa · SL hủy · %Hủy; chưa đạt = sửa + hủy) + các chuyền thụt lề + Tổng.
 //   · "Chi tiết": 1 dòng / 1 lượt KCS (đúng danh sách đang lọc trên trang).
 // Ghi SỐ THẬT + numFmt (cộng/lọc tiếp được). `exceljs` LAZY import. Khuôn trình bày = `exportBaoCaoDungChuyen`.
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const XANH = 'FF0058BE';
 const vien = { style: 'thin', color: { argb: 'FFD0D5DD' } };
@@ -67,7 +68,7 @@ const COT_SO = [
 // `bangChieu` (11/10/2026, tùy chọn) = bảng tổng hợp theo chiều đang xem trên trang ⇒ thêm 1 sheet "Theo <chiều>":
 //   { ten: 'Khách hàng' | 'Thợ in' | 'Chuyền' | 'Chi tiết phần in', laChiTietPhan, rows, tong }.
 export default async function exportBaoCaoKiemHang(data, { chiTiet, moTaLoc = '', bangChieu = null } = {}) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const khoang = data.tu_ngay === data.den_ngay
     ? `Ngày SX ${ngayVN(data.tu_ngay)}` : `Ngày SX ${ngayVN(data.tu_ngay)} → ${ngayVN(data.den_ngay)}`;

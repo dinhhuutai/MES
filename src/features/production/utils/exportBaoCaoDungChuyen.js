@@ -4,6 +4,7 @@
 // Cùng kiểu trình bày với `components/common/exportPanelExcel` (header nền #0058BE chữ trắng, viền mảnh,
 // zebra). Ghi SỐ THẬT (phút, giờ, %) + numFmt để người dùng cộng/lọc tiếp được trong Excel.
 // ⚠ `exceljs` LAZY import (bundle chính không kéo theo).
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const XANH = 'FF0058BE';
 const vien = { style: 'thin', color: { argb: 'FFD0D5DD' } };
@@ -62,7 +63,7 @@ const PHAN_TRAM = '0.0%';
 const GIO = '#,##0.00';
 
 export default async function exportBaoCaoDungChuyen(data, { moTaLoc = '' } = {}) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const khoang = data.tu_ngay === data.den_ngay
     ? `ngày SX ${ngayVN(data.tu_ngay)}` : `ngày SX ${ngayVN(data.tu_ngay)} → ${ngayVN(data.den_ngay)}`;

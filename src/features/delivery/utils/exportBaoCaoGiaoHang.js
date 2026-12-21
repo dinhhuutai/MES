@@ -21,6 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { ngayLocalISO } from '../../../utils/format';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 export const MUC_SL = [
   { max: 300, ten: '1.Rất Nhỏ <300' },
@@ -109,7 +110,7 @@ const COT = COT_BAO_CAO_GIAO_HANG;
 export default async function exportBaoCaoGiaoHang(rows, {
   tuNgay = '', denNgay = '', ngayTheo = null, tieuDe = 'BÁO CÁO (TEM ĐANG CHỜ GIAO)', nhanKhongNgay = 'Tất cả ngày giao',
 } = {}, fileName = 'bao-cao-giao-hang') {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const dong = dongBaoCaoGiaoHang(rows, { ngayTheo });
   // Khoảng ngày trên tiêu đề: theo bộ lọc "Ngày giao"; không lọc ⇒ ngày sớm nhất → muộn nhất của dữ liệu.
   const ngayCo = dong.map((d) => d.Ngay).filter(Boolean).sort((a, b) => a - b);

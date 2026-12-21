@@ -7,6 +7,7 @@
 //             (bảng 5 cột hay 9 cột đều thẳng mép như tờ mẫu).
 // Thư viện nạp lười, chỉ tải khi bấm.
 // ─────────────────────────────────────────────────────────────────────────────
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const nl = (s) => esc(s).replace(/\n/g, '<br>');
@@ -168,11 +169,11 @@ const soDongChu = (v, rongKyTu) => String(v ?? '').split('\n')
   .reduce((a, d) => a + Math.max(1, Math.ceil((d.length * 1.05) / Math.max(4, rongKyTu))), 0);
 
 export async function xuatExcel(khoi, tenGoc) {
-  const ExcelJS = (await import('exceljs')).default;
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('BAO_CAO_DIEU_PHOI', {
     pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+      margins: { left: 0, right: 0, top: 0, bottom: 0, header: 0, footer: 0 } },
     views: [{ showGridLines: false }],
   });
   ws.columns = Array.from({ length: LUOI }, () => ({ width: RONG_O }));

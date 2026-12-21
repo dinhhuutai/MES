@@ -4,6 +4,7 @@
 // Ngày ghi kiểu NGÀY thật (lọc/sắp xếp được trong Excel), số ghi số + định dạng `#,##0`, barcode ghi CHUỖI (số dài
 // ghi kiểu số sẽ bị Excel đổi sang dạng 6.26E+10). Lazy import exceljs để không phình bundle chính.
 import { fmtDMY } from './danhSachFinish';
+import { taiExcelJs } from '../../../utils/excelJs';
 
 const COT = [
   { h: 'Ngày cập nhật danh sách', w: 12, v: (r) => r.ngay, ngay: true },
@@ -42,7 +43,7 @@ const ngayExcel = (s) => {
 // `tieuDe` (18/11/2026): chế độ "Chưa finish" ghi 'DANH SÁCH CHƯA FINISH — XÁC NHẬN CHẠY / CHẠY HOÀN TẤT NGÀY' (dòng KẾT QUẢ = tập chưa finish).
 export default async function exportFinishListExcel(items, { ngay, mucTieu, ketQua, tieuDe = 'DANH SÁCH FINISH NGÀY' },
   fileName = 'danh-sach-finish') {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Danh sách finish', { views: [{ state: 'frozen', ySplit: 4 }] });
   ws.columns = COT.map((c) => ({ width: c.w }));

@@ -19,6 +19,7 @@
 //   · Cột Mục = 1 (dòng lượt) / 2 (dòng lỗi của lượt NG) — xem `laNg` bên dưới.
 // Lazy import exceljs để không phình bundle chính.
 // ─────────────────────────────────────────────────────────────────────────────
+import { taiExcelJs } from '../../../utils/excelJs';
 import { chuanMaChuyen } from '../../../utils/maChuyen';
 import { ngayLocalISO } from '../../../utils/format';
 
@@ -136,7 +137,7 @@ export const SO_COT_OQC = COT.length;
  * @param {{tuNgay: string, denNgay?: string, maTem: (r) => string}} o  `maTem` = hàm hiện mã tem như nhãn (của trang)
  */
 export default async function exportDanhSachOqc(rows, { tuNgay, denNgay, maTem }, fileName = 'danh-sach-kiem-tra-oqc') {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const ma = maTem || ((r) => r.ma || '');
   // Tờ mẫu xếp theo thời gian tăng dần (panel đang mới → cũ).
   const ds = [...(rows || [])].sort((a, b) => new Date(a.tg) - new Date(b.tg));

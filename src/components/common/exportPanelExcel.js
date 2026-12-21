@@ -6,6 +6,7 @@
 //   cols: [{ header, value: (r,i)=>any, num?:bool, center?:bool, type?:'date',
 //            red?:(r,i)=>bool (tô ĐỎ đậm — vd lần test không đạt), ok?:(r,i)=>bool (tô XANH — vd đạt) }]
 //   (STT được TỰ thêm làm cột đầu — không cần khai báo.)
+import { taiExcelJs } from '../../utils/excelJs';
 
 const pad = (n) => String(n).padStart(2, '0');
 const fmtDMY = (s) => {
@@ -22,7 +23,7 @@ const daysDiff = (s) => {
 };
 
 export default async function exportPanelExcel({ cols = [], rows = [], title = 'Danh sách', subtitle, fileName = 'danh-sach' }) {
-  const ExcelJS = (await import('exceljs')).default || (await import('exceljs'));
+  const ExcelJS = await taiExcelJs();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Danh sách');
 
