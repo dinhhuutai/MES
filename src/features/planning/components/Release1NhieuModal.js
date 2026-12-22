@@ -14,6 +14,7 @@ import { ChonChuyen, OGio, PhanInO, GON_BANG } from './SuaKeHoachNhieuModal';
 import { laChuyenGiaCong } from '../utils/chuyenGiaCong';
 import { gomDotCungCodePhan, dotIdsCuaDong } from '../utils/gomDotRelease1';
 import { mkTs } from '../../system/components/QuanTriToanCanh';
+import { laChuyenMay, goiYMotDong, moTaGoiY } from '../utils/goiYGioRelease1';
 
 // RELEASE 1 NHIỀU PHẦN IN (21/12/2026, người dùng: "xác nhận nhiều phần in thì modal gần full màn hình giống Sửa kế hoạch nhiều lệnh —
 //   mỗi dòng theo hàng ngang, có SL release, thêm 1 dòng nhập chung cho toàn bộ").
@@ -22,6 +23,9 @@ import { mkTs } from '../../system/components/QuanTriToanCanh';
 //   hoạch tạm), LẦN LƯỢT từng dòng (dòng in trước dòng ép ủi), lỗi dòng nào báo dòng đó, dòng đã xong khóa lại.
 // SL release: để nguyên = phần còn lại (gửi null như release gộp cũ); sửa ⇒ gửi đúng số (BE kiểm trần, BTP khác KH được số đầu × SL vải).
 // HÀNG "NHẬP CHUNG": đổi ô nào ⇒ ô đó của mọi dòng chưa xong đổi theo; xóa trắng ô chung ⇒ ô đó của từng dòng về mặc định.
+// TỰ XẾP GIỜ KHU MÁY (22/12/2026 — `utils/goiYGioRelease1`): dòng đủ chuyền Máy + ngày + SL ⇒ hệ thống điền giờ BĐ / KT + định mức vào ô
+//   trống sớm nhất của máy, LẦN LƯỢT từ trên xuống — dòng dưới cùng máy cùng ngày xếp sau các dòng trên (gửi khối giờ của dòng trên
+//   làm "bận"). Ô sửa tay (`tay.gio` / `tay.dm`, kể cả qua Nhập chung) giữ nguyên; xóa trắng ô chung ⇒ về tự động.
 const COT = ['chuyenId', 'ngay', 'gioBd', 'gioKt', 'thoIn', 'dinhMuc'];
 const O_NGAY = 'h-9 w-full rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none';
 const conCua = (g) => Number(g.con_release ?? g.so_luong_vai_ve) || 0;
@@ -54,18 +58,64 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
       .sort((a, b) => Number(laEp(a)) - Number(laEp(b)))
       .map((g) => {
         const goc = { ...goc0, sl: String(conCua(g)) };
-        return { key: g._key, g, ep: laEp(g), f: goc, goc, kq: null };
+        return { key: g._key, g, ep: laEp(g), f: goc, goc, kq: null, tay: { gio: false, dm: false }, tu: { gio: false, dm: false }, goiY: null };
       });
     setDong(ds);
     setChung({ ...goc0, ngay: '' });
   }, [open, chon, ngayMacDinh]);
 
   const sua = (r) => !r.kq?.ok;
-  const datO = (key, k, v) => setDong((x) => x.map((r) => (r.key === key && sua(r) ? { ...r, f: { ...r.f, [k]: v }, kq: null } : r)));
+  // Ô giờ / định mức sửa tay ⇒ cờ `tay` (không tự ghi đè nữa); định mức xóa trắng ⇒ về tự động.
+  const tayMoi = (tay, k, v) => (k === 'gioBd' || k === 'gioKt' ? { ...tay, gio: true }
+    : k === 'dinhMuc' ? { ...tay, dm: v !== '' } : tay);
+  const datO = (key, k, v) => setDong((x) => x.map((r) => (r.key === key && sua(r)
+    ? { ...r, f: { ...r.f, [k]: v }, kq: null, tay: tayMoi(r.tay, k, v) } : r)));
   const datChung = (k, v) => {
     setChung((c) => ({ ...c, [k]: v }));
-    setDong((x) => x.map((r) => (sua(r) ? { ...r, f: { ...r.f, [k]: (v === '' ? r.goc[k] : v) }, kq: null } : r)));
+    setDong((x) => x.map((r) => {
+      if (!sua(r)) return r;
+      const tay = k === 'gioBd' || k === 'gioKt' ? { ...r.tay, gio: v !== '' } : tayMoi(r.tay, k, v);
+      return { ...r, f: { ...r.f, [k]: (v === '' ? r.goc[k] : v) }, kq: null, tay };
+    }));
   };
+
+  // Tự xếp giờ: chạy lại (chậm 500 ms) khi chuyền / ngày / SL / ô sửa tay của dòng nào đổi. `luotXep` = lượt mới nhất (lượt cũ dừng).
+  const luotXep = useRef(0);
+  const khoaXep = JSON.stringify(dong.map((r) => [r.key, r.f.chuyenId, r.f.ngay, r.f.sl, r.tay.gio ? `${r.f.gioBd}-${r.f.gioKt}` : '',
+    r.tay.dm ? r.f.dinhMuc : '', !!r.kq?.ok]));
+  useEffect(() => {
+    if (!open) return undefined;
+    const lan = ++luotXep.current;
+    const t = setTimeout(async () => {
+      const ds = dong.map((r) => ({ ...r, f: { ...r.f } }));
+      for (let i = 0; i < ds.length; i += 1) {
+        const r = ds[i];
+        if (!sua(r)) continue;
+        const may = laChuyenMay(chuyen, r.f.chuyenId);
+        const them = may ? ds.slice(0, i).filter((y) => y.f.chuyenId === r.f.chuyenId && y.f.ngay === r.f.ngay && y.f.gioBd && y.f.gioKt)
+          .map((y) => ({ bd: `${y.f.ngay}T${y.f.gioBd}`, kt: `${y.f.ngay}T${y.f.gioKt}`, phan_in_id: y.g.phan_in_id,
+            kich_vai: y.g.kich_vai, kich_phim: y.g.kich_phim, mau_in: y.g.mau_in })) : [];
+        // eslint-disable-next-line no-await-in-loop
+        const g = may ? await goiYMotDong({ chuyenId: r.f.chuyenId, ngay: r.f.ngay, sl: r.f.sl, dotVaiIds: dotIdsCuaDong(r.g),
+          dinhMuc: r.tay.dm ? r.f.dinhMuc : null, them }) : null;
+        if (lan !== luotXep.current) return;
+        // Không phải Máy / thiếu dữ liệu ⇒ gỡ giá trị hệ thống đã điền; ô sửa tay giữ nguyên.
+        const gio = !r.tay.gio && (g || r.tu.gio);
+        const dm = !r.tay.dm && (g || r.tu.dm);
+        const f = {
+          ...r.f,
+          ...(gio ? { gioBd: g?.gio_bd || '', gioKt: g?.gio_kt || '' } : {}),
+          ...(dm ? { dinhMuc: g?.dinh_muc ? String(g.dinh_muc) : '' } : {}),
+        };
+        const tu = { gio: gio ? !!g?.gio_bd : r.tu.gio, dm: dm ? !!g?.dinh_muc : r.tu.dm };
+        ds[i] = { ...r, f, tu, goiY: g };
+        setDong((x) => x.map((y) => (y.key === r.key && sua(y)
+          ? { ...y, f: { ...y.f, gioBd: f.gioBd, gioKt: f.gioKt, dinhMuc: f.dinhMuc }, tu, goiY: g } : y)));
+      }
+    }, 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, khoaXep, chuyen]);
   const boDong = (key) => setDong((x) => x.filter((r) => r.key !== key));
 
   const conLai = dong.filter(sua);
@@ -217,7 +267,20 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                       </div>
                     </div>
                   </td>
-                  <td className={td}><div className={vien('gioBd')}><OGio value={r.f.gioBd} onChange={(v) => !khoa && datO(r.key, 'gioBd', v)} /></div></td>
+                  <td className={td} colSpan={1}>
+                    <div className={vien('gioBd')}><OGio value={r.f.gioBd} onChange={(v) => !khoa && datO(r.key, 'gioBd', v)} /></div>
+                    {r.goiY && !r.kq?.ok && (
+                      <div className={`mt-1 w-56 whitespace-normal text-[11px] leading-tight ${r.goiY.ly_do ? 'text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
+                        {moTaGoiY(r.goiY)}
+                        {r.tay.gio && !khoa && (
+                          <button type="button" className="ml-1 font-semibold text-primary hover:underline"
+                            onClick={() => setDong((x) => x.map((y) => (y.key === r.key ? { ...y, tay: { ...y.tay, gio: false } } : y)))}>
+                            Xếp lại tự động
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
                   <td className={td}><div className={vien('gioKt')}><OGio value={r.f.gioKt} onChange={(v) => !khoa && datO(r.key, 'gioKt', v)} /></div></td>
                   <td className={td}>
                     <div className={`w-56 ${vien('thoIn')}`}>

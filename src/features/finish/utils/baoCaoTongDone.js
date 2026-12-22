@@ -28,18 +28,18 @@ export const NHOM_DONE = [
 
 export const gomDone = (items, khoaFn, homNay, o = {}) => gomFinish(items, khoaFn, homNay, { ...o, da: daDone, han: NHOM_HAN_DONE });
 
-// Phần tồn chưa DONE — thứ tự cột theo mẫu (+ "Chờ ký nhận / xác nhận" = lý do còn lại khi đã finish và giao hết).
+// Phần tồn chưa DONE — thứ tự cột theo mẫu (+ "Chờ duyệt ngoại lệ" = đã finish và giao hết mà SL giao < SLĐH).
 export const TRAM_DONE = [
   { k: 'chua', ten: 'Chưa Done Delivery', nhanSl: 'SL', co: () => true, sl: (r) => r.sldh },
   { k: 'chua_finish', ten: 'Chưa Finish', nhanSl: 'SL', co: (r) => !r.finish, sl: (r) => r.sl_ton_chua_finish },
   { k: 'chua_giao', ten: 'Chưa giao khách hàng', nhanSl: 'SL', co: (r) => r.sl_ton_chua_giao > 0, sl: (r) => r.sl_ton_chua_giao },
-  { k: 'cho_ky', ten: 'Chờ ký nhận / xác nhận', nhanSl: 'SL đã giao', co: (r) => !!r.cho_ky_xn, sl: (r) => r.sl_giao },
+  { k: 'cho_ky', ten: 'Chờ duyệt ngoại lệ', nhanSl: 'SL đã giao', co: (r) => !!r.cho_ky_xn, sl: (r) => r.sl_giao },
 ];
 export const GIAI_THICH_TRAM_DONE = {
   chua: 'Phần in chưa DONE DELIVERY (SL = SLĐH)',
   chua_finish: 'Chưa đủ điều kiện finish (SL = SLĐH − SL đạt đã GN tích)',
   chua_giao: 'SL đạt đã qua OQC mà chưa nằm trên phiếu giao đã giao',
-  cho_ky: 'Đã finish + giao hết, còn thiếu khách ký nhận và/hoặc TP Bán hàng xác nhận giao thiếu (SL = SL đã giao)',
+  cho_ky: 'Đã finish + giao hết mà SL giao < SLĐH, chờ TP Bán hàng duyệt ngoại lệ (SL = SL đã giao)',
 };
 
 export const gomTonDone = (items, khoaFn, o = {}) => gomTonTram(items, khoaFn, { ...o, tram: TRAM_DONE, chua: (r) => !r.done, theoTo: false });

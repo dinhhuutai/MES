@@ -10,6 +10,8 @@
 //   SHEET 2 "Mục tiêu finish" (21/12/2026, người dùng: "đưa danh sách mục tiêu vào sheet kế bên — giống bảng finish, tới cột nhập
 //   kho rồi ngày giao"): các phần in MỤC TIÊU của ngày tiêu đề (BE `GET /finish/muc-tieu`), cùng bộ cột + cột NGÀY GIAO sau NHẬP KHO;
 //   TRẠNG THÁI = FINISH / CHƯA FINISH của từng phần in.
+//   22/12/2026 (người dùng gửi lại ảnh mẫu, "màn hình với Excel y như trong hình"): BỎ cột Nhà gia công — NGC ghi kèm ô Khách hàng
+//   ("2J · NGC …"). Bảng Danh sách đã finish trên màn dùng CHÍNH `COT` / `dongPhanIn` / `tongKhoi` ở đây (`BangFinishMau`).
 import { KIEU_FINISH } from './danhSachFinish';
 import { taiExcelJs } from '../../../utils/excelJs';
 
@@ -19,17 +21,17 @@ const PT = '0.00%;-0.00%;"-"';
 
 const TT = 'Thông tin về Sản phẩm'; const VN = 'SL VẢI NHẬN'; const SX = 'SẢN XUẤT'; const SLI = 'SỐ LƯỢNG IN';
 const K = 'KCS'; const KD = 'SLKĐ'; const SH = 'Sửa hàng'; const O = 'OQC - CLSP';
-// `p` = đường tiêu đề từ tầng trên xuống (1–3 tầng; ô lá gộp dọc tới tầng 3) · `w` độ rộng · `so` / `pt` kiểu số.
-const COT = [
+// `p` = đường tiêu đề từ tầng trên xuống (1–3 tầng; ô lá gộp dọc tới tầng 3) · `w` độ rộng · `so` / `pt` kiểu số ·
+//   `rem` độ rộng tối đa ô chữ trên bảng màn hình.
+export const COT = [
   { k: 'stt', p: [TT, 'STT'], w: 5 },
-  { k: 'kh', p: [TT, 'Khách hàng'], w: 10 },
-  { k: 'ngc', p: [TT, 'Nhà gia công'], w: 9 },
-  { k: 'don', p: [TT, 'Đơn hàng'], w: 15 },
-  { k: 'ma', p: [TT, 'Mã hàng'], w: 18 },
-  { k: 'mau', p: [TT, 'Màu vải'], w: 11 },
+  { k: 'kh', p: [TT, 'Khách hàng'], w: 11, rem: '6rem' },
+  { k: 'don', p: [TT, 'Đơn hàng'], w: 15, rem: '8rem' },
+  { k: 'ma', p: [TT, 'Mã hàng'], w: 18, rem: '10rem' },
+  { k: 'mau', p: [TT, 'Màu vải'], w: 11, rem: '7rem' },
   { k: 'kv', p: [TT, 'Kích vải'], w: 9 },
   { k: 'kp', p: [TT, 'Kích phim'], w: 9 },
-  { k: 'code', p: [TT, 'Code phần'], w: 17 },
+  { k: 'code', p: [TT, 'Code phần'], w: 17, rem: '9rem' },
   { k: 'sldh', p: [TT, 'SLĐH'], w: 8, so: true },
   { k: 'sl_nhan', p: [TT, VN, 'Tổng nhận'], w: 8, so: true },
   { k: 'sl_nhan_sl', p: [TT, VN, 'Nhận SL'], w: 8, so: true },
@@ -63,20 +65,20 @@ const COT = [
   { k: 'trang_thai', p: ['TRẠNG THÁI'], w: 11 },
   { k: 'owner', p: ['OWNER XÁC NHẬN'], w: 10 },
   { k: 'qa', p: ['QA XÁC NHẬN'], w: 10 },
-  { k: 'ghi_chu', p: ['GHI CHÚ'], w: 42 },
+  { k: 'ghi_chu', p: ['GHI CHÚ'], w: 42, rem: '16rem' },
 ];
 // % là tỷ lệ, không cộng ở dòng tổng (tính lại từ tổng).
-const tyLe = (r) => {
+export const tyLe = (r) => {
   r.pt_kiem = r.kiem ? r.kcs_dat / r.kiem : null;
   r.pt_sua = r.kiem ? r.tong_dat / r.kiem : null;
   return r;
 };
 
 // 1 dòng Excel của 1 phần in: `f` = dòng Danh sách finish, `p` = số theo phần (BE) — thiếu `p` thì chỉ còn số của danh sách.
-function dongPhanIn(f, p) {
+export function dongPhanIn(f, p) {
   const t = p?.tong || {}; const ph = p?.phan || {};
   const r = {
-    kh: f.ten_khach_hang || '', ngc: f.nha_gia_cong || '', don: f.ma_don_hang || '', ma: f.ma_hang || '', mau: f.mau_vai || '', kv: f.kich_vai || '',
+    kh: [f.ten_khach_hang, f.nha_gia_cong ? `NGC ${f.nha_gia_cong}` : ''].filter(Boolean).join(' · '), don: f.ma_don_hang || '', ma: f.ma_hang || '', mau: f.mau_vai || '', kv: f.kich_vai || '',
     kp: f.kich_phim || '', code: f.ma_phan || '', sldh: so(f.so_luong_don_hang),
     sl_nhan: so(ph.sl_nhan), sl_nhan_sl: so(ph.sl_nhan_sl), sl_nhan_bs: so(ph.sl_nhan_bs), nbs_kh: so(ph.nbs_kh), nbs_cty: so(ph.nbs_cty),
     release: so(t.sl_release),
@@ -107,7 +109,7 @@ const border = { top: thin, left: thin, bottom: thin, right: thin };
 const giua = { horizontal: 'center', vertical: 'middle', wrapText: true };
 
 // Khối tổng của 1 tập dòng (đếm phần in 1 lần).
-const tong = (ds) => {
+export const tong = (ds) => {
   const pin = new Map(ds.map((r) => [r._phan, r]));
   return {
     tong_po: new Set(ds.map((r) => r._po).filter(Boolean)).size,
@@ -121,7 +123,11 @@ const tong = (ds) => {
 };
 
 // Vẽ 1 sheet: tiêu đề · khối tổng (`dongKhoi` = [[nhãn, số]]) · tiêu đề 3 tầng · dòng · Tổng cộng.
-function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
+//   `khoi` = cột khối tổng [[nhãn, khóa]] · `tyLeTong` = tính lại cột % của dòng Tổng cộng (22/12/2026 — dùng chung mẫu DONE DELIVERY).
+export const KHOI_FINISH = [['HẠNG MỤC', null], ['TỔNG PO', 'tong_po'], ['TỔNG MÃ', 'tong_ma'], ['PHẦN', 'phan'], ['SLĐH', 'sldh'],
+  ['SLNV', 'slnv'], ['SL FINISH', 'sl_finish'], ['SL RELEASE', 'sl_release']];
+const TRANG_THAI_DO = new Set(['FINISH', 'DONE DELIVERY']);
+export function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi, { khoi = KHOI_FINISH, tyLeTong = tyLe } = {}) {
   const ws = wb.addWorksheet(tenSheet);
   ws.columns = cot.map((c) => ({ width: c.w }));
   const N = cot.length;
@@ -134,8 +140,7 @@ function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
   ws.getRow(1).height = 26;
 
   // Dòng 3–6 — khối tổng (mỗi mục gộp 2 cột cho dễ đọc).
-  const KHOI = [['HẠNG MỤC', null], ['TỔNG PO', 'tong_po'], ['TỔNG MÃ', 'tong_ma'], ['PHẦN', 'phan'], ['SLĐH', 'sldh'],
-    ['SLNV', 'slnv'], ['SL FINISH', 'sl_finish'], ['SL RELEASE', 'sl_release']];
+  const KHOI = khoi;
   const R0 = 3; const rCuoi = R0 + dongKhoi.length;
   const C0 = 2; // khối bắt đầu ở cột B
   KHOI.forEach(([nhan, k], j) => {
@@ -185,7 +190,7 @@ function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
   ws.views = [{ state: 'frozen', xSplit: iCotS('code'), ySplit: R[2] }];
 
   // Dữ liệu.
-  const trai = new Set(['kh', 'ngc', 'don', 'ma', 'mau', 'code', 'ghi_chu']);
+  const trai = new Set(['kh', 'don', 'ma', 'mau', 'code', 'ghi_chu']);
   const veDong = (dong, dam) => dong.eachCell({ includeEmpty: true }, (o, j) => {
     const c = cot[j - 1];
     o.border = border;
@@ -193,8 +198,8 @@ function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
     if (c.so) { o.numFmt = SO; o.alignment = { horizontal: 'right', vertical: 'middle' }; } else if (c.pt) {
       o.numFmt = PT; o.alignment = { horizontal: 'right', vertical: 'middle' };
     } else o.alignment = { vertical: 'middle', wrapText: true, horizontal: trai.has(c.k) ? 'left' : 'center' };
-    if (c.k === 'trang_thai' && o.value) {
-      o.font = { size: 10, bold: true, color: { argb: o.value === 'FINISH' ? 'FFFF0000' : 'FFC65911' } };
+    if (c.k.startsWith('trang_thai') && o.value) {
+      o.font = { size: 10, bold: true, color: { argb: TRANG_THAI_DO.has(o.value) ? 'FFFF0000' : 'FFC65911' } };
     }
   });
   rows.forEach((r, i) => {
@@ -204,7 +209,7 @@ function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
   // Dòng "Tổng cộng": cộng mọi cột số (vải dư bỏ dòng null), % tính lại từ tổng.
   const t2 = {};
   cot.filter((c) => c.so).forEach((c) => { t2[c.k] = rows.reduce((a, r) => a + so(r[c.k]), 0); });
-  tyLe(t2);
+  tyLeTong(t2);
   const dt = ws.addRow(cot.map((c) => (c.so || c.pt ? t2[c.k] : '')));
   ws.mergeCells(dt.number, 1, dt.number, iCotS('code'));
   dt.getCell(1).value = 'Tổng cộng';
@@ -212,6 +217,14 @@ function veSheet(wb, tenSheet, cot, rows, tieuDe, dongKhoi) {
   dt.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
   return ws;
 }
+
+// 3 hàng khối tổng của tờ Danh sách finish (Excel + bảng trên màn): MỤC TIÊU (khối mục tiêu của màn) · KẾT QUẢ (các dòng) ·
+//   RELEASE (dòng đã có SL release). `rows` = dòng `dongPhanIn`.
+export const khoiFinish = (rows, mucTieu, nhanKetQua = 'KẾT QUẢ FINISH') => [
+  ['MỤC TIÊU FINISH', mucTieu ? { ...mucTieu, sl_finish: null, sl_release: null } : null],
+  [nhanKetQua, tong(rows)],
+  ['RELEASE', { ...tong(rows.filter((r) => r.release > 0)), sl_finish: null }],
+];
 
 /**
  * @param {Array} items    dòng Danh sách finish đang xem (thứ tự giữ nguyên)
@@ -227,11 +240,7 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
   const rows = (items || []).map((f) => dongPhanIn(f, theoId.get(String(f.phan_in_id))));
 
   const wb = new ExcelJS.Workbook();
-  veSheet(wb, 'Danh sách finish', COT, rows, tieuDe, [
-    ['MỤC TIÊU FINISH', mucTieu ? { ...mucTieu, sl_finish: null, sl_release: null } : null],
-    [nhanKetQua, tong(rows)],
-    ['RELEASE', (() => { const x = tong(rows.filter((r) => r.release > 0)); return { ...x, sl_finish: null }; })()],
-  ]);
+  veSheet(wb, 'Danh sách finish', COT, rows, tieuDe, khoiFinish(rows, mucTieu, nhanKetQua));
 
   if (mucTieuDs) {
     const idMt = new Map((mucTieuDs.theoPhan || []).map((p) => [String(p.phan_in_id), p]));
@@ -244,11 +253,15 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
     ]);
   }
 
+  await taiXuong(wb, `${fileName}${ngay ? `-${ngay}` : ''}.xlsx`);
+}
+
+export async function taiXuong(wb, ten) {
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${fileName}${ngay ? `-${ngay}` : ''}.xlsx`;
+  a.download = ten;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

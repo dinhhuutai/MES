@@ -27,6 +27,7 @@ import { laChuyenGiaCong, tenChuyen } from '../utils/chuyenGiaCong';
 import TimeSelect from '../../../components/common/TimeSelect';
 import ThoInField from '../components/ThoInField';
 import DinhMucField, { chuanDinhMuc } from '../components/DinhMucField';
+import { laChuyenMay, goiYMotDong, moTaGoiY } from '../utils/goiYGioRelease1';
 import ScanCollectModal from '../../../components/common/ScanCollectModal';
 import TraVeGnModal, { ungVienGn } from '../../../components/common/TraVeGnModal';
 import LoaiDotVaiBadge from '../components/LoaiDotVaiBadge';
@@ -270,6 +271,11 @@ export default function Release1Page() {
 
   const [detail, setDetail] = useState(null);        // row lẻ đang xem
   const [form, setForm] = useState({ chuyenId: '', soLuongRelease: '', ngayKeHoach: '', gioBd: '', gioKt: '', thoIn: '', dinhMuc: '', btp: false });
+  // TỰ XẾP GIỜ KHU MÁY (22/12/2026 — `utils/goiYGioRelease1`): đủ chuyền Máy + ngày + SL ⇒ điền giờ BĐ / KT + định mức vào ô trống sớm nhất
+  //   của máy. `formTay` = ô người lập đã sửa tay (giữ nguyên, không ghi đè) · `tuDong` = giá trị đang hiện do hệ thống điền.
+  const [formTay, setFormTay] = useState({ gio: false, dm: false });
+  const [goiY, setGoiY] = useState(null);
+  const tuDong = useRef({ gio: false, dm: false });
   const [releaseOpen, setReleaseOpen] = useState(false); // modal release gộp
   const [users, setUsers] = useState([]);            // tài khoản cho ô "Thợ in" (mig 111)
   const [saving, setSaving] = useState(false);
@@ -464,7 +470,32 @@ export default function Release1Page() {
     setDetail(row);
     // Mặc định release phần CÒN LẠI (SL vải về − đã release); release theo số lượng, giữ phần còn.
     setForm({ chuyenId: chuyen[0]?.id || '', soLuongRelease: String(row.con_release ?? row.so_luong_vai_ve ?? ''), ngayKeHoach: dateOffsetStr(1), gioBd: '', gioKt: '', thoIn: '', dinhMuc: '', btp: false });
+    setFormTay({ gio: false, dm: false }); setGoiY(null); tuDong.current = { gio: false, dm: false };
   };
+  const dmTay = formTay.dm ? form.dinhMuc : '';
+  useEffect(() => {
+    if (!detail) return undefined;
+    const may = laChuyenMay(chuyen, form.chuyenId);
+    let song = true;
+    const t = setTimeout(async () => {
+      const g = may ? await goiYMotDong({ chuyenId: form.chuyenId, ngay: form.ngayKeHoach, sl: form.soLuongRelease,
+        dotVaiIds: dotIdsCuaDong(detail), dinhMuc: dmTay || null }) : null;
+      if (!song) return;
+      setGoiY(g);
+      // Không phải Máy / thiếu dữ liệu ⇒ gỡ giá trị hệ thống đã điền (ô sửa tay giữ nguyên).
+      const gio = !formTay.gio && (g || tuDong.current.gio);
+      const dm = !formTay.dm && (g || tuDong.current.dm);
+      if (!gio && !dm) return;
+      setForm((f) => ({
+        ...f,
+        ...(gio ? { gioBd: g?.gio_bd || '', gioKt: g?.gio_kt || '' } : {}),
+        ...(dm ? { dinhMuc: g?.dinh_muc ? String(g.dinh_muc) : '' } : {}),
+      }));
+      if (gio) tuDong.current.gio = !!g?.gio_bd;
+      if (dm) tuDong.current.dm = !!g?.dinh_muc;
+    }, 400);
+    return () => { song = false; clearTimeout(t); };
+  }, [detail, chuyen, form.chuyenId, form.ngayKeHoach, form.soLuongRelease, formTay.gio, formTay.dm, dmTay]);
   // Backend chưa chạy mig 111 ⇒ release vẫn xong nhưng thợ in không được lưu — nói rõ thay vì im lặng.
   const canhBaoThoIn = (res) => (res?.data?.tho_in_chua_luu ? ' · CHƯA lưu thợ in (hệ thống chưa cập nhật cơ sở dữ liệu)' : '')
     + (res?.data?.btp_chua_luu ? ' · CHƯA lưu "BTP khác KH" (hệ thống chưa cập nhật cơ sở dữ liệu)' : '')
@@ -860,15 +891,25 @@ export default function Release1Page() {
                   <Input type="date" value={form.ngayKeHoach} onChange={(e) => setForm({ ...form, ngayKeHoach: e.target.value })} />
                 </Field>
                 <Field label="Giờ bắt đầu">
-                  <TimeSelect value={form.gioBd} onChange={(v) => setForm({ ...form, gioBd: v })} minuteStep={5} />
+                  <TimeSelect value={form.gioBd} onChange={(v) => { setForm((f) => ({ ...f, gioBd: v })); setFormTay((x) => ({ ...x, gio: true })); }} minuteStep={5} />
                 </Field>
                 <Field label="Giờ kết thúc">
-                  <TimeSelect value={form.gioKt} onChange={(v) => setForm({ ...form, gioKt: v })} minuteStep={5} />
+                  <TimeSelect value={form.gioKt} onChange={(v) => { setForm((f) => ({ ...f, gioKt: v })); setFormTay((x) => ({ ...x, gio: true })); }} minuteStep={5} />
                 </Field>
               </div>
+              {goiY && (
+                <p className={`-mt-1 text-xs ${goiY.ly_do ? 'text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
+                  {moTaGoiY(goiY)}
+                  {formTay.gio && !goiY.ly_do && ' — giờ đang là số bạn sửa tay'}
+                  {formTay.gio && (
+                    <button type="button" className="ml-1 font-semibold text-primary hover:underline"
+                      onClick={() => setFormTay((x) => ({ ...x, gio: false }))}>Xếp lại tự động</button>
+                  )}
+                </p>
+              )}
               <ThoInField value={form.thoIn} users={users}
                 onChange={(v) => setForm((f) => ({ ...f, thoIn: v }))} />
-              <DinhMucField value={form.dinhMuc} onChange={(v) => setForm((f) => ({ ...f, dinhMuc: v }))} />
+              <DinhMucField value={form.dinhMuc} onChange={(v) => { setForm((f) => ({ ...f, dinhMuc: v })); setFormTay((x) => ({ ...x, dm: v !== '' })); }} />
               {!laEp(detail) && (
                 <BtpKhacKhField checked={form.btp} onChange={(v) => setForm((f) => ({ ...f, btp: v }))}
                   dauDangLap={chuDauDangLap(detail._dots || [detail])} />

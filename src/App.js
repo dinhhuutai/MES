@@ -91,6 +91,7 @@ const GiaoDacBietPage = taiLuoi(() => import('./features/quality/pages/GiaoDacBi
 const QcTraVePage = taiLuoi(() => import('./features/quality/pages/QcTraVePage'));
 const GiaoHangPage = taiLuoi(() => import('./features/delivery/pages/GiaoHangPage'));
 const BaoCaoDoanhThuPage = taiLuoi(() => import('./features/delivery/pages/BaoCaoDoanhThuPage'));
+const ChuaDonePage = taiLuoi(() => import('./features/delivery/pages/ChuaDonePage'));
 const BaoCaoTienDoGiaoPage = taiLuoi(() => import('./features/delivery/pages/BaoCaoTienDoGiaoPage'));
 // Module Finish + DONE (mig 140).
 const BaoCaoTongFinishPage = taiLuoi(() => import('./features/finish/pages/BaoCaoTongFinishPage'));
@@ -149,6 +150,7 @@ const PAGES = {
   '/chat-luong/giao-dac-biet': <GiaoDacBietPage />,
   '/chat-luong/qc-tra-ve': <QcTraVePage />,
   '/giao-hang': <GiaoHangPage />,
+  '/giao-hang/chua-done': <ChuaDonePage />,
   '/giao-hang/bao-cao-tien-do-giao': <BaoCaoTienDoGiaoPage />,
   '/giao-hang/bao-cao-doanh-thu': <BaoCaoDoanhThuPage />,
   '/finish/bao-cao-tong': <BaoCaoTongFinishPage />,

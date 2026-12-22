@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { BANG_TRANG, BANG_MODAL } from '../../../utils/bangTrang';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
 import Toast from '../../../components/common/Toast';
 import Icon from '../../../components/common/Icon';
+import Spinner from '../../../components/common/Spinner';
 import ChipTabs from '../../../components/common/ChipTabs';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import HuyLyDoModal from '../../../components/common/HuyLyDoModal';
@@ -16,10 +17,12 @@ import { khopNhieu } from '../../../utils/timKiem';
 import { nhanChip } from '../../../utils/khuChuyen';
 import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService';
 import {
-  FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot, FINISH_TABS, KIEU_FINISH,
+  FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot, FINISH_TABS, KIEU_FINISH, sapXepDongFinish,
 } from '../utils/danhSachFinish';
+import taiTheoLo from '../../finish/utils/taiTheoLo';
 import exportFinishListExcel from '../utils/exportFinishListExcel';
-import exportFinishPhanExcel from '../utils/exportFinishPhanExcel';
+import exportFinishPhanExcel, { dongPhanIn, khoiFinish } from '../utils/exportFinishPhanExcel';
+import BangFinishMau, { KhoiTongMau } from '../../finish/components/BangFinishMau';
 import { postFinishTheoPhan, getFinishTheoPhan, getFinishMucTieu } from '../../../services/finishService';
 import FinishTheoDotModal from '../../finish/components/FinishTheoDotModal';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
@@ -161,18 +164,40 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   // 17/12/2026: bấm 1 dòng ⇒ modal chi tiết finish THEO ĐỢT VẢI; Xuất Excel = mẫu "DANH SÁCH FINISH" theo PHẦN IN (bỏ theo đợt).
   const [xemDot, setXemDot] = useState(null);
   const [dangXuat, setDangXuat] = useState(false);
+  // ĐÃ FINISH (chế độ SX) vẽ theo MẪU EXCEL (22/12/2026 — `BangFinishMau`): số theo phần tải SAU danh sách. null = đang tải.
+  const laMau = laSx && !chua;
+  const [theoPhan, setTheoPhan] = useState(null);
 
   // `ngam` = tải lại do socket: không spinner, không toast lỗi (giữ bảng cũ).
+  // TẤT CẢ (chưa finish mọi ngày) TẢI THEO LƯỢT (22/12/2026, người dùng: "nhiều quá thì tải dữ liệu lên từ từ"): lượt đầu hiện
+  //   ngay, các lượt sau cộng dần (`finish/utils/taiTheoLo`), dòng xếp lại sau mỗi lượt; Excel khóa tới khi đủ. Tải ngầm gom đủ rồi
+  //   mới thay 1 lần. `yeuCau` = lượt tải mới nhất — đổi ngày giữa chừng thì lượt cũ dừng.
+  const yeuCau = useRef(0);
+  const [tienDo, setTienDo] = useState(null); // { xong, tong } lượt — null = không tải dở
   const load = useCallback(async (ngam = false) => {
     if (!open) return;
-    if (!ngam) setLoading(true);
+    const lan = ++yeuCau.current;
+    const conHieuLuc = () => lan === yeuCau.current;
+    const xep = (g) => (g ? { ...g, items: [...(g.items || [])].sort(sapXepDongFinish) } : null);
+    if (!ngam) { setLoading(true); setTienDo(null); }
     try {
-      const r = await getOqcFinishList(tuNgay, denNgay, heThong, nguon, laSx ? cheDo : undefined, tatCa);
-      setData(r.data || null);
+      if (tatCa) {
+        const gop = await taiTheoLo((x) => getOqcFinishList(tuNgay, denNgay, heThong, nguon, laSx ? cheDo : undefined, true, x), {
+          conHieuLuc,
+          moiLuot: (g, xong, tong) => {
+            if (ngam) return;
+            setData(xep(g)); setLoading(false); setTienDo(xong < tong ? { xong, tong } : null);
+          },
+        });
+        if (gop && ngam && conHieuLuc()) setData(xep(gop));
+      } else {
+        const r = await getOqcFinishList(tuNgay, denNgay, heThong, nguon, laSx ? cheDo : undefined, false);
+        if (conHieuLuc()) setData(r.data || null);
+      }
     } catch (e) {
-      if (!ngam) { show(e.message || 'Lỗi tải danh sách finish', 'error'); setData(null); }
+      if (!ngam && conHieuLuc()) { show(e.message || 'Lỗi tải danh sách finish', 'error'); setData(null); }
     } finally {
-      if (!ngam) setLoading(false);
+      if (conHieuLuc()) { if (!ngam) setLoading(false); setTienDo(null); }
     }
   }, [open, tuNgay, denNgay, heThong, nguon, laSx, cheDo, tatCa, show]);
 
@@ -181,6 +206,23 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   useSocketReload(['quality:updated', 'delivery:updated', 'production:updated'], () => load(true), 800);
 
   const items = useMemo(() => data?.items || [], [data]);
+  // Số theo phần của CẢ danh sách (bảng mẫu + khối tổng + Excel). Ít dòng ⇒ POST đúng mã; nhiều ⇒ GET theo tham số (mạng xưởng
+  //   rớt POST thân lớn). Tập phần in đổi (đổi ngày) ⇒ về "đang tải"; tải lại ngầm (socket) thì giữ số cũ tới khi có số mới.
+  const khoaTap = useMemo(() => items.map((r) => r.phan_in_id).join(','), [items]);
+  const khoaTapTruoc = useRef('');
+  useEffect(() => {
+    if (!laMau || !data) return undefined;
+    let song = true;
+    if (khoaTapTruoc.current !== khoaTap) setTheoPhan(null);
+    khoaTapTruoc.current = khoaTap;
+    if (!items.length) { setTheoPhan(new Map()); return undefined; }
+    (items.length <= 25 ? postFinishTheoPhan(items.map((x) => x.phan_in_id))
+      : getFinishTheoPhan({ tuNgay, denNgay, heThong: heThong ? 1 : undefined, cheDo: 'FINISH' }))
+      .then((r) => { if (song) setTheoPhan(new Map((r.data || []).map((x) => [String(x.phan_in_id), x]))); })
+      .catch(() => { if (song) setTheoPhan(new Map()); });
+    return () => { song = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, laMau]);
   const mucTieuGoc = useMemo(() => data?.muc_tieu || [], [data]);
   const ngayTieuDe = data?.meta?.ngay_tieu_de || denNgay;
 
@@ -210,6 +252,9 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   const mucTieu = useMemo(() => tongHop(quaLoc(mucTieuGoc).filter((r) => khopChip(r, chip))), [quaLoc, mucTieuGoc, chip]);
   const ketQua = useMemo(() => tongHop(chua ? viewItems : viewItems.filter((r) => r.ngay === ngayTieuDe)),
     [viewItems, ngayTieuDe, chua]);
+  const khoiMau = useMemo(() => (laMau
+    ? khoiFinish(viewItems.map((f) => dongPhanIn(f, theoPhan?.get(String(f.phan_in_id)))), mucTieu) : null),
+  [laMau, viewItems, theoPhan, mucTieu]);
   const soDuocChuyen = useMemo(() => (chua ? items.filter((r) => r.duoc_chuyen).length : 0), [chua, items]);
 
   const xacNhanChuyen = async (r, lyDo) => {
@@ -232,7 +277,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     setDangXuat(true);
     try {
       const [r, mt] = await Promise.all([
-        viewItems.length <= 25
+        theoPhan && theoPhan.size ? { data: [...theoPhan.values()] } : viewItems.length <= 25
           ? postFinishTheoPhan(viewItems.map((x) => x.phan_in_id))
           : getFinishTheoPhan({ tuNgay, denNgay, heThong: heThong ? 1 : undefined, cheDo, tatCa: tatCa ? 1 : undefined }),
         getFinishMucTieu(ngayTieuDe),
@@ -309,7 +354,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
     </div>
   );
   const nutExcel = (
-    <Button chiXemOk variant="secondary" icon="download" disabled={dangXuat || (!viewItems.length && !mucTieu.phan)}
+    <Button chiXemOk variant="secondary" icon="download" disabled={dangXuat || !!tienDo || (!viewItems.length && !mucTieu.phan)}
       onClick={laSx ? xuatExcel : xuatOqcCu}>{dangXuat ? 'Đang xuất…' : 'Xuất Excel'}</Button>
   );
   const oTich = (
@@ -348,7 +393,13 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
       )}
     </>
   );
-  const khoiTong = (
+  const khoiTong = khoiMau ? (
+    <KhoiTongMau dong={khoiMau} giaiThich={{
+      'MỤC TIÊU FINISH': `Phần in có đợt vải hạn giao ${fmtDMY(ngayTieuDe)}`,
+      'KẾT QUẢ FINISH': 'Các phần in đang xem (sau ô tìm / bộ lọc / chip) — SL FINISH = Σ nhập kho (SL đạt GN đã tích)',
+      RELEASE: 'Phần in đang xem đã có SL release',
+    }} />
+  ) : (
     <>
       <DongTong nhan="MỤC TIÊU" t={mucTieu} tone="bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
         giaiThich={`Phần in có đợt vải hạn giao ${fmtDMY(ngayTieuDe)}`} />
@@ -419,7 +470,33 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
       {dauTrang}
 
       {/* VÙNG CUỘN DUY NHẤT (`min-h-0` bắt buộc — xem Danh sách release) */}
+      {tienDo && (
+        <div className="mb-2 flex shrink-0 items-center gap-2 rounded-control border border-primary/20 bg-primary-wash/40 px-3 py-1.5 text-xs text-ink">
+          <Spinner size={14} />
+          Đang tải thêm phần in… {tienDo.xong}/{tienDo.tong} lượt — số dòng đang cộng dần, Excel mở khi tải xong
+        </div>
+      )}
       <div className={`${trang ? BANG_TRANG : BANG_MODAL} overflow-auto rounded-control border border-line`}>
+        {laMau ? (
+          <BangFinishMau items={viewItems} dongVe={dongVe} theoPhan={theoPhan} onXem={setXemDot}
+            veTrangThai={(r) => (
+              <>
+                <div className="whitespace-nowrap text-[11px] tabular-nums text-ink-soft" title="Ngày finish">{fmtDMY(r.ngay)}</div>
+                <ChotFinishChip r={r} />
+              </>
+            )}
+            trong={loading ? (
+              <tr><td colSpan={60} className="px-3 py-10 text-center text-ink-soft">
+                <span className="inline-flex flex-col items-center gap-2"><Spinner size={32} />Đang tải danh sách…</span>
+              </td></tr>
+            ) : viewItems.length === 0 ? (
+              <tr><td colSpan={60} className="px-3 py-8 text-left text-ink-soft">
+                {soLoc || conLoi ? 'Không có dòng nào khớp ô tìm / bộ lọc'
+                  : chip ? `Không có phần in nào thuộc ${nhanChip(chip)} trong khoảng ngày này`
+                    : 'Chưa có phần in nào finish (tích tem giao đủ điều kiện) trong khoảng ngày này'}
+              </td></tr>
+            ) : null} />
+        ) : (
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-surface-muted">
             <tr className="border-b border-line">
@@ -446,7 +523,9 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={soCot} className="px-3 py-8 text-center text-ink-soft">Đang tải...</td></tr>
+              <tr><td colSpan={soCot} className="px-3 py-10 text-center text-ink-soft">
+                <span className="inline-flex flex-col items-center gap-2"><Spinner size={32} />Đang tải danh sách…</span>
+              </td></tr>
             ) : viewItems.length === 0 ? (
               <tr><td colSpan={soCot} className="px-3 py-8 text-center text-ink-soft">
                 {soLoc || conLoi || chiChuyen || locChot ? 'Không có dòng nào khớp ô tìm / bộ lọc'
@@ -525,6 +604,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
             ))}
           </tbody>
         </table>
+        )}
         {!loading && soHien < viewItems.length && (
           <div className="sticky left-0 px-3 py-2 text-center text-xs text-ink-soft">
             Đang hiện {fmtNum(Math.min(soHien, viewItems.length))}/{fmtNum(viewItems.length)} dòng…

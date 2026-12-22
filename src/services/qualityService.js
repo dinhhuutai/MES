@@ -39,10 +39,11 @@ export const oqcDone = (date, q, den) => client.get('/quality/oqc/done', { param
 // 18/11/2026: `nguon='SX'` = finish theo 7 điều kiện (BE `utils/dieuKienFinish.js`); `cheDo='CHUA'` = phần in chưa finish
 //   (khoảng ngày = ngày chạy hoàn tất).
 // `tatCa` (chỉ cheDo CHUA): bỏ khoảng ngày — mọi phần in đã xác nhận chạy mà chưa finish.
-export const getOqcFinishList = (tuNgay, denNgay, heThong = false, nguon, cheDo, tatCa = false) =>
+// `lo` / `stamp` (chỉ Chưa finish Tất cả, 22/12/2026): tải theo lượt (`finishPhanIn.danhSachChuaFinishLo`).
+export const getOqcFinishList = (tuNgay, denNgay, heThong = false, nguon, cheDo, tatCa = false, { lo, stamp } = {}) =>
   client.get('/quality/oqc/finish-list', {
     params: { tuNgay, denNgay, heThong: heThong ? 1 : undefined, nguon: nguon || undefined, cheDo: cheDo || undefined,
-      tatCa: tatCa ? 1 : undefined },
+      tatCa: tatCa ? 1 : undefined, lo, stamp },
   });
 // Chuyển finish (SL đạt < SLĐH, hoặc admin đã mở điều kiện) — lý do bắt buộc.
 export const chuyenFinish = (phanInId, lyDo) => client.post(`/quality/finish/${phanInId}/chuyen`, { lyDo });

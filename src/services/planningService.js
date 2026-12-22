@@ -9,6 +9,8 @@ export const saveCaTuan = (body) => client.post('/planning/ca-tuan', body);
 // Release 1
 export const listRelease1Candidates = (params) => client.get('/planning/release1/candidates', { params });
 export const createRelease1 = (body) => client.post('/planning/release1', body);
+// Gợi ý giờ BĐ / KT + định mức cho Release 1 khu Máy (22/12/2026) — { chuyenId, ngay, soLuong, dotVaiIds, dinhMuc?, them? }.
+export const goiYGioRelease1 = (body) => client.post('/planning/release1/goi-y-gio', body);
 // Trả đợt vải ở Release 1 ngược về Kỹ thuật (mở lại READY).
 export const release1TraVeKyThuat = (body) => client.post('/planning/release1/tra-ve-ky-thuat', body);
 // Tạo đợt sản xuất (gộp/tách nhiều đợt vải + SL từng đợt) — màn "Tạo đợt sản xuất"

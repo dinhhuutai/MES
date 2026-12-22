@@ -84,7 +84,7 @@ const COT = [
 
   { ma: 'finish', ten: 'NO -/OK', khoi: 'FINISH', cao: 2, loai: 'co', w: 84, owner: 'finish', gc: 'Đủ 7 điều kiện finish (hoặc Chuyển finish)' },
   { ma: 'ngay_finish', ten: 'Ngày', khoi: 'FINISH', cao: 2, loai: 'ngay', co: 'finish', w: 82 },
-  { ma: 'done', ten: 'NO -/OK', khoi: 'DONE DELIVERY', cao: 2, loai: 'co', w: 84, owner: 'done_delivery', gc: 'Đã finish, giao hết, khách ký nhận, đủ SLĐH (hoặc TP Bán hàng xác nhận)' },
+  { ma: 'done', ten: 'NO -/OK', khoi: 'DONE DELIVERY', cao: 2, loai: 'co', w: 84, owner: 'done_delivery', gc: 'Đã finish, đủ phiếu giao, đủ SLĐH (hoặc TP Bán hàng duyệt ngoại lệ)' },
   { ma: 'ngay_done', ten: 'Ngày', khoi: 'DONE DELIVERY', cao: 2, loai: 'ngay', co: 'done', w: 82 },
   { ma: 'close_fin', ten: 'NO -/OK', khoi: 'CLOSE FINANCE', cao: 2, loai: 'trong', w: 70, gc: CHUA_CO },
   { ma: 'ngay_close_fin', ten: 'Ngày', khoi: 'CLOSE FINANCE', cao: 2, loai: 'trong', w: 70, gc: CHUA_CO },
@@ -130,7 +130,7 @@ export const ngayVN = (iso) => (iso ? String(iso).slice(0, 10).split('-').revers
 
 // Ghi chú mức đơn: đếm phần in theo điều kiện còn thiếu.
 const TEN_DK = Object.fromEntries(DK_FINISH.map((d) => [d.ma, d.ten]));
-const TEN_DONE = { HET_GIAO: 'giao hết', KY_NHAN: 'khách ký nhận', SL_GIAO: 'SL giao đủ SLĐH' };
+const TEN_DONE = { HET_GIAO: 'đủ phiếu giao', SL_GIAO: 'SL giao đủ SLĐH' };
 function ghiChuGop(ds) {
   const dem = (khoa, ten) => {
     const m = new Map();

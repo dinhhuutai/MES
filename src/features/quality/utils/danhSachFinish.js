@@ -91,3 +91,14 @@ export const KIEU_FINISH = {
 export const khopLocChot = (r, ma) => !ma || !!LOC_CHOT.find((x) => x.ma === ma)?.khop(r);
 
 export const fmtDMY =(s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : ''; };
+
+// Xếp dòng danh sách finish / DONE — gương BE `sapXep` (`finishPhanIn` / `doneDelivery`): ngày → khách → đơn → mã hàng → code
+//   phần. Dùng khi ghép các lượt tải theo lượt (mỗi lượt BE chỉ xếp trong lượt).
+const KHOA_XEP = ['ngay', 'ten_khach_hang', 'ma_don_hang', 'ma_hang', 'ma_phan'];
+export function sapXepDongFinish(a, b) {
+  for (let i = 0; i < KHOA_XEP.length; i += 1) {
+    const c = String(a[KHOA_XEP[i]] || '').localeCompare(String(b[KHOA_XEP[i]] || ''), 'vi');
+    if (c) return c;
+  }
+  return 0;
+}

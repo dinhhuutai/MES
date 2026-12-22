@@ -125,6 +125,8 @@ export const MODULES = [
     // 16/12/2026: + Báo cáo doanh thu (khuôn ERP) — tem đã tích chưa giao / đã giao, Doanh thu = SL × đơn giá phần in.
     children: [
       { ten: 'Danh sách tem giao', route: '/giao-hang', perm: 'DELIVERY_VIEW', siSo: 'GH_TEM' },
+      // 22/12/2026: trang riêng Danh sách chưa DONE (mới vào = mọi ngày giao, tải theo lượt) — nút "Chưa DONE" ở màn tem giao vẫn giữ.
+      { ten: 'Danh sách chưa DONE', route: '/giao-hang/chua-done', perm: 'DELIVERY_VIEW' },
       { ten: 'Báo cáo tiến độ giao', route: '/giao-hang/bao-cao-tien-do-giao', perm: 'DELIVERY_VIEW' },
       { ten: 'Báo cáo doanh thu', route: '/giao-hang/bao-cao-doanh-thu', perm: 'DELIVERY_VIEW' },
     ],

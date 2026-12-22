@@ -41,8 +41,12 @@ export const boTemPhieuGiao = (id, dongId, lyDo) => client.post(`/giao-hang/${id
 export const themTemPhieuGiao = (id, items) => client.post(`/giao-hang/${id}/tem`, { items });
 
 // DONE DELIVERY theo phần in (19/11/2026): `cheDo` DONE | CHUA · xác nhận DONE (SL giao < SLĐH) · admin hủy xác nhận.
-export const getDoneDelivery = (tuNgay, denNgay, cheDo, heThong = false) =>
-  client.get('/giao-hang/done-delivery', { params: { tuNgay, denNgay, cheDo, heThong: heThong ? 1 : undefined } });
+// `tatCa` (chỉ CHUA): mọi ngày giao · `lo` / `stamp`: tải theo lượt (22/12/2026 — `doneDelivery.danhSachDoneLo`).
+export const getDoneDelivery = (tuNgay, denNgay, cheDo, heThong = false, { tatCa = false, lo, stamp } = {}) =>
+  client.get('/giao-hang/done-delivery', {
+    params: { tuNgay: tatCa ? undefined : tuNgay, denNgay: tatCa ? undefined : denNgay, cheDo, heThong: heThong ? 1 : undefined,
+      tatCa: tatCa ? 1 : undefined, lo, stamp },
+  });
 export const xacNhanDoneDelivery = (phanInId, ghiChu) => client.post(`/giao-hang/done-delivery/${phanInId}/xac-nhan`, { ghiChu });
 export const huyXacNhanDoneDelivery = (phanInId, lyDo) => client.post(`/giao-hang/done-delivery/${phanInId}/huy-xac-nhan`, { lyDo });
 // Khách ký nhận (tích nhiều + tra theo phiếu giao / đơn / mã hàng / code phần) · điều phối chưa DONE (10/12/2026, mig 141).

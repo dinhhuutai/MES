@@ -1024,6 +1024,9 @@ function TemPanel({ tem, onClose, laGiaCong, layNhan, laAdmin = false, show }) {
 //   29/11/2026: + VẢI HỦY / THIẾU của tem (trước sửa ở khối trong panel — nay khối đó chỉ hiện số). BE ghi sổ vải như cũ
 //   (`kiemVaiTem` / `ghiVaiTem`) rồi gửi SF0 1 lần cùng IDMES.
 const NGAY_CA_RE = /^\d{6}(C1|C2|C3|D1|D2|HC)$/;
+const LOAI_BTP_TEM = [['THUONG', 'Thường'], ['TRUOC', 'BTP trước'], ['CUOI', 'BTP cuối']];
+// Dữ liệu cũ lỡ tích cả 2 ô ⇒ tính BTP trước (cùng ưu tiên SF0 `Labtp`, BE `erpGhiInTem`).
+const loaiBtpCua = (t) => (t?.btp_truoc ? 'TRUOC' : t?.btp_cuoi ? 'CUOI' : 'THUONG');
 const PC_TRONG = { caTruongId: '', chuyenTruong: '', thoIn: '', toInId: '' };
 const chuanTho = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean).join(', ');
 function SuaTemModal({ tem, onClose, onDaLuu, show }) {
@@ -1054,6 +1057,9 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
   const [vHuy, setVHuy] = useState('');
   const [vThieu, setVThieu] = useState('');
   const [vDot, setVDot] = useState('');
+  // LOẠI BTP (22/12/2026, người dùng: "khi sửa cho thêm chức năng sửa nó là BTP hay BTP cuối"): THUONG | TRUOC | CUOI — gương ô
+  //   tích BTP trước / BTP cuối lúc in. Vào / ra BTP trước chỉ khi tem chưa kiểm (BTP trước không đi KCS — BE ẩn / nhả tem ở KCS).
+  const [btp, setBtp] = useState('THUONG');
   const temId = tem?.id;
   useEffect(() => {
     if (!tem) return;
@@ -1061,6 +1067,7 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
     setMaCa(tem.ma_ngay_ca || ''); setNgayCt(tem.ngay_ct || ''); setLyDo(''); setLoi('');
     setBsCty(tem.sl_bo_sung_cty == null ? '' : String(tem.sl_bo_sung_cty));
     setBsKhach(tem.sl_bo_sung_khach == null ? '' : String(tem.sl_bo_sung_khach));
+    setBtp(loaiBtpCua(tem));
   }, [tem]);
   useEffect(() => {
     if (!temId) return undefined;
@@ -1131,6 +1138,10 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
   const vaiNhieuDot = coVai && (vaiGoc.dot_vai || []).length > 1;
   const vaiThieuDot = doiVai && vaiNhieuDot && !vDot;
   if (doiVai) { body.vaiHuy = soVai(vHuy); body.vaiThieu = soVai(vThieu); body.dotVaiId = vDot || null; }
+  const btpGoc = loaiBtpCua(tem);
+  if (btp !== btpGoc) body.btp = btp;
+  // Tem đã kiểm: không vào / ra BTP trước (BE chặn 409) — Thường ↔ BTP cuối vẫn đổi được.
+  const khoaBtp = (ma) => khoaSl && ma !== btpGoc && (ma === 'TRUOC' || btpGoc === 'TRUOC');
   const coDoi = Object.keys(body).length > 0;
   const setP = (k, v) => setPc((x) => ({ ...x, [k]: v }));
 
@@ -1170,6 +1181,25 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
           <Field label="Từ giờ"><TimeSelect value={gioBd} onChange={setGioBd} minuteStep={1} /></Field>
           <Field label="Đến giờ"><TimeSelect value={gioKt} onChange={setGioKt} minuteStep={1} /></Field>
         </div>
+        <Field label="Loại tem (BTP)" hint="BTP trước = in 1 đầu tấm vải, không đi KCS (chỉ kiểm tem BTP cuối) · BTP cuối = in đầu còn lại.">
+          <div className="flex flex-wrap gap-2">
+            {LOAI_BTP_TEM.map(([ma, ten]) => (
+              <label key={ma} title={khoaBtp(ma) ? 'Tem đã kiểm (KCS) — không đổi vào / ra BTP trước được' : undefined}
+                className={`flex items-center gap-1.5 rounded-control border px-3 py-1.5 text-sm ${btp === ma ? 'border-primary bg-primary-wash text-primary' : 'border-line text-ink'}
+                  ${khoaBtp(ma) ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                <input type="radio" name="loai-btp" className="accent-primary" checked={btp === ma} disabled={khoaBtp(ma)}
+                  onChange={() => setBtp(ma)} />
+                {ten}
+              </label>
+            ))}
+          </div>
+        </Field>
+        {btp !== btpGoc && (btp === 'TRUOC' || btpGoc === 'TRUOC') && (
+          <p className="-mt-2 text-xs text-amber-700 dark:text-amber-400">
+            {btp === 'TRUOC' ? 'Tem sẽ ẨN khỏi KCS (tem BTP trước không kiểm — chỉ kiểm tem BTP cuối).'
+              : 'Tem sẽ VÀO lại KCS; SL tem tính vào phần in thường (kiểm lại trần 110% SL release).'}
+          </p>
+        )}
         <Field label="Mã ngày ca (vd 261025C1)">
           <Input value={maCa} onChange={(e) => setMaCa(e.target.value.toUpperCase().replace(/\s+/g, ''))}
             className={caSai ? 'border-danger' : ''} placeholder="YYMMDD + C1/C2/C3/D1/D2/HC" />

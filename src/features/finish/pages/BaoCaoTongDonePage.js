@@ -403,8 +403,8 @@ export default function BaoCaoTongDonePage() {
                   chuyển tiếp — cộng phần in đã DONE trong {tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`}
                 </>
               )}
-              {' '}· DONE = đã finish + mọi SL đạt đã lên phiếu giao + khách ký nhận + đủ SLĐH (hoặc TP Bán hàng xác nhận giao thiếu) · tổ như
-              Báo cáo tổng finish · bấm 1 số để xem chi tiết · ký nhận / xác nhận làm ở Giao hàng › Chưa DONE.
+              {' '}· DONE = đã finish + mọi SL đạt đã lên phiếu giao + đủ SLĐH (hoặc TP Bán hàng duyệt ngoại lệ giao thiếu) · tổ như
+              Báo cáo tổng finish · bấm 1 số để xem chi tiết · duyệt ngoại lệ làm ở Giao hàng › Danh sách chưa DONE.
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <OSo icon="package" nhan="Tổng phần in" giaTri={fmtNum(t.tong.phan)} tone="primary"
@@ -413,7 +413,7 @@ export default function BaoCaoTongDonePage() {
                 phu={`${fmtNum(t.da.po)} PO · SL ${fmtNum(t.da.sl)} (${ptO(t.pct.sl)})`} onClick={() => bamSo({ loai: 'da' })} />
               <OSo icon="alert-triangle" nhan="Quá hạn" giaTri={fmtNum(t.qua_han.phan)} tone="danger"
                 phu={`SL ${fmtNum(t.qua_han.sl)} · đến hạn hôm nay ${fmtNum(t.den_han.phan)}`} onClick={() => bamSo({ loai: 'qua_han' })} />
-              <OSo icon="clock" nhan="Chờ ký nhận / xác nhận" giaTri={fmtNum(tonTong.cho_ky.phan)} tone="warning"
+              <OSo icon="clock" nhan="Chờ duyệt ngoại lệ" giaTri={fmtNum(tonTong.cho_ky.phan)} tone="warning"
                 phu={`Chưa finish ${fmtNum(tonTong.chua_finish.phan)} · chưa giao khách ${fmtNum(tonTong.chua_giao.phan)}`}
                 onClick={() => bamSo({ loai: 'cho_ky' })} />
             </div>

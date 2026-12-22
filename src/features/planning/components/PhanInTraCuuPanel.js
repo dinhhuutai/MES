@@ -115,7 +115,7 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
   const [loi, setLoi] = useState('');
   // SỬA KẾ HOẠCH LỆNH (28/10/2026, người dùng: "bấm vào 1 phần in hiện sidebar thì cho sửa thông tin kế hoạch luôn, có gửi
   //   ERP — hủy cái cũ rồi gửi cái mới") — dùng lại modal của Quản trị phần in; BE gọi CHÍNH Lập lại kế hoạch.
-  const { can } = usePermissions();
+  const { can, permissions } = usePermissions();
   // Dòng KẾ HOẠCH GỐC của lệnh đã bị Sản xuất gộp (`ma_lenh_chay`) — lệnh đó đã HỦY, kế hoạch nằm trong lệnh đang chạy
   //   ⇒ không sửa ở dòng này (sửa ở dòng của lệnh đang chạy, SL trong ô là TỔNG cả phần chạy chung).
   const laKhGop = !!row?.ma_lenh_chay;
@@ -127,6 +127,12 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
   const coHuyKhThuong = coSuaKh && LENH_CHUA_CHAY.includes(row?.lenh_trang_thai);
   const quaNgay = quaNgayKh(row?.ngay_ke_hoach);
   const lyDoQuaNgay = `Đã qua ngày kế hoạch ${fmtDate(row?.ngay_ke_hoach)} — chỉ sửa / hủy kế hoạch khi chưa qua ngày kế hoạch`;
+  // ADMIN hủy kế hoạch được cả khi đã qua ngày (22/12/2026, gương BE `kiemChuaQuaNgayKh boQuaNgay`) — Sửa vẫn chặn.
+  const laAdmin = permissions.includes('*');
+  const khoaHuy = quaNgay && !laAdmin;
+  const ghiChuQuaNgay = laAdmin
+    ? `Đã qua ngày kế hoạch ${fmtDate(row?.ngay_ke_hoach)} — chỉ admin còn hủy được kế hoạch`
+    : lyDoQuaNgay;
   const [suaGoc, setSuaGoc] = useState(false);
   const [huyKh, setHuyKh] = useState(null); // { lyDo, kieu: 'GOP' | 'THUONG' } | null
   const [dangHuy, setDangHuy] = useState(false);
@@ -243,12 +249,12 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
               <span className="text-xs text-ink-soft">
                 Kế hoạch gốc ngày {fmtDate(row.ngay_ke_hoach)} của {row.ma_lenh_san_xuat} ({fmtNum(row.sl_release_phan)}) — lệnh
                 {' '}{row.ma_lenh_chay} vẫn chạy giữ nguyên số lượng, tem, tiến độ.
-                {quaNgay && <span className="block text-warning">{lyDoQuaNgay}</span>}
+                {quaNgay && <span className="block text-warning">{ghiChuQuaNgay}</span>}
               </span>
               <span className="inline-flex flex-wrap gap-2">
                 <Button variant="secondary" icon="edit" disabled={quaNgay} title={quaNgay ? lyDoQuaNgay : undefined}
                   onClick={() => { taiDanhMuc(); setSuaGoc(true); }}>Sửa kế hoạch gốc</Button>
-                <Button variant="secondary" icon="x" disabled={quaNgay} title={quaNgay ? lyDoQuaNgay : undefined}
+                <Button variant="secondary" icon="x" disabled={khoaHuy} title={khoaHuy ? lyDoQuaNgay : undefined}
                   onClick={() => setHuyKh({ lyDo: '', kieu: 'GOP' })}>Hủy kế hoạch (giữ sản xuất)</Button>
               </span>
             </div>
@@ -258,12 +264,12 @@ export default function PhanInTraCuuPanel({ open, onClose, row, show, onDaSuaKeH
               <span className="text-xs text-ink-soft">
                 Sửa chuyền · ngày · giờ · SL release · thợ in kế hoạch của lệnh {row.ma_lenh_san_xuat} — lưu xong hệ thống hủy kế hoạch cũ bên ERP rồi gửi kế hoạch mới.
                 {coHuyKhThuong && ' Hủy kế hoạch = lệnh chưa chạy bị hủy, đợt vải về Release 1.'}
-                {coHuyKhThuong && quaNgay && <span className="block text-warning">{lyDoQuaNgay}</span>}
+                {coHuyKhThuong && quaNgay && <span className="block text-warning">{ghiChuQuaNgay}</span>}
               </span>
               <span className="inline-flex flex-wrap gap-2">
                 <Button variant="secondary" icon="edit" onClick={moSuaKeHoach}>Sửa kế hoạch</Button>
                 {coHuyKhThuong && (
-                  <Button variant="danger" icon="x" disabled={quaNgay} title={quaNgay ? lyDoQuaNgay : undefined}
+                  <Button variant="danger" icon="x" disabled={khoaHuy} title={khoaHuy ? lyDoQuaNgay : undefined}
                     onClick={() => setHuyKh({ lyDo: '', kieu: 'THUONG' })}>Hủy kế hoạch</Button>
                 )}
               </span>
