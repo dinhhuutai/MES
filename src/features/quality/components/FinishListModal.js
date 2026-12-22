@@ -293,6 +293,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
         mucTieu, nhanKetQua: chua ? 'CHƯA FINISH' : 'KẾT QUẢ FINISH',
         fileName: chua ? 'danh-sach-chua-finish' : 'danh-sach-finish', ngay: tatCa ? `tat-ca-${denNgay}` : denNgay,
         mucTieuDs: { items: mtItems, theoPhan: mt.data?.theo_phan || [], tieuDe: `MỤC TIÊU FINISH${khu} ${fmtDMY(ngayTieuDe)} (hạn giao ${fmtDMY(ngayTieuDe)})` },
+        finishDone: chua ? null : { ngayChu: khoang },
       });
     } catch (e) {
       show(e.message || 'Xuất Excel thất bại', 'error');

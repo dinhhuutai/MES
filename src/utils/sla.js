@@ -19,7 +19,7 @@ export function evalSla(tgVao, slaPhut, canhBaoPhut, now = Date.now()) {
 // Class nền cho 1 hàng bảng theo trạng thái SLA (dùng với DataTable rowClassName).
 export function slaRowClass(status) {
   if (status === 'NGHEN') return 'bg-rose-50 dark:bg-rose-950/30';
-  if (status === 'SAP_NGHEN') return 'bg-amber-50 dark:bg-amber-950/30';
+  if (status === 'SAP_NGHEN') return 'bg-amber-100 dark:bg-amber-900/40';
   return '';
 }
 

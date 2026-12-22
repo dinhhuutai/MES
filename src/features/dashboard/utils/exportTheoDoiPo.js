@@ -14,11 +14,11 @@ const gioO = (t) => (t ? new Date(new Date(t).getTime() + 7 * 3600e3) : null);
 function ghiO(o, cot, dong) {
   const v = giaTri(cot, dong);
   switch (cot.loai) {
-    case 'so': case 'dem': o.value = v; o.numFmt = '#,##0'; break;
+    case 'so': case 'dem': o.value = v; o.numFmt = '#,##0;-#,##0;"-"'; break; // 0 hiện "-" như màn hình
     case 'moc':
       if ('t' in v) { o.value = gioO(v.t); o.numFmt = 'dd/mm/yy hh:mm'; } else o.value = `${v.qua}/${v.tong}`;
       break;
-    case 'pt': o.value = v === null ? null : v / 100; o.numFmt = '0.0%'; break;
+    case 'pt': o.value = v === null ? null : v / 100; o.numFmt = '0.0%;-0.0%;"-"'; break;
     case 'co':
       o.value = chuCo(v);
       o.font = { ...o.font, bold: true, color: { argb: v.ok ? 'FF047857' : 'FFDC2626' } };

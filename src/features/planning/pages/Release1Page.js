@@ -515,6 +515,9 @@ export default function Release1Page() {
   };
   // `ep` (mig 126) = dòng đang mở là phần ÉP ỦI ⇒ gửi `dotVaiIdsEp` (lệnh ép, sức chứa riêng).
   const submitReleaseLoi = async (dotVaiIds, ep) => {
+    if (laChuyenMay(chuyen, form.chuyenId) && (!form.gioBd || !form.gioKt)) {
+      show('Chuyền khu Máy phải nhập giờ bắt đầu và giờ kết thúc', 'error'); return;
+    }
     // Đợt vải quá SLA ⇒ nhập lý do nghẽn trước khi release (mig 106).
     if (!(await hoiLyDoNghen(rows.filter((r) => dotVaiIds.includes(r.dot_vai_id) && laEp(r) === ep)))) return;
     setSaving(true);
@@ -890,10 +893,10 @@ export default function Release1Page() {
                 <Field label="Ngày kế hoạch">
                   <Input type="date" value={form.ngayKeHoach} onChange={(e) => setForm({ ...form, ngayKeHoach: e.target.value })} />
                 </Field>
-                <Field label="Giờ bắt đầu">
+                <Field label="Giờ bắt đầu" required={laChuyenMay(chuyen, form.chuyenId)}>
                   <TimeSelect value={form.gioBd} onChange={(v) => { setForm((f) => ({ ...f, gioBd: v })); setFormTay((x) => ({ ...x, gio: true })); }} minuteStep={5} />
                 </Field>
-                <Field label="Giờ kết thúc">
+                <Field label="Giờ kết thúc" required={laChuyenMay(chuyen, form.chuyenId)}>
                   <TimeSelect value={form.gioKt} onChange={(v) => { setForm((f) => ({ ...f, gioKt: v })); setFormTay((x) => ({ ...x, gio: true })); }} minuteStep={5} />
                 </Field>
               </div>
@@ -970,10 +973,10 @@ export default function Release1Page() {
                   <Input type="date" value={tvForm.ngayKeHoach} onChange={(e) => setTvForm((f) => ({ ...f, ngayKeHoach: e.target.value }))} />
                 </Field>
                 <div />
-                <Field label="Giờ bắt đầu">
+                <Field label="Giờ bắt đầu" required={laChuyenMay(chuyen, tvForm.chuyenId)}>
                   <TimeSelect value={tvForm.gioBd} onChange={(v) => setTvForm((f) => ({ ...f, gioBd: v }))} minuteStep={5} />
                 </Field>
-                <Field label="Giờ kết thúc">
+                <Field label="Giờ kết thúc" required={laChuyenMay(chuyen, tvForm.chuyenId)}>
                   <TimeSelect value={tvForm.gioKt} onChange={(v) => setTvForm((f) => ({ ...f, gioKt: v }))} minuteStep={5} />
                 </Field>
               </div>

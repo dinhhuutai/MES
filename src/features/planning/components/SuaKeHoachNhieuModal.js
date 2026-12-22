@@ -28,16 +28,17 @@ const SONG_SONG = 4; // số lệnh tải chi tiết cùng lúc
 const TEN_TT = { RELEASE_1: 'Test Run', RELEASE_2: 'Chờ chạy', SAN_XUAT: 'Sản xuất', HOAN_TAT: 'Hoàn tất', GIA_CONG: 'Gia công' };
 
 // Chọn chuyền gọn cho 1 ô bảng — nhóm theo loại chuyền (`optgroup`). Dùng chung modal Release 1 nhiều phần in.
-export function ChonChuyen({ chuyen, value, onChange, trong, disabled }) {
+// `loai` (mã loại chuyền, vd MAY) = chỉ liệt kê chuyền loại đó (vẫn giữ chuyền đang chọn) — nút loại chuyền ở Release 1 nhiều phần in.
+export function ChonChuyen({ chuyen, value, onChange, trong, disabled, loai = '' }) {
   const nhom = useMemo(() => {
     const m = new Map();
-    (chuyen || []).forEach((c) => {
+    (chuyen || []).filter((c) => !loai || c.ma_loai_chuyen === loai || String(c.id) === String(value)).forEach((c) => {
       const k = c.loai_chuyen || 'Khác';
       if (!m.has(k)) m.set(k, []);
       m.get(k).push(c);
     });
     return [...m.entries()];
-  }, [chuyen]);
+  }, [chuyen, loai, value]);
   return (
     <Select value={value || ''} disabled={disabled} onChange={(e) => onChange(e.target.value)} className="!h-9 min-w-[9rem] !px-2">
       <option value="">{trong}</option>

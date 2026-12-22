@@ -94,6 +94,7 @@ export function dongPhanIn(f, p) {
     owner: '', qa: '',
     ghi_chu: f.finish === false ? (f.ghi_chu || '') : (KIEU_FINISH[f.kieu_finish] || ''),
     _po: f.ma_don_hang || '', _ma: `${f.ma_don_hang || ''}|${f.ma_hang || ''}`, _phan: f.phan_in_id, _slnv: so(f.slnv),
+    _chuyen: f.ma_chuyen || '', _sl_giao: so(t.sl_da_giao), // sheet Finish -> Done
   };
   return tyLe(r);
 }
@@ -234,6 +235,7 @@ export const khoiFinish = (rows, mucTieu, nhanKetQua = 'KẾT QUẢ FINISH') => 
  */
 export default async function exportFinishPhanExcel(items, theoPhan, {
   tieuDe = 'DANH SÁCH FINISH', mucTieu = null, nhanKetQua = 'KẾT QUẢ FINISH', fileName = 'danh-sach-finish', ngay = '', mucTieuDs = null,
+  finishDone = null, // { ngayChu } — có thì thêm sheet "Finish -> Done" (chỉ Danh sách ĐÃ finish)
 } = {}) {
   const ExcelJS = await taiExcelJs();
   const theoId = new Map((theoPhan || []).map((p) => [String(p.phan_in_id), p]));
@@ -253,7 +255,126 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
     ]);
   }
 
+  if (finishDone) veSheetFinishDone(wb, rows, finishDone.ngayChu || '');
+
   await taiXuong(wb, `${fileName}${ngay ? `-${ngay}` : ''}.xlsx`);
+}
+
+// ─── SHEET "Finish -> Done" (22/12/2026 — mẫu giấy "DANH SÁCH FINISH XÁC NHẬN DONE" người dùng gửi) ───
+//   Cùng dòng `dongPhanIn` của sheet Danh sách finish, chỉ đổi form: dòng tóm tắt Ngày · PO · Mã · Phần · SLĐH; bảng 2 tầng;
+//   cột FINISH (Sản xuất / QC) và KÝ XN DONE BÁN HÀNG để trống cho ký tay; cuối tờ 5 ô ký Sản xuất · Kế hoạch · Chất lượng ·
+//   Bán hàng · Tài chính. SLNV = tổng vải nhận · Thiếu / Dư = SL dư − SL thiếu lúc kiểm (âm = thiếu) · SL giao = Σ phiếu đã giao.
+const COT_FD = [
+  { k: 'stt', p: ['STT'], w: 5 },
+  { k: '_chuyen', p: ['Chuyền'], w: 9 },
+  { k: 'kh', p: ['KH'], w: 11 },
+  { k: 'don', p: ['PO'], w: 15 },
+  { k: 'ma', p: ['Mã'], w: 22 },
+  { k: 'mau', p: ['PHẦN IN', 'Màu vải'], w: 11 },
+  { k: 'kv', p: ['PHẦN IN', 'Kích vải'], w: 10 },
+  { k: 'kp', p: ['PHẦN IN', 'Kích phim'], w: 10 },
+  { k: 'sldh', p: ['SLĐH'], w: 8, so: true },
+  { k: '_slnv_fd', p: ['SLNV'], w: 8, so: true },
+  { k: 'in_tong', p: ['SL in'], w: 8, so: true },
+  { k: 'kcs_dat', p: ['KẾT QUẢ KIỂM TRA', 'Đạt'], w: 8, so: true },
+  { k: 'kd', p: ['KẾT QUẢ KIỂM TRA', 'Không đạt'], w: 9, so: true },
+  { k: 'sua_dat', p: ['KẾT QUẢ KIỂM TRA', 'Sửa đạt'], w: 8, so: true },
+  { k: 'tong_huy', p: ['KẾT QUẢ KIỂM TRA', 'Hủy'], w: 7, so: true },
+  { k: '_thieu_du', p: ['KẾT QUẢ KIỂM TRA', 'Thiếu/ Dư'], w: 9, so: true },
+  { k: 'nhap_kho', p: ['SL vào kho'], w: 9, so: true },
+  { k: '_fin_sx', p: ['FINISH', 'Sản xuất'], w: 10 },
+  { k: '_fin_qc', p: ['FINISH', 'QC'], w: 10 },
+  { k: '_sl_giao', p: ['SL giao'], w: 9, so: true },
+  { k: '_ky_done', p: ['KÝ XN DONE BÁN HÀNG'], w: 14 },
+  { k: 'ghi_chu', p: ['Ghi chú'], w: 26 },
+];
+// 5 ô ký cuối tờ: [nhãn, cột đầu, cột cuối] (1-based, theo COT_FD).
+const KY_FD = [['Phòng sản xuất', 1, 5], ['Phòng Kế hoạch', 6, 9], ['Phòng Chất Lượng', 10, 15], ['Phòng Bán Hàng', 16, 17], ['Phòng Tài chính', 18, 22]];
+const TNR = 'Times New Roman';
+
+function veSheetFinishDone(wb, rows, ngayChu) {
+  const ws = wb.addWorksheet('Finish -> Done');
+  const cot = COT_FD; const N = cot.length;
+  ws.columns = cot.map((c) => ({ width: c.w }));
+  const font = (o, x = {}) => { o.font = { name: TNR, size: 11, ...x }; };
+
+  ws.mergeCells(1, 1, 1, N);
+  const t = ws.getCell(1, 1);
+  t.value = 'DANH SÁCH FINISH XÁC NHẬN DONE'; font(t, { bold: true, size: 22 }); t.alignment = giua;
+  ws.getRow(1).height = 36;
+  for (let c = 1; c <= N; c += 1) ws.getCell(1, c).border = border;
+
+  // Dòng 2 — tóm tắt (nhãn đậm + số).
+  const tg = tong(rows);
+  ws.mergeCells(2, 6, 2, 7);
+  [[5, 'Ngày'], [6, ngayChu], [8, 'PO'], [9, tg.tong_po], [10, 'Mã'], [11, tg.tong_ma], [12, 'Phần'], [13, tg.phan], [14, 'SLĐH'], [15, tg.sldh]]
+    .forEach(([c, v]) => {
+      const o = ws.getCell(2, c);
+      o.value = v; font(o, { bold: true }); o.alignment = giua;
+      if (typeof v === 'number') o.numFmt = '#,##0';
+    });
+  ws.getRow(2).height = 22;
+
+  // Tiêu đề 2 tầng (dòng 3–4).
+  const R1 = 3; const R2 = 4;
+  const oTd = (r, c, v) => { const o = ws.getCell(r, c); o.value = v; font(o, { bold: true }); o.alignment = giua; };
+  for (let i = 0; i < N;) {
+    const c = cot[i];
+    if (c.p.length === 1) {
+      ws.mergeCells(R1, i + 1, R2, i + 1); oTd(R1, i + 1, c.p[0]); i += 1;
+    } else {
+      let j = i;
+      while (j + 1 < N && cot[j + 1].p.length === 2 && cot[j + 1].p[0] === c.p[0]) j += 1;
+      ws.mergeCells(R1, i + 1, R1, j + 1); oTd(R1, i + 1, c.p[0]);
+      for (let x = i; x <= j; x += 1) oTd(R2, x + 1, cot[x].p[1]);
+      i = j + 1;
+    }
+  }
+  [R1, R2].forEach((r) => { for (let c = 1; c <= N; c += 1) ws.getCell(r, c).border = border; });
+  ws.getRow(R1).height = 22; ws.getRow(R2).height = 30;
+  ws.views = [{ state: 'frozen', ySplit: R2 }];
+
+  // Dữ liệu.
+  const trai = new Set(['kh', 'don', 'ma', 'mau', 'ghi_chu']);
+  rows.forEach((r, i) => {
+    const gt = { ...r, stt: i + 1, _slnv_fd: so(r.sl_nhan) || so(r._slnv), _thieu_du: so(r.k_du) - so(r.k_thieu) };
+    const d = ws.addRow(cot.map((c) => (c.so ? (gt[c.k] ?? null) : (gt[c.k] ?? ''))));
+    d.height = 30;
+    d.eachCell({ includeEmpty: true }, (o, j) => {
+      const c = cot[j - 1];
+      o.border = border; font(o);
+      if (c.so) { o.numFmt = SO; o.alignment = { horizontal: 'right', vertical: 'middle' }; } else {
+        o.alignment = { vertical: 'middle', wrapText: true, horizontal: trai.has(c.k) ? 'left' : 'center' };
+      }
+    });
+  });
+
+  // 5 ô ký: "Ngày … tháng … năm …" · tên phòng + (ký xác nhận kèm họ tên) · khoảng trống để ký.
+  const rNgay = ws.rowCount + 1; const rTen = rNgay + 1; const rKy = rTen + 4;
+  KY_FD.forEach(([ten, a, b]) => {
+    ws.mergeCells(rNgay, a, rNgay, b);
+    const n = ws.getCell(rNgay, a);
+    n.value = 'Ngày ....... tháng ............ năm ............'; font(n, { bold: true }); n.alignment = giua;
+    ws.mergeCells(rTen, a, rKy, b);
+    const o = ws.getCell(rTen, a);
+    o.value = { richText: [
+      { text: `${ten}\n`, font: { name: TNR, size: 12, bold: true, italic: true } },
+      { text: '(ký xác nhận kèm họ tên)', font: { name: TNR, size: 11, bold: true, italic: true } },
+    ] };
+    o.alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+    for (let r = rNgay; r <= rKy; r += 1) {
+      for (let c = a; c <= b; c += 1) {
+        ws.getCell(r, c).border = {
+          ...(r === rNgay ? { top: thin } : {}), ...(r === rKy ? { bottom: thin } : {}),
+          ...(c === a ? { left: thin } : {}), ...(c === b ? { right: thin } : {}),
+        };
+      }
+    }
+  });
+  ws.getRow(rNgay).height = 22;
+  for (let r = rTen; r <= rKy; r += 1) ws.getRow(r).height = 26;
+  ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+  return ws;
 }
 
 export async function taiXuong(wb, ten) {

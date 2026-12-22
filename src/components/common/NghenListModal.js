@@ -72,7 +72,7 @@ const LOAI = {
   NGHEN: { ten: 'nghẽn', tieuDe: 'Danh sách nghẽn', tone: 'danger', nut: 'Nghẽn', nen: 'bg-rose-50/60 dark:bg-rose-950/20',
     moTa: <>Chỉ liệt kê mục <b className="text-danger">đã quá SLA</b> của màn này — đúng những hàng đang tô đỏ trên bảng. Sắp xếp theo mức quá hạn nặng nhất trước.</>,
     rong: 'Không có mục nào đang nghẽn ở màn này 🎉' },
-  SAP_NGHEN: { ten: 'cảnh báo', tieuDe: 'Danh sách cảnh báo', tone: 'warning', nut: 'Cảnh báo', nen: 'bg-amber-50/60 dark:bg-amber-950/20',
+  SAP_NGHEN: { ten: 'cảnh báo', tieuDe: 'Danh sách cảnh báo', tone: 'warning', nut: 'Cảnh báo', nen: 'bg-amber-100/70 dark:bg-amber-900/30',
     moTa: <>Chỉ liệt kê mục <b className="text-warning">sắp quá SLA</b> (đang tô vàng trên bảng). Sắp xếp theo mục sắp tới hạn nhất trước.</>,
     rong: 'Không có mục nào đang cảnh báo ở màn này.' },
 };

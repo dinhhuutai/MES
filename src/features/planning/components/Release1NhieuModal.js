@@ -10,7 +10,7 @@ import { createRelease1 } from '../../../services/planningService';
 import { fmtNum } from '../../../utils/format';
 import { laEp, nhanCongDoan, epChoLapSau } from '../../../utils/luongSanXuat';
 import { chuanDinhMuc } from './DinhMucField';
-import { ChonChuyen, OGio, PhanInO, GON_BANG } from './SuaKeHoachNhieuModal';
+import { ChonChuyen, OGio, PhanInO } from './SuaKeHoachNhieuModal';
 import { laChuyenGiaCong } from '../utils/chuyenGiaCong';
 import { gomDotCungCodePhan, dotIdsCuaDong } from '../utils/gomDotRelease1';
 import { mkTs } from '../../system/components/QuanTriToanCanh';
@@ -27,11 +27,15 @@ import { laChuyenMay, goiYMotDong, moTaGoiY } from '../utils/goiYGioRelease1';
 //   trống sớm nhất của máy, LẦN LƯỢT từ trên xuống — dòng dưới cùng máy cùng ngày xếp sau các dòng trên (gửi khối giờ của dòng trên
 //   làm "bận"). Ô sửa tay (`tay.gio` / `tay.dm`, kể cả qua Nhập chung) giữ nguyên; xóa trắng ô chung ⇒ về tự động.
 const COT = ['chuyenId', 'ngay', 'gioBd', 'gioKt', 'thoIn', 'dinhMuc'];
-const O_NGAY = 'h-9 w-full rounded-input border border-line px-2 text-sm focus:border-primary focus:outline-none';
+const O_NGAY = 'h-8 w-full rounded-input border border-line px-2 text-xs focus:border-primary focus:outline-none';
+// Bảng GỌN (22/12/2026 — người dùng: "nội dung modal nhỏ lại"): ô nhập cao 8, chữ xs.
+const GON_NHO = '[&_select]:!h-8 [&_select]:!py-0 [&_select]:!text-xs [&_input:not([type=checkbox])]:!h-8 [&_input:not([type=checkbox])]:!text-xs';
 const conCua = (g) => Number(g.con_release ?? g.so_luong_vai_ve) || 0;
 
-function loiDong(r) {
+function loiDong(r, chuyen) {
   if (!r.f.chuyenId) return 'Chọn chuyền';
+  // Chuyền khu Máy bắt buộc giờ BĐ + KT (BE `batBuocGioMay`, 422 THIEU_GIO_MAY).
+  if (laChuyenMay(chuyen, r.f.chuyenId) && (!r.f.gioBd || !r.f.gioKt)) return 'Chuyền Máy phải có giờ BĐ + KT';
   if (String(r.f.sl) !== String(r.goc.sl)) {
     const n = Number(r.f.sl);
     if (r.f.sl === '' || !Number.isInteger(n) || n <= 0) return 'SL release phải là số nguyên > 0';
@@ -49,6 +53,13 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
   const [dong, setDong] = useState([]);
   const [chung, setChung] = useState({ chuyenId: '', ngay: '', gioBd: '', gioKt: '', thoIn: '', dinhMuc: '', btp: false });
   const [dang, setDang] = useState(false);
+  // Nút loại chuyền (22/12/2026): lọc danh sách ở MỌI ô Chuyền của modal cho chọn nhanh (chuyền đang chọn vẫn giữ). Mặc định Tất cả.
+  const loaiChuyen = useMemo(() => {
+    const m = new Map();
+    (chuyen || []).forEach((c) => { if (c.ma_loai_chuyen && !m.has(c.ma_loai_chuyen)) m.set(c.ma_loai_chuyen, c.loai_chuyen || c.ma_loai_chuyen); });
+    return [...m.entries()].map(([ma, ten]) => ({ ma, ten }));
+  }, [chuyen]);
+  const [loai, setLoai] = useState('');
   const dangGui = useRef(false); // chốt bấm đúp (như `Release1Page dangGui`) — `dang` chỉ khóa nút sau khi vẽ lại
 
   useEffect(() => {
@@ -119,7 +130,7 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
   const boDong = (key) => setDong((x) => x.filter((r) => r.key !== key));
 
   const conLai = dong.filter(sua);
-  const loiNhap = conLai.map((r) => [r, loiDong(r)]).filter(([, l]) => l);
+  const loiNhap = conLai.map((r) => [r, loiDong(r, chuyen)]).filter(([, l]) => l);
   const tongSl = useMemo(() => dong.reduce((a, r) => a + (Number(r.f.sl) || 0), 0), [dong]);
   const soDot = dong.reduce((a, r) => a + (r.g._dots || [r.g]).length, 0);
 
@@ -162,8 +173,8 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
     else { show(`Đã release ${conLai.length} dòng (${ok.length} đợt vải)`); onClose(); }
   };
 
-  const th = 'border border-line/70 px-2 py-2 text-left text-xs font-semibold text-ink-soft whitespace-nowrap';
-  const td = 'border-x border-line/40 px-2 py-1.5 align-top';
+  const th = 'border border-line/70 px-1.5 py-1.5 text-left text-[11px] font-semibold text-ink-soft whitespace-nowrap';
+  const td = 'border-x border-line/40 px-1.5 py-1 align-top';
 
   return (
     <Modal open={open} onClose={() => (dang ? null : onClose())} size="full" lapDay
@@ -176,13 +187,24 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
           </Button>
         </>
       )}>
-      <p className="shrink-0 pb-2 text-xs text-ink-soft">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 pb-2 text-xs">
+        <span className="text-ink-soft">Loại chuyền:</span>
+        {[{ ma: '', ten: 'Tất cả' }, ...loaiChuyen].map((l) => (
+          <button key={l.ma || 'all'} type="button" onClick={() => setLoai(l.ma)}
+            className={`rounded-full px-2.5 py-0.5 font-semibold ring-1 transition ${loai === l.ma
+              ? 'bg-primary text-white ring-primary' : 'bg-surface text-ink-soft ring-line hover:bg-surface-muted'}`}>
+            {l.ten}
+          </button>
+        ))}
+        <span className="text-ink-soft">— ô Chuyền chỉ liệt kê chuyền loại đã chọn</span>
+      </div>
+      <p className="shrink-0 pb-2 text-[11px] leading-snug text-ink-soft">
         Mỗi dòng = 1 lệnh (các đợt cùng code phần gom chung). Hàng <b className="text-ink">Nhập chung</b>: đổi ô nào thì ô đó của mọi dòng
         đổi theo — sau đó vẫn sửa riêng từng dòng (xóa trắng ô chung = về mặc định). SL release để nguyên = release phần còn lại.
         Đợt chưa Ready lưu <b className="text-ink">Kế hoạch tạm</b>; chuyền gia công vào thẳng Kế hoạch › Gia công.
       </p>
       <div className="min-h-0 flex-1 overflow-auto rounded-control border border-line">
-        <table className={`w-full border-collapse text-sm ${GON_BANG}`}>
+        <table className={`w-full border-collapse text-xs ${GON_NHO}`}>
           <thead className="sticky top-0 z-10 bg-surface">
             <tr className="bg-surface-muted">
               <th className={th}>#</th>
@@ -200,18 +222,18 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
             <tr className="bg-primary-wash/60">
               <td className={`${td} text-xs font-semibold text-primary`} colSpan={4}>Nhập chung — áp cho mọi dòng</td>
               <td className={td}>
-                <div className="w-44 space-y-1.5">
-                  <ChonChuyen chuyen={chuyen} value={chung.chuyenId} trong="— chọn chung —" onChange={(v) => datChung('chuyenId', v)} />
+                <div className="w-40 space-y-1">
+                  <ChonChuyen chuyen={chuyen} loai={loai} value={chung.chuyenId} trong="— chọn chung —" onChange={(v) => datChung('chuyenId', v)} />
                   <NgayInput value={chung.ngay} onChange={(e) => datChung('ngay', e.target.value)} className={O_NGAY} />
                 </div>
               </td>
               <td className={td}><OGio value={chung.gioBd} onChange={(v) => datChung('gioBd', v)} /></td>
               <td className={td}><OGio value={chung.gioKt} onChange={(v) => datChung('gioKt', v)} /></td>
               <td className={td}>
-                <div className="w-56"><NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." /></div>
+                <div className="w-48"><NhieuNguoiSelect value={chung.thoIn} onChange={(v) => datChung('thoIn', v)} options={users} placeholder="Thợ in chung..." /></div>
               </td>
               <td className={td}>
-                <div className="w-28 space-y-1.5">
+                <div className="w-24 space-y-1">
                   <Input inputMode="numeric" value={chung.dinhMuc} placeholder="SP/giờ"
                     onChange={(e) => datChung('dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />
                   <label className="flex items-center gap-1.5 text-xs text-ink-soft">
@@ -235,7 +257,7 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
               const g = r.g;
               const dots = g._dots || [g];
               const khoa = !sua(r) || dang;
-              const loi = sua(r) ? loiDong(r) : '';
+              const loi = sua(r) ? loiDong(r, chuyen) : '';
               const doi = COT.concat(['sl']).filter((k) => String(r.f[k] ?? '') !== String(r.goc[k] ?? ''));
               const vien = (k) => (doi.includes(k) ? 'rounded-input ring-2 ring-amber-300' : '');
               const cd = nhanCongDoan(g.luong_sx, g.giai_doan, g.phuong_an_in);
@@ -244,14 +266,14 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                 <tr key={r.key} className={`border-t border-line/60 ${r.kq?.ok ? 'bg-emerald-50/60 dark:bg-emerald-950/20' : ''}`}>
                   <td className={`${td} tabular-nums text-ink-soft`}>{i + 1}</td>
                   <td className={td}>
-                    <div className="w-40 whitespace-normal break-words text-xs">
+                    <div className="w-36 whitespace-normal break-words text-[11px] leading-tight">
                       <div className="text-ink">{[g.ten_khach_hang, g.ma_don_hang].filter(Boolean).join(' · ')}</div>
                       {g.nha_gia_cong && <div className="text-ink-soft">NGC {g.nha_gia_cong}</div>}
                     </div>
                   </td>
                   <td className={td}><PhanInO rows={dots} cd={cd} /></td>
                   <td className={td}>
-                    <div className="w-28 space-y-1">
+                    <div className="w-24 space-y-1">
                       <div className="text-xs text-ink-soft">Còn <b className="tabular-nums text-ink">{fmtNum(conCua(g))}</b></div>
                       <div className={vien('sl')}>
                         <Input type="number" min={1} value={r.f.sl} disabled={khoa} className="text-right"
@@ -260,8 +282,8 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                     </div>
                   </td>
                   <td className={td}>
-                    <div className="w-44 space-y-1.5">
-                      <div className={vien('chuyenId')}><ChonChuyen chuyen={chuyen} value={r.f.chuyenId} trong="— chọn —" disabled={khoa} onChange={(v) => datO(r.key, 'chuyenId', v)} /></div>
+                    <div className="w-40 space-y-1">
+                      <div className={vien('chuyenId')}><ChonChuyen chuyen={chuyen} loai={loai} value={r.f.chuyenId} trong="— chọn —" disabled={khoa} onChange={(v) => datO(r.key, 'chuyenId', v)} /></div>
                       <div className={vien('ngay')}>
                         <NgayInput value={r.f.ngay} disabled={khoa} onChange={(e) => datO(r.key, 'ngay', e.target.value)} className={O_NGAY} />
                       </div>
@@ -270,7 +292,7 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                   <td className={td} colSpan={1}>
                     <div className={vien('gioBd')}><OGio value={r.f.gioBd} onChange={(v) => !khoa && datO(r.key, 'gioBd', v)} /></div>
                     {r.goiY && !r.kq?.ok && (
-                      <div className={`mt-1 w-56 whitespace-normal text-[11px] leading-tight ${r.goiY.ly_do ? 'text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
+                      <div className={`mt-1 w-44 whitespace-normal text-[10px] leading-tight ${r.goiY.ly_do ? 'text-amber-700 dark:text-amber-300' : 'text-ink-soft'}`}>
                         {moTaGoiY(r.goiY)}
                         {r.tay.gio && !khoa && (
                           <button type="button" className="ml-1 font-semibold text-primary hover:underline"
@@ -283,12 +305,12 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
                   </td>
                   <td className={td}><div className={vien('gioKt')}><OGio value={r.f.gioKt} onChange={(v) => !khoa && datO(r.key, 'gioKt', v)} /></div></td>
                   <td className={td}>
-                    <div className={`w-56 ${vien('thoIn')}`}>
+                    <div className={`w-48 ${vien('thoIn')}`}>
                       <NhieuNguoiSelect value={r.f.thoIn} onChange={(v) => !khoa && datO(r.key, 'thoIn', v)} options={users} placeholder="Thợ in..." />
                     </div>
                   </td>
                   <td className={td}>
-                    <div className="w-28 space-y-1.5">
+                    <div className="w-24 space-y-1">
                       <div className={vien('dinhMuc')}>
                         <Input inputMode="numeric" value={r.f.dinhMuc} disabled={khoa} placeholder="SP/giờ"
                           onChange={(e) => datO(r.key, 'dinhMuc', e.target.value.replace(/\D/g, '').slice(0, 7))} />

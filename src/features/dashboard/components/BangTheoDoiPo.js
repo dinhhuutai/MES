@@ -11,7 +11,7 @@ const TH = 'border-b border-r border-line bg-surface-muted px-1 py-1 text-center
 // 3 cột đầu dính trái từ màn md trở lên (điện thoại không đủ bề ngang).
 const DINH = { stt: 'md:sticky md:left-0', khach: 'md:sticky md:left-[40px]', don: 'md:sticky md:left-[130px]' };
 const MO = <span className="text-ink-soft/60">—</span>;
-// Số 0 hiện "-" cho bảng dễ nhìn (Excel vẫn ghi số 0).
+// Số 0 (kể cả % = 0) hiện "-" cho bảng dễ nhìn — Excel cũng vậy (định dạng ô, giá trị vẫn là số 0).
 const SO_KHONG = <span className="text-ink-soft/60">-</span>;
 
 function OGiaTri({ cot, dong }) {
@@ -26,7 +26,7 @@ function OGiaTri({ cot, dong }) {
       const tone = !v.qua ? 'text-ink-soft' : v.qua === v.tong ? 'text-emerald-600 dark:text-emerald-400' : 'font-medium text-amber-600 dark:text-amber-400';
       return <span className={tone}>{fmtNum(v.qua)}/{fmtNum(v.tong)}</span>;
     }
-    case 'pt': return v === null ? MO : fmtPt(v);
+    case 'pt': return v === null ? MO : !v ? SO_KHONG : fmtPt(v);
     case 'co': return (
       <span className={`whitespace-nowrap font-semibold ${v.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{chuCo(v)}</span>
     );

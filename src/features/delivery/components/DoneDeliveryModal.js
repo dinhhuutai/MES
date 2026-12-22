@@ -445,12 +445,14 @@ export default function DoneDeliveryModal({ open, onClose, chiCheDo, trang = fal
     }
     return <td key={c.k} className={td}><OChu v={x[c.k]} rong={c.rem || '7rem'} /></td>;
   };
-  const bangDone = (
+  // ⚠ Chỉ dựng khi Đã DONE: ở Chưa DONE `dongMau` rỗng ⇒ `x` undefined làm vỡ cả trang (lỗi 22/12/2026).
+  const bangDone = !chua && (
     <table className="w-full text-sm">
       <TieuDeMau cot={COT_BANG} cotDau={['STT', 'Kiểu done', 'Ngày done']} th={th} />
       <tbody>
         {loading && !items.length ? dangTaiDong : viewItems.length === 0 ? oTrong : dongVe.map((r, i) => {
           const x = dongMau[i];
+          if (!x) return null;
           return (
             <tr key={r.phan_in_id} className="border-t border-line/60 hover:bg-surface-muted/50">
               <td className={`${td} text-center text-ink-soft`}>{i + 1}</td>
