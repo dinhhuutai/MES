@@ -21,6 +21,9 @@
 //     Chỉ ràng phần hệ thống tự xếp; khối kéo tay / kế hoạch đã xác nhận giữ chỗ, vượt thì chỉ cảnh báo.
 //  6. Lệnh đã lên máy giữ giờ người lập gõ; SL còn lại ÷ định mức dài hơn ⇒ kéo dài, lệnh sau lùi theo. Lệnh trễ chưa chạy ⇒ nối
 //     ngay sau lệnh đang chạy. Các lệnh người lập đặt trùng giờ ⇒ coi là chạy song song (chung kế hoạch).
+//     RỚT CA (23/12/2026): SL chưa in của lệnh đang chạy (SL − đã in theo TEM − vải hư / thiếu) hết ca thì sang ca kế tiếp cùng máy
+//     (`doan`, thanh "Chuyển ca"), mọi kế hoạch phía sau dời theo + chừa đủ giờ dọn máy. Lệnh đã Chạy hoàn tất ⇒ BE trả `HOAN_TAT`, không
+//     còn phần rớt. ⚠ Có bản GƯƠNG ở BE `kehoachtudong/lichBan.js` (tự điền giờ Release 1) — sửa `tinhBan` / `lamTrongCa` thì sửa cả hai.
 //  7. Phần in có gán SL MỖI NGÀY (`sl_ngay` trên dòng): mỗi ngày kế hoạch (ngày của CA) chỉ xếp đúng số đó, trừ phần đã có kế hoạch trong
 //     ngày, lặp tới khi hết SL. Xếp SAU khối ghim, TRƯỚC các phần in khác; ngày nào không đủ chỗ thì dồn về các ngày sau. Ưu tiên máy đang / đã in
 //     phần đó. SL người dùng gõ tay thắng số gán của ngày đó.
@@ -73,18 +76,51 @@ export function heSoMay(duLieu) {
     duLieu.cai_dat.toc_do === 'THUC_TE' ? Math.min(1.2, Math.max(0.3, m.toc_do_that || tb)) : 1]));
 }
 
-// Làm `can` phút kể từ `tu`, chỉ tính trong ca đang mở → { bd, kt }.
-function lamTrongCa(tu, can, dsCa) {
-  let con = can; let bd = null;
+// Làm `can` phút kể từ `tu`, chỉ tính trong ca đang mở → { bd, kt, doan: [{ ca, bd, kt }] }. `lan` = số phút đuôi được lấn giờ nghỉ cuối ca.
+function lamTrongCa(tu, can, dsCa, lan = 0) {
+  let con = can; let bd = null; const doan = [];
   for (const c of dsCa) {
-    if (!c.mo || c.ktSx <= tu) continue;
+    if (!c.mo || c.kt <= tu) continue;
     const s = Math.max(tu, c.bd);
+    const vuaDuoi = lan > 0 && s + con <= c.kt && s + con - Math.max(s, c.ktSx) <= lan;
+    if (c.ktSx <= tu && !vuaDuoi) continue;
     if (bd == null) bd = s;
-    if (con <= c.ktSx - s) return { bd, kt: s + con };
+    if (con <= c.ktSx - s || vuaDuoi) { doan.push({ ca: c, bd: s, kt: s + con }); return { bd, kt: s + con, doan }; }
+    doan.push({ ca: c, bd: s, kt: c.ktSx });
     con -= c.ktSx - s;
   }
   const cuoi = Math.max(tu, dsCa.length ? dsCa[dsCa.length - 1].kt : tu);
-  return { bd: bd == null ? cuoi : bd, kt: cuoi + con };
+  doan.push({ ca: null, bd: cuoi, kt: cuoi + con });
+  return { bd: bd == null ? cuoi : bd, kt: cuoi + con, doan };
+}
+
+// Lệnh đang chạy `x` (còn `x.con`) → các đoạn theo ca để VẼ: [{ loai, ca, bd, kt, sl, chuyen }]. `r` = `lamTrongCa` của phần còn lại.
+//   'DA_IN' = phần đã in ở ca trước · 'DANG' = ca này (`sl` = còn phải in trong ca) · 'CHUYEN_CA' = phần in không kịp, sang ca sau.
+//   `chuyen` = phần còn lại là hàng rớt từ ca trước. SL đã in từng ca lấy theo mã ca của tem (`in_ca`, khóa như `khoaCa`).
+function chiaDoan(x, r, can, dsCa, bayGio) {
+  const caNay = dsCa.find((c) => c.bd <= bayGio && bayGio < c.kt) || null;
+  const dau = Math.min(phut(x.tem_dau) ?? bayGio, bayGio);
+  const caTruoc = dsCa.filter((c) => c.kt <= bayGio && (x.in_ca || {})[c.khoa] > 0);
+  const inTruoc = caTruoc.reduce((s, c) => s + x.in_ca[c.khoa], 0);
+  const out = [];
+  let tu = dau;
+  if (inTruoc > 0) {
+    const cuoi = caTruoc[caTruoc.length - 1];
+    out.push({ loai: 'DA_IN', ca: cuoi, bd: Math.min(dau, cuoi.kt - LAM_TRON), kt: cuoi.kt, sl: inTruoc });
+    tu = Math.max(dau, caNay ? caNay.bd : bayGio);
+  }
+  let daChia = 0; let phutQua = 0;
+  const doan = can > 0 ? r.doan.map((d, i) => {
+    phutQua += d.kt - d.bd;
+    const toi = i === r.doan.length - 1 ? x.con : Math.min(x.con, Math.round((x.con * phutQua) / can));
+    const sl = toi - daChia; daChia = toi;
+    return { ...d, sl };
+  }) : [];
+  if (!doan.length) out.push({ loai: 'DANG', ca: caNay, bd: tu, kt: bayGio, sl: x.con, chuyen: inTruoc > 0 });
+  else if (doan[0].ca && doan[0].ca === caNay) out.push({ loai: 'DANG', ca: caNay, bd: tu, kt: doan[0].kt, sl: doan[0].sl, chuyen: inTruoc > 0 });
+  else if (tu < bayGio && x.da_in > inTruoc) out.push({ loai: 'DA_IN', ca: caNay, bd: tu, kt: bayGio, sl: x.da_in - inTruoc });
+  doan.forEach((d, i) => { if (d.sl > 0 && !(i === 0 && d.ca && d.ca === caNay)) out.push({ loai: 'CHUYEN_CA', ca: d.ca, bd: d.bd, kt: d.kt, sl: d.sl, chuyen: true }); });
+  return out;
 }
 
 // Nghỉ giữa việc `a` (trước) và `b` (sau): mỗi việc = { pin, kich, muc: Set, nhom }.
@@ -212,14 +248,16 @@ export function apNhap(ban, nhap) {
 function tinhBan(rows, dsCa, heSo, bayGio, caiDat) {
   const xong = []; const chay = []; const cho = [];
   rows.forEach((r) => {
-    const con = Math.max(0, r.sl - r.da_in);
+    const con = Math.max(0, r.sl - r.da_in - (r.vai_mat || 0));
     const x = { ...r, con, bdKh: phut(r.bd), ktKh: phut(r.kt), doi: banDoiDuoc(r) };
     x.go = Math.max(0, (x.ktKh ?? 0) - (x.bdKh ?? 0)); // số phút người lập gõ
     if (r.trang_thai === 'HOAN_TAT' || (con === 0 && r.da_in > 0)) xong.push(x);
-    else if (r.trang_thai === 'SAN_XUAT' && r.da_in > 0) chay.push(x);
+    else if (r.trang_thai === 'SAN_XUAT' && (r.da_in > 0 || r.tem_dau)) chay.push(x);
     else cho.push(x);
   });
   const phutCan = (x) => (x.sp_gio > 0 ? Math.ceil((x.con / (x.sp_gio * heSo)) * 60) : 0);
+  // Lệnh đang chạy chưa có định mức ⇒ theo số phút người lập đã gõ (không thì phần còn lại biến mất khỏi lịch).
+  const phutConLai = (x) => phutCan(x) || (x.go > 0 && x.sl > 0 ? Math.ceil((Math.min(x.go, NGAY) * x.con) / x.sl) : 0);
   const out = []; const khoang = [];
 
   xong.forEach((x) => {
@@ -234,11 +272,12 @@ function tinhBan(rows, dsCa, heSo, bayGio, caiDat) {
     let kt = bayGio;
     const bd = Math.min(...chay.map((x) => phut(x.tem_dau) ?? bayGio));
     chay.forEach((x) => {
-      const r = lamTrongCa(bayGio, phutCan(x), dsCa);
+      const can = phutConLai(x);
+      const r = can > 0 ? lamTrongCa(bayGio, can, dsCa, LAN_GIO) : { kt: bayGio, doan: [] };
       kt = Math.max(kt, r.kt);
-      out.push({ ...x, tt: 'DANG_CHAY', bd: Math.min(phut(x.tem_dau) ?? bayGio, bayGio), kt: r.kt });
+      out.push({ ...x, tt: 'DANG_CHAY', bd: Math.min(phut(x.tem_dau) ?? bayGio, bayGio), kt: r.kt, doan: chiaDoan(x, r, can, dsCa, bayGio) });
     });
-    truoc = { bd, kt, viec: dauViec(chay), ids: chay.map((x) => x.id), tt: 'DANG_CHAY' };
+    truoc = { bd, kt, viec: dauViec(chay), ids: chay.map((x) => x.id), tt: 'DANG_CHAY', keo: kt > Math.max(...chay.map((x) => x.ktKh ?? -Infinity)) + LAM_TRON };
     themBan(khoang, truoc);
     conTro = kt;
   }
@@ -254,7 +293,8 @@ function tinhBan(rows, dsCa, heSo, bayGio, caiDat) {
   });
   cum.forEach((c) => {
     const viec = dauViec(c.ds);
-    const tre = c.bd < conTro;
+    // `keo` = việc trước xong TRỄ hơn kế hoạch của nó ⇒ việc này phải chừa lại đủ giờ dọn máy; việc trước đúng kế hoạch thì giữ giờ người lập gõ.
+    const tre = c.bd < conTro || (!!truoc && !!truoc.keo && c.bd < truoc.kt + nghiGiua(truoc.viec, viec, caiDat));
     const tu = tre ? Math.max(conTro, truoc ? truoc.kt + nghiGiua(truoc.viec, viec, caiDat) : 0) : c.bd; // việc trước xong lâu rồi ⇒ khỏi chờ dọn thêm
     let bdCum = Infinity; let ktCum = -Infinity;
     c.ds.forEach((x) => {
@@ -263,7 +303,8 @@ function tinhBan(rows, dsCa, heSo, bayGio, caiDat) {
       bdCum = Math.min(bdCum, r.bd); ktCum = Math.max(ktCum, r.kt);
       out.push({ ...x, tt: x.trang_thai === 'KE_HOACH_TAM' ? 'TAM' : 'CHO', bd: r.bd, kt: r.kt, lui: r.bd - x.bdKh > 5 });
     });
-    truoc = { bd: bdCum, kt: ktCum, viec, ids: c.ds.map((x) => x.id), tt: 'CHO', doi: c.ds.every((x) => x.doi) };
+    truoc = { bd: bdCum, kt: ktCum, viec, ids: c.ds.map((x) => x.id), tt: 'CHO', doi: c.ds.every((x) => x.doi),
+      keo: ktCum > Math.max(...c.ds.map((x) => x.ktKh ?? x.bdKh)) + LAM_TRON };
     themBan(khoang, truoc);
     conTro = Math.max(conTro, ktCum);
   });

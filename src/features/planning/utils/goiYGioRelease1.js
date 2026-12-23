@@ -11,10 +11,10 @@ export const laChuyenMay = (chuyen, id) => timChuyen(chuyen, id)?.ma_loai_chuyen
 const NGUON_DM = { NHAP: 'định mức đã nhập', TAY: 'HSKT', ERP: 'HSKT (ERP)', LICH_SU: 'kế hoạch cũ cùng phim' };
 
 // → kết quả BE hoặc null (thiếu dữ liệu / lỗi mạng — im lặng, người lập vẫn nhập tay được).
-export async function goiYMotDong({ chuyenId, ngay, sl, dotVaiIds, dinhMuc = null, them = [] }) {
+export async function goiYMotDong({ chuyenId, ngay, sl, dotVaiIds, dinhMuc = null, them = [], khac = [] }) {
   if (!chuyenId || !ngay || !(Number(sl) > 0)) return null;
   try {
-    const r = await goiYGioRelease1({ chuyenId, ngay, soLuong: Number(sl), dotVaiIds, dinhMuc: Number(dinhMuc) > 0 ? Number(dinhMuc) : null, them });
+    const r = await goiYGioRelease1({ chuyenId, ngay, soLuong: Number(sl), dotVaiIds, dinhMuc: Number(dinhMuc) > 0 ? Number(dinhMuc) : null, them, khac });
     return r.data || null;
   } catch { return null; }
 }
@@ -25,5 +25,6 @@ export function moTaGoiY(g) {
   if (!g) return '';
   if (g.ly_do) return g.ly_do;
   return `Tự xếp ${g.may}: ${fmtNum(g.dinh_muc)} SP/giờ (${NGUON_DM[g.nguon_dinh_muc] || 'định mức'}) · in ${thoiLuong(g.phut)} · ô trống sớm nhất`
+    + `${g.cho_tho ? ` — lùi vì ${g.cho_tho.luc} đã đủ ${g.cho_tho.so_chuyen} máy chạy cùng lúc (${g.cho_tho.may.join(', ')})` : ''}`
     + `${g.qua_ngay ? ' · ⚠ dài hơn 1 ngày' : ''}`;
 }

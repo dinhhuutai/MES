@@ -11,7 +11,7 @@ import { fmtNum } from '../../../utils/format';
 import { laEp, nhanCongDoan, epChoLapSau } from '../../../utils/luongSanXuat';
 import { chuanDinhMuc } from './DinhMucField';
 import { ChonChuyen, OGio, PhanInO } from './SuaKeHoachNhieuModal';
-import { laChuyenGiaCong } from '../utils/chuyenGiaCong';
+import { laChuyenGiaCong, timChuyen } from '../utils/chuyenGiaCong';
 import { gomDotCungCodePhan, dotIdsCuaDong } from '../utils/gomDotRelease1';
 import { mkTs } from '../../system/components/QuanTriToanCanh';
 import { laChuyenMay, goiYMotDong, moTaGoiY } from '../utils/goiYGioRelease1';
@@ -106,9 +106,12 @@ export default function Release1NhieuModal({ open, onClose, chon, chuyen, users,
         const them = may ? ds.slice(0, i).filter((y) => y.f.chuyenId === r.f.chuyenId && y.f.ngay === r.f.ngay && y.f.gioBd && y.f.gioKt)
           .map((y) => ({ bd: `${y.f.ngay}T${y.f.gioBd}`, kt: `${y.f.ngay}T${y.f.gioKt}`, phan_in_id: y.g.phan_in_id,
             kich_vai: y.g.kich_vai, kich_phim: y.g.kich_phim, mau_in: y.g.mau_in })) : [];
+        // Dòng ở MÁY KHÁC (phía trên + dòng đã gõ giờ tay) ⇒ BE đếm số máy chạy cùng lúc. Chuỗi ngắn: mạng xưởng rớt gói lớn.
+        const khac = may ? ds.filter((y, j) => j !== i && (j < i || y.tay.gio) && y.f.chuyenId !== r.f.chuyenId && laChuyenMay(chuyen, y.f.chuyenId)
+          && y.f.ngay && y.f.gioBd && y.f.gioKt).map((y) => `${timChuyen(chuyen, y.f.chuyenId).ma_chuyen} ${y.f.ngay}T${y.f.gioBd} ${y.f.gioKt}`) : [];
         // eslint-disable-next-line no-await-in-loop
         const g = may ? await goiYMotDong({ chuyenId: r.f.chuyenId, ngay: r.f.ngay, sl: r.f.sl, dotVaiIds: dotIdsCuaDong(r.g),
-          dinhMuc: r.tay.dm ? r.f.dinhMuc : null, them }) : null;
+          dinhMuc: r.tay.dm ? r.f.dinhMuc : null, them, khac }) : null;
         if (lan !== luotXep.current) return;
         // Không phải Máy / thiếu dữ liệu ⇒ gỡ giá trị hệ thống đã điền; ô sửa tay giữ nguyên.
         const gio = !r.tay.gio && (g || r.tu.gio);

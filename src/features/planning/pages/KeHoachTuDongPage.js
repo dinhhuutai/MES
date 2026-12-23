@@ -175,6 +175,7 @@ export default function KeHoachTuDongPage() {
     return { rows: m.ban.filter((r) => r.tt === r0.tt && r.doi === r0.doi && (r.bd === r0.bd || chon.ids.includes(r.id))), cumNhieu: cum.ids.length > 1, ids: cum.ids };
   }, [chon, kq]);
   useEffect(() => { if (chon && kq && !khoiChon && !banChon) setChon(null); }, [chon, kq, khoiChon, banChon]);
+  const chuyenCa = useMemo(() => (kq ? kq.may.flatMap((m) => m.ban).filter((r) => r.tt === 'DANG_CHAY' && r.doan.some((d) => d.chuyen && d.sl > 0)) : []), [kq]);
   const banNhap = useMemo(() => (kq ? kq.may.flatMap((m) => m.ban).filter((r) => r.goc) : []), [kq]);
 
   const lyDoKhoa = useCallback((k) => {
@@ -364,6 +365,11 @@ export default function KeHoachTuDongPage() {
                 className={`h-9 px-3 text-sm font-medium ${pxGio === px ? 'bg-primary text-white' : 'bg-surface text-ink-soft hover:bg-surface-muted'}`}>{ten}</button>
             ))}
           </div>
+          {chuyenCa.length > 0 && (
+            <button type="button" title="Phần chưa in kịp của lệnh đang chạy, sang ca sau — bấm để tới" onClick={() => { const r = chuyenCa[0]; setChon({ loai: 'BAN', ids: [r.id] }); setNhay({ den: r.doan.find((d) => d.chuyen).bd, may: r.may, giua: true, muot: true }); }}>
+              <Badge tone="success">{chuyenCa.length} lệnh chuyển ca · {fmtNum(chuyenCa.reduce((s, r) => s + r.doan.filter((d) => d.chuyen).reduce((a, d) => a + d.sl, 0), 0))}</Badge>
+            </button>
+          )}
           {soTre > 0 && <Badge tone="danger">{soTre} trễ hạn giao</Badge>}
           <div className="ml-auto flex items-center gap-2">
             {truocDo.length > 0 && <button type="button" className={nut} onClick={hoanTac}><Icon name="undo" size={15} className="mr-1.5" /> Hoàn tác</button>}

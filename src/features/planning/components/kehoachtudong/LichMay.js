@@ -6,8 +6,10 @@ import { tenChung, timDich, timMon, xemTruoc } from '../../utils/thaoTacLich';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LỊCH KHU MÁY — hàng = máy, cột = giờ (13/12/2026). Chỉ VẼ + bắt thao tác kéo; mọi phép tính ở `utils/xepLich.js`.
-//   · Khối đề xuất: xanh đặc = đợt đã Ready · viền đứt = chờ Ready · mép đỏ / vàng = trễ / sát hạn giao · ghim = đã sửa tay.
+//   · Khối đề xuất: xanh đặc = đợt đã Ready · khung TÍM nét liền = chờ Ready (kế hoạch tạm + phần giữ chỗ: tím nhạt, nền trắng) · mép đỏ / vàng = trễ / sát hạn giao · ghim = đã sửa tay.
 //   · Lệnh đã lên máy: xám (xanh lá = đang chạy · vàng = vừa dời, chưa lưu), gom các lệnh cùng giờ thành 1 thanh.
+//   · Lệnh đang chạy vẽ theo CA (`doan` của xepLich): xám = đã in ca trước · xanh lá = ca này · xanh lá đậm "Chuyển ca" = phần in không kịp
+//     (SL theo tem đã in) sang ca sau; kế hoạch phía sau tự dời ("dời").
 //   · Kéo thân thanh = đổi giờ / đổi máy (cả khối đề xuất lẫn kế hoạch đã xác nhận chưa chạy); thả lên phần in khác ⇒ trang hỏi ghép /
 //     chèn / đổi chỗ / thay thế (`utils/thaoTacLich.js`). Kéo mép phải khối đề xuất = đổi giờ kết thúc ⇒ SL đổi theo.
 //   · Số chuyền chạy cùng lúc < số máy ⇒ MŨI TÊN THỢ CHUYỂN MÁY (17/12/2026): máy in xong rồi nghỉ, tổ thợ sang máy khác — mũi tên
@@ -30,11 +32,19 @@ const MAU_THO = '#d97706'; // amber-600 — mũi tên thợ chuyển máy
 const KHOA_HIEN_THO = 'khtd.hienTho';
 const docHienTho = () => { try { return window.localStorage.getItem(KHOA_HIEN_THO) !== '0'; } catch { return true; } };
 
-// Gom lệnh đã lên máy thành thanh: đang chạy ⇒ 1 thanh; còn lại theo cùng giờ bắt đầu; đã xong ⇒ các lệnh chồng giờ nhau.
+// Gom lệnh đã lên máy thành thanh: đang chạy ⇒ 1 thanh mỗi ca; còn lại theo cùng giờ bắt đầu; đã xong ⇒ các lệnh chồng giờ nhau.
 function gomBan(ban) {
   const nhom = [];
-  [...ban].sort((a, b) => a.bd - b.bd || a.kt - b.kt).forEach((x) => {
-    const c = nhom.find((n) => n.tt === x.tt && n.doi === x.doi && (x.tt === 'DANG_CHAY' || n.bd === x.bd || (x.tt === 'XONG' && x.bd < n.kt)));
+  const chay = new Map();
+  ban.filter((x) => x.tt === 'DANG_CHAY').forEach((x) => x.doan.forEach((d) => {
+    const khoa = `${d.loai}|${d.ca ? d.ca.khoa : ''}`;
+    if (!chay.has(khoa)) chay.set(khoa, { id: `B:${x.id}|${khoa}`, tt: d.loai === 'DANG' ? 'DANG_CHAY' : d.loai, doi: false, bd: d.bd, kt: d.kt, sl: 0, chuyen: false, ds: [] });
+    const c = chay.get(khoa);
+    c.ds.push(x); c.bd = Math.min(c.bd, d.bd); c.kt = Math.max(c.kt, d.kt); c.sl += d.sl; c.chuyen = c.chuyen || !!d.chuyen;
+  }));
+  nhom.push(...chay.values());
+  ban.filter((x) => x.tt !== 'DANG_CHAY').sort((a, b) => a.bd - b.bd || a.kt - b.kt).forEach((x) => {
+    const c = nhom.find((n) => n.tt === x.tt && n.doi === x.doi && (n.bd === x.bd || (x.tt === 'XONG' && x.bd < n.kt)));
     if (c) { c.ds.push(x); c.kt = Math.max(c.kt, x.kt); c.bd = Math.min(c.bd, x.bd); } else nhom.push({ id: `B:${x.id}`, tt: x.tt, doi: x.doi, bd: x.bd, kt: x.kt, ds: [x] });
   });
   return nhom;
@@ -55,9 +65,11 @@ const KIEU_BAN = {
   XONG: 'border-line bg-surface-muted text-ink-soft opacity-70',
   DANG_CHAY: 'border-emerald-300 bg-emerald-50 text-emerald-800',
   CHO: 'border-slate-300 bg-slate-100 text-slate-700',
-  TAM: 'border-dashed border-slate-400 bg-surface text-ink-soft',
+  TAM: 'border-[1.5px] border-violet-300 bg-surface text-violet-700',
+  DA_IN: 'border-line bg-surface-muted text-ink-soft opacity-80',
+  CHUYEN_CA: 'border-2 border-emerald-600 bg-emerald-200 text-emerald-900',
 };
-const NHAN_BAN = { XONG: 'Đã in xong', DANG_CHAY: 'Đang chạy', CHO: 'Đã lên kế hoạch', TAM: 'Kế hoạch tạm' };
+const NHAN_BAN = { XONG: 'Đã in xong', DANG_CHAY: 'Đang chạy', CHO: 'Đã lên kế hoạch', TAM: 'Kế hoạch tạm', DA_IN: 'Đã in ca trước', CHUYEN_CA: 'Chuyển ca — phần chưa in kịp' };
 
 const tenKhoi = (k) => tenChung(k.dong);
 // Số phần in chạy cùng lúc trong khối: 'set 3' (chung 1 HSKT) / 'chung 2' (người dùng ghép).
@@ -67,19 +79,21 @@ const BAM_TRAI = { left: COT_MAY + 6 };
 const khachCua = (ds) => [...new Set(ds.map((r) => r.ten_khach_hang).filter(Boolean))].join(', ');
 
 const ThanhBan = memo(function ThanhBan({ t, x, w, top, cao, chon, mo, dangKeo, laDich, khoaKeo, onNhan }) {
-  const sl = t.ds.reduce((s, r) => s + r.sl, 0); const con = t.ds.reduce((s, r) => s + r.con, 0);
+  const sl = t.sl ?? t.ds.reduce((s, r) => s + r.sl, 0);
+  const chuSl = t.tt === 'CHUYEN_CA' ? `Chuyển ca ${fmtNum(sl)}` : t.tt === 'DA_IN' ? `Đã in ${fmtNum(sl)}`
+    : t.tt === 'DANG_CHAY' ? `${t.chuyen ? 'Chuyển ca ' : ''}${fmtNum(sl)} còn` : fmtNum(sl);
   const lui = t.ds.some((r) => r.lui); const nhap = t.ds.some((r) => r.goc);
   return (
     <div role="button" tabIndex={0} data-ban={t.ds.map((r) => r.id).join(' ')} onPointerDown={(e) => onNhan(e, t, 'DOI')} onKeyDown={(e) => { if (e.key === 'Enter') onNhan(null, t, 'CHON'); }}
-      title={`${NHAN_BAN[t.tt]}${nhap ? ' — đã dời, chưa lưu' : ''} · ${t.ds.length} lệnh · ${gioPhut(t.bd)} → ${gioPhut(t.kt)}`}
+      title={`${NHAN_BAN[t.tt]}${nhap ? ' — đã dời, chưa lưu' : ''} · ${t.ds.length} lệnh · ${chuSl} · ${gioPhut(t.bd)} → ${gioPhut(t.kt)}`}
       className={`absolute flex select-none overflow-clip rounded-lg border px-1.5 py-1 text-left text-[11px] leading-tight transition ${nhap ? 'border-amber-400 bg-amber-50 text-amber-900' : KIEU_BAN[t.tt]}
         ${t.doi && !khoaKeo ? 'cursor-grab touch-none hover:shadow-card-hover active:cursor-grabbing' : 'cursor-pointer'} ${laDich ? LA_DICH : chon ? 'ring-2 ring-primary' : ''} ${mo || dangKeo ? 'opacity-25' : ''}`}
       style={{ left: x, width: Math.max(w, 6), top, height: cao }}>
       {w > 44 && (
         <span className="sticky block max-w-full self-start" style={BAM_TRAI}>
           <span className="block truncate font-semibold">{tenChung(t.ds)}</span>
-          <span className="block truncate">{t.ds.length > 1 ? `${t.ds.length} lệnh · ` : ''}{fmtNum(t.tt === 'DANG_CHAY' ? con : sl)}{t.tt === 'DANG_CHAY' ? ' còn' : ''}</span>
-          <span className="block truncate opacity-80">{gioPhut(t.bd)}–{gioPhut(t.kt)}{nhap ? ' · chưa lưu' : lui ? ' · lùi' : ''}</span>
+          <span className="block truncate">{t.ds.length > 1 ? `${t.ds.length} lệnh · ` : ''}{chuSl}</span>
+          <span className="block truncate opacity-80">{gioPhut(t.bd)}–{gioPhut(t.kt)}{nhap ? ' · chưa lưu' : lui ? ' · dời' : ''}</span>
           {cao >= CAO_4_DONG && <span className="block truncate opacity-80">{khachCua(t.ds)}</span>}
         </span>
       )}
@@ -90,8 +104,8 @@ const ThanhBan = memo(function ThanhBan({ t, x, w, top, cao, chon, mo, dangKeo, 
 const ThanhKhoi = memo(function ThanhKhoi({ k, x, w, top, cao, chon, mo, dangKeo, laDich, khoaKeo, dangGui, onNhan }) {
   const { ready, giuCho } = k.viec;
   const canhBao = k.canhBao.filter((c) => c !== 'Trễ hạn giao').length > 0;
-  const kieu = giuCho ? 'border border-dashed border-slate-400 bg-surface text-ink-soft'
-    : ready ? 'border border-primary bg-primary text-white' : 'border-[1.5px] border-dashed border-primary bg-primary-wash text-primary';
+  const kieu = giuCho ? 'border-[1.5px] border-violet-300 bg-surface text-violet-700'
+    : ready ? 'border border-primary bg-primary text-white' : 'border-2 border-violet-500 bg-violet-50 text-violet-800';
   return (
     <div role="button" tabIndex={0} data-khoi={k.id}
       onPointerDown={(e) => onNhan(e, k, 'DOI')} onKeyDown={(e) => { if (e.key === 'Enter') onNhan(null, k, 'CHON'); }}
@@ -122,8 +136,8 @@ const ThanhKhoi = memo(function ThanhKhoi({ k, x, w, top, cao, chon, mo, dangKeo
 
 const O_MAU = 'inline-block h-3 w-5 shrink-0 rounded-[3px]';
 const CHU_THICH = [
-  ['Đã Ready', <span className={`${O_MAU} bg-primary`} />], ['Chờ Ready', <span className={`${O_MAU} border border-dashed border-primary bg-primary-wash`} />],
-  ['Đang chạy', <span className={`${O_MAU} border border-emerald-300 bg-emerald-50`} />], ['Đã lên kế hoạch', <span className={`${O_MAU} border border-slate-300 bg-slate-100`} />], ['Chưa lưu', <span className={`${O_MAU} border border-amber-400 bg-amber-50`} />],
+  ['Đã Ready', <span className={`${O_MAU} bg-primary`} />], ['Chờ Ready', <span className={`${O_MAU} border-2 border-violet-500 bg-violet-50`} />], ['Kế hoạch tạm', <span className={`${O_MAU} border-[1.5px] border-violet-300 bg-surface`} />],
+  ['Đang chạy', <span className={`${O_MAU} border border-emerald-300 bg-emerald-50`} />], ['Chuyển ca', <span className={`${O_MAU} border-2 border-emerald-600 bg-emerald-200`} />], ['Đã lên kế hoạch', <span className={`${O_MAU} border border-slate-300 bg-slate-100`} />], ['Chưa lưu', <span className={`${O_MAU} border border-amber-400 bg-amber-50`} />],
   ['Dọn máy', <span className={O_MAU} style={{ backgroundImage: SOC('rgb(245 158 11 / 0.45)') }} />],
   ['Trễ hạn giao', <span className="inline-block h-3 w-1 shrink-0 bg-danger" />], ['Xong đúng ngày giao', <span className="inline-block h-3 w-1 shrink-0 bg-warning" />],
 ];
