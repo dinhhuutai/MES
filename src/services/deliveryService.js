@@ -20,7 +20,8 @@ export const getGiaoHang = (id) => client.get(`/giao-hang/${id}`);
 export const confirmGiao = (id) => client.post(`/giao-hang/${id}/confirm`);
 // Gửi LẠI phiếu sang ERP khi lượt gửi ngầm lúc xác nhận giao bị trượt (ERP lỗi / API đang tắt).
 // ⚠ Chỉ dùng được với phiếu ĐÃ xác nhận giao — backend trả 409 `CHUA_GIAO` nếu không.
-export const guiLaiErpPhieuGiao = (id) => client.post(`/giao-hang/${id}/gui-lai-erp`);
+// capSoMoi = true: hủy phiếu cũ bên ERP, cấp số CT mới rồi gửi; false: giữ số CT. ERP có thể mất 1–2 phút.
+export const guiLaiErpPhieuGiao = (id, capSoMoi = false) => client.post(`/giao-hang/${id}/gui-lai-erp`, { capSoMoi }, { timeout: 180000 });
 // Đổi "Giao hàng tại" của phiếu ĐÃ lập — modal hỏi trước khi IN LẠI; ghi đè vào phiếu (có audit).
 // KLG hàng RCS khi IN LẠI (mig 102). dong: [{ id (giao_hang_tem.id), klg }].
 export const datKlgPhieu = (id, dong) => client.patch(`/giao-hang/${id}/klg`, { dong });

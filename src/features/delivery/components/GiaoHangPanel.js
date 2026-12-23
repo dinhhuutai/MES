@@ -48,6 +48,8 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
   const [xemGop, setXemGop] = useState(false);
   // Modal "Thêm tem vào phiếu" (nút + cạnh tiêu đề Tem giao) — ngược với Bỏ tem.
   const [themOpen, setThemOpen] = useState(false);
+  const [hoiGuiLai, setHoiGuiLai] = useState(false); // hỏi cách Gửi lại ERP
+  const [cachGui, setCachGui] = useState(''); // 'GIU' giữ số CT · 'MOI' hủy phiếu cũ + số CT mới · '' chưa chọn
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -82,11 +84,14 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
   const doGuiLaiErp = async () => {
     setBusy(true);
     try {
-      await guiLaiErpPhieuGiao(giaoHangId);
-      show('ERP đã nhận phiếu giao');
+      const kq = (await guiLaiErpPhieuGiao(giaoHangId, cachGui === 'MOI')).data || {};
+      show(kq.ma_cu ? `ERP đã nhận — số CT mới ${kq.ma_phieu_giao} (đã hủy ${kq.ma_cu}). In lại phiếu.` : 'ERP đã nhận phiếu giao');
     } catch (e) {
       show(e.message || 'ERP không nhận được — xem Hệ thống → Cài đặt API → Lịch sử', 'error');
     } finally {
+      setHoiGuiLai(false);
+      await load(); // số CT có thể đã đổi kể cả khi lỗi ở bước gửi
+      onChanged?.();
       setBusy(false);
     }
   };
@@ -184,7 +189,7 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
             <Button variant="ghost" icon="printer" onClick={() => moIn(false)}>In chi tiết</Button>
             <Button variant="ghost" icon="printer" onClick={() => moIn(true)}>In gộp</Button>
             {daGiao && canManage && (
-              <Button variant="secondary" icon="wifi" onClick={doGuiLaiErp} loading={busy}>Gửi lại ERP</Button>
+              <Button variant="secondary" icon="wifi" onClick={() => { setCachGui(gh.erp_nhieu_id ? '' : 'GIU'); setHoiGuiLai(true); }} loading={busy}>Gửi lại ERP</Button>
             )}
             {!daGiao && canManage && <Button onClick={doConfirm} loading={busy}>Xác nhận giao</Button>}
           </>
@@ -273,6 +278,36 @@ export default function GiaoHangPanel({ giaoHangId, onClose, onChanged }) {
             placeholder="Vd: Kho B — Lô A1, KCN Long An (để trống nếu không cần in địa điểm)" />
         </Field>
         <KlgRcsNhap dong={dongRcs} klgMap={klgMap} setKlgMap={setKlgMap} />
+      </Modal>
+
+      <Modal
+        open={hoiGuiLai}
+        onClose={() => { if (!busy) setHoiGuiLai(false); }}
+        title={`Gửi lại ERP — phiếu ${gh?.ma_phieu_giao || ''}`}
+        footer={
+          <>
+            <Button variant="ghost" disabled={busy} onClick={() => setHoiGuiLai(false)}>Đóng</Button>
+            <Button icon="wifi" loading={busy} disabled={!cachGui} onClick={doGuiLaiErp}>Gửi lại</Button>
+          </>
+        }
+      >
+        <div className="space-y-2 text-sm">
+          {[
+            ['GIU', 'Giữ số CT', 'Ghi đè phiếu cũ trên ERP. Dùng cho phiếu bình thường.'],
+            ['MOI', 'Hủy phiếu cũ, cấp số CT mới', 'Dùng khi phiếu đã có người sửa trên ERP. Xong phải in lại giấy.'],
+          ].map(([ma, ten, moTa]) => (
+            <label key={ma} className={`flex cursor-pointer items-start gap-3 rounded-control border px-3 py-2 ${cachGui === ma ? 'border-primary bg-primary/5' : 'border-line'}`}>
+              <input type="radio" name="cachGuiLaiErp" className="mt-1" checked={cachGui === ma} disabled={busy} onChange={() => setCachGui(ma)} />
+              <span><span className="block font-medium text-ink">{ten}</span><span className="block text-xs text-ink-soft">{moTa}</span></span>
+            </label>
+          ))}
+          {gh?.erp_nhieu_id && (
+            <div className="rounded-control bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              Phiếu này từng gửi ERP bằng 2 ID. Giữ số CT có thể làm ERP có 2 phiếu, nên kiểm trên ERP trước khi chọn.
+            </div>
+          )}
+          <div className="text-xs text-ink-soft">Tem, số lượng và ngày giao giữ nguyên. Có thể mất 1–2 phút.</div>
+        </div>
       </Modal>
 
       <Modal
