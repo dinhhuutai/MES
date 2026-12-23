@@ -262,8 +262,8 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
 
 // ─── SHEET "Finish -> Done" (22/12/2026 — mẫu giấy "DANH SÁCH FINISH XÁC NHẬN DONE" người dùng gửi) ───
 //   Cùng dòng `dongPhanIn` của sheet Danh sách finish, chỉ đổi form: dòng tóm tắt Ngày · PO · Mã · Phần · SLĐH; bảng 2 tầng;
-//   cột FINISH (Sản xuất / QC) và KÝ XN DONE BÁN HÀNG để trống cho ký tay; cuối tờ 5 ô ký Sản xuất · Kế hoạch · Chất lượng ·
-//   Bán hàng · Tài chính. SLNV = tổng vải nhận · Thiếu / Dư = SL dư − SL thiếu lúc kiểm (âm = thiếu) · SL giao = Σ phiếu đã giao.
+//   cột FINISH (Sản xuất / QC) và KÝ XN DONE BÁN HÀNG để trống cho ký tay; cuối tờ 4 ô ký Sản xuất · Kế hoạch · Chất lượng ·
+//   Bán hàng. SLNV = tổng vải nhận · Thiếu / Dư = SL dư − SL thiếu lúc kiểm (âm = thiếu) · SL giao = Σ phiếu đã giao.
 const COT_FD = [
   { k: 'stt', p: ['STT'], w: 5 },
   { k: '_chuyen', p: ['Chuyền'], w: 9 },
@@ -288,8 +288,8 @@ const COT_FD = [
   { k: '_ky_done', p: ['KÝ XN DONE BÁN HÀNG'], w: 14 },
   { k: 'ghi_chu', p: ['Ghi chú'], w: 26 },
 ];
-// 5 ô ký cuối tờ: [nhãn, cột đầu, cột cuối] (1-based, theo COT_FD).
-const KY_FD = [['Phòng sản xuất', 1, 5], ['Phòng Kế hoạch', 6, 9], ['Phòng Chất Lượng', 10, 15], ['Phòng Bán Hàng', 16, 17], ['Phòng Tài chính', 18, 22]];
+// 4 ô ký cuối tờ: [nhãn, cột đầu, cột cuối] (1-based, theo COT_FD).
+const KY_FD = [['Phòng sản xuất', 1, 5], ['Phòng Kế hoạch', 6, 9], ['Phòng Chất Lượng', 10, 15], ['Phòng Bán Hàng', 16, 22]];
 const TNR = 'Times New Roman';
 
 function veSheetFinishDone(wb, rows, ngayChu) {
@@ -349,7 +349,7 @@ function veSheetFinishDone(wb, rows, ngayChu) {
     });
   });
 
-  // 5 ô ký: "Ngày … tháng … năm …" · tên phòng + (ký xác nhận kèm họ tên) · khoảng trống để ký.
+  // 4 ô ký: "Ngày … tháng … năm …" · tên phòng + (ký xác nhận kèm họ tên) · khoảng trống để ký.
   const rNgay = ws.rowCount + 1; const rTen = rNgay + 1; const rKy = rTen + 4;
   KY_FD.forEach(([ten, a, b]) => {
     ws.mergeCells(rNgay, a, rNgay, b);
