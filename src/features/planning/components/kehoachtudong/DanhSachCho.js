@@ -5,7 +5,7 @@ import Badge from '../../../../components/common/Badge';
 import NhieuNguoiSelect from '../../../../components/common/NhieuNguoiSelect';
 import { fmtNum, fmtDate } from '../../../../utils/format';
 import { gioPhut, ngayNgan, thuCua } from '../../utils/xepLich';
-import { chuCum, tenKhoi } from './LichMay';
+import { chuCum, MAU, tenKhoi } from './LichMay';
 import NhapDinhMuc from './NhapDinhMuc';
 
 // BTP tích theo TỪNG phần in × lần chia ⇒ ghép / tách kế hoạch không làm mất dấu tích.
@@ -37,9 +37,8 @@ export function DsXacNhan({ nhom, users, tho, onTho, btp, onBtp, onChon, chonId,
             return (
               <div key={k.id} className={`flex items-center gap-2 rounded-control border px-2 py-1.5 max-lg:px-3 max-lg:py-2.5 ${chonId === k.id ? 'border-primary bg-primary-wash' : 'border-line'}`}>
                 <button type="button" onClick={() => onChon(k)} className="min-w-0 flex-1 text-left">
-                  <span className="flex items-center gap-1.5">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${k.viec.ready ? 'bg-primary' : 'bg-violet-500'}`} title={k.viec.ready ? 'Đã Ready' : 'Chờ Ready'} />
-                    <span className="truncate text-xs font-semibold text-ink max-lg:text-sm">{tenKhoi(k)}{k.dong.length > 1 ? ` (${chuCum(k)})` : ''}</span>
+                  <span className={`flex rounded px-1.5 py-1 ${k.viec.ready ? MAU.READY : MAU.CHO_READY}`} title={k.viec.ready ? 'Đã Ready' : 'Chờ Ready'}>
+                    <span className="truncate text-xs font-bold max-lg:text-sm">{tenKhoi(k)}{k.dong.length > 1 ? ` (${chuCum(k)})` : ''}</span>
                   </span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] tabular-nums text-ink-soft max-lg:text-xs">
                     <span className="whitespace-nowrap">{fmtNum(k.tongSl)}{k.viec.slNgay ? ' trong ngày' : ''} · {gioPhut(k.bd)}–{gioPhut(k.kt)}</span>

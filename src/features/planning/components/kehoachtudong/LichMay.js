@@ -6,9 +6,10 @@ import { tenChung, timDich, timMon, xemTruoc } from '../../utils/thaoTacLich';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LỊCH KHU MÁY — hàng = máy, cột = giờ (13/12/2026). Chỉ VẼ + bắt thao tác kéo; mọi phép tính ở `utils/xepLich.js`.
-//   · Khối đề xuất: xanh đặc = đợt đã Ready · khung TÍM nét liền = chờ Ready (kế hoạch tạm + phần giữ chỗ: tím nhạt, nền trắng) · mép đỏ / vàng = trễ / sát hạn giao · ghim = đã sửa tay.
-//   · Lệnh đã lên máy: xám (xanh lá = đang chạy · vàng = vừa dời, chưa lưu), gom các lệnh cùng giờ thành 1 thanh.
-//   · Lệnh đang chạy vẽ theo CA (`doan` của xepLich): xám = đã in ca trước · xanh lá = ca này · xanh lá đậm "Chuyển ca" = phần in không kịp
+//   · ⚠ MÀU = TÔ KÍN CẢ THANH, đậm + chữ tương phản cao (màn hình xưởng kém) — không dùng nền nhạt / chỉ tô viền / làm mờ chữ. Bảng màu: `MAU`.
+//   · Khối đề xuất: xanh dương = đợt đã Ready · hồng tím đậm = chờ Ready · hồng tím nhạt = kế hoạch tạm + phần giữ chỗ · mép đỏ / vàng = trễ / sát hạn giao · ghim = đã sửa tay.
+//   · Lệnh đã lên máy: xám đậm (xanh lá = đang chạy · vàng = vừa dời, chưa lưu · xám nhạt = đã in), gom các lệnh cùng giờ thành 1 thanh.
+//   · Lệnh đang chạy vẽ theo CA (`doan` của xepLich): xám nhạt = đã in ca trước · xanh lá = ca này · cam "Chuyển ca" = phần in không kịp
 //     (SL theo tem đã in) sang ca sau; kế hoạch phía sau tự dời ("dời").
 //   · Kéo thân thanh = đổi giờ / đổi máy (cả khối đề xuất lẫn kế hoạch đã xác nhận chưa chạy); thả lên phần in khác ⇒ trang hỏi ghép /
 //     chèn / đổi chỗ / thay thế (`utils/thaoTacLich.js`). Kéo mép phải khối đề xuất = đổi giờ kết thúc ⇒ SL đổi theo.
@@ -28,7 +29,7 @@ const DAU_GIO = 18; // dòng mốc giờ dưới dòng ca
 const DAU = DAU_NGAY + DAU_CA + DAU_GIO;
 const BAT_DINH = 15; // phút: kéo tới gần đầu ca thì hít vào đầu ca
 const SOC = (mau) => `repeating-linear-gradient(135deg, ${mau} 0 5px, transparent 5px 10px)`;
-const MAU_THO = '#d97706'; // amber-600 — mũi tên thợ chuyển máy
+const MAU_THO = '#0f172a'; // mũi tên thợ chuyển máy — đen, lót viền trắng để nổi trên thanh màu đậm
 const KHOA_HIEN_THO = 'khtd.hienTho';
 const docHienTho = () => { try { return window.localStorage.getItem(KHOA_HIEN_THO) !== '0'; } catch { return true; } };
 
@@ -60,14 +61,21 @@ function chiaLan(thanh) {
   return Math.max(1, lan.length);
 }
 
+const MAU = {
+  READY: 'bg-primary text-white',
+  CHO_READY: 'bg-fuchsia-700 text-white',
+  TAM: 'bg-fuchsia-300 text-fuchsia-950',
+  DANG_CHAY: 'bg-green-700 text-white',
+  CHUYEN_CA: 'bg-orange-700 text-white',
+  CHO: 'bg-slate-600 text-white',
+  CHUA_LUU: 'bg-yellow-300 text-slate-900',
+  DA_IN: 'bg-slate-300 text-slate-800',
+};
+const VIEN = 'border border-black/30'; // tách 2 thanh cùng màu đứng sát nhau
+const DANG_CHON = 'z-10 ring-[3px] ring-slate-900 dark:ring-white';
 const LA_DICH = 'z-10 ring-4 ring-amber-400';
 const KIEU_BAN = {
-  XONG: 'border-line bg-surface-muted text-ink-soft opacity-70',
-  DANG_CHAY: 'border-emerald-300 bg-emerald-50 text-emerald-800',
-  CHO: 'border-slate-300 bg-slate-100 text-slate-700',
-  TAM: 'border-[1.5px] border-violet-300 bg-surface text-violet-700',
-  DA_IN: 'border-line bg-surface-muted text-ink-soft opacity-80',
-  CHUYEN_CA: 'border-2 border-emerald-600 bg-emerald-200 text-emerald-900',
+  XONG: MAU.DA_IN, DANG_CHAY: MAU.DANG_CHAY, CHO: MAU.CHO, TAM: MAU.TAM, DA_IN: MAU.DA_IN, CHUYEN_CA: MAU.CHUYEN_CA,
 };
 const NHAN_BAN = { XONG: 'Đã in xong', DANG_CHAY: 'Đang chạy', CHO: 'Đã lên kế hoạch', TAM: 'Kế hoạch tạm', DA_IN: 'Đã in ca trước', CHUYEN_CA: 'Chuyển ca — phần chưa in kịp' };
 
@@ -86,15 +94,15 @@ const ThanhBan = memo(function ThanhBan({ t, x, w, top, cao, chon, mo, dangKeo, 
   return (
     <div role="button" tabIndex={0} data-ban={t.ds.map((r) => r.id).join(' ')} onPointerDown={(e) => onNhan(e, t, 'DOI')} onKeyDown={(e) => { if (e.key === 'Enter') onNhan(null, t, 'CHON'); }}
       title={`${NHAN_BAN[t.tt]}${nhap ? ' — đã dời, chưa lưu' : ''} · ${t.ds.length} lệnh · ${chuSl} · ${gioPhut(t.bd)} → ${gioPhut(t.kt)}`}
-      className={`absolute flex select-none overflow-clip rounded-lg border px-1.5 py-1 text-left text-[11px] leading-tight transition ${nhap ? 'border-amber-400 bg-amber-50 text-amber-900' : KIEU_BAN[t.tt]}
-        ${t.doi && !khoaKeo ? 'cursor-grab touch-none hover:shadow-card-hover active:cursor-grabbing' : 'cursor-pointer'} ${laDich ? LA_DICH : chon ? 'ring-2 ring-primary' : ''} ${mo || dangKeo ? 'opacity-25' : ''}`}
+      className={`absolute flex select-none overflow-clip rounded-lg px-1.5 py-1 text-left text-[11px] font-medium leading-tight transition ${VIEN} ${nhap ? MAU.CHUA_LUU : KIEU_BAN[t.tt]}
+        ${t.doi && !khoaKeo ? 'cursor-grab touch-none hover:shadow-card-hover active:cursor-grabbing' : 'cursor-pointer'} ${laDich ? LA_DICH : chon ? DANG_CHON : ''} ${mo || dangKeo ? 'opacity-25' : ''}`}
       style={{ left: x, width: Math.max(w, 6), top, height: cao }}>
       {w > 44 && (
         <span className="sticky block max-w-full self-start" style={BAM_TRAI}>
-          <span className="block truncate font-semibold">{tenChung(t.ds)}</span>
+          <span className="block truncate text-xs font-bold leading-tight">{tenChung(t.ds)}</span>
           <span className="block truncate">{t.ds.length > 1 ? `${t.ds.length} lệnh · ` : ''}{chuSl}</span>
-          <span className="block truncate opacity-80">{gioPhut(t.bd)}–{gioPhut(t.kt)}{nhap ? ' · chưa lưu' : lui ? ' · dời' : ''}</span>
-          {cao >= CAO_4_DONG && <span className="block truncate opacity-80">{khachCua(t.ds)}</span>}
+          <span className="block truncate">{gioPhut(t.bd)}–{gioPhut(t.kt)}{nhap ? ' · chưa lưu' : lui ? ' · dời' : ''}</span>
+          {cao >= CAO_4_DONG && <span className="block truncate">{khachCua(t.ds)}</span>}
         </span>
       )}
     </div>
@@ -104,26 +112,25 @@ const ThanhBan = memo(function ThanhBan({ t, x, w, top, cao, chon, mo, dangKeo, 
 const ThanhKhoi = memo(function ThanhKhoi({ k, x, w, top, cao, chon, mo, dangKeo, laDich, khoaKeo, dangGui, onNhan }) {
   const { ready, giuCho } = k.viec;
   const canhBao = k.canhBao.filter((c) => c !== 'Trễ hạn giao').length > 0;
-  const kieu = giuCho ? 'border-[1.5px] border-violet-300 bg-surface text-violet-700'
-    : ready ? 'border border-primary bg-primary text-white' : 'border-2 border-violet-500 bg-violet-50 text-violet-800';
+  const kieu = giuCho ? MAU.TAM : ready ? MAU.READY : MAU.CHO_READY;
   return (
     <div role="button" tabIndex={0} data-khoi={k.id}
       onPointerDown={(e) => onNhan(e, k, 'DOI')} onKeyDown={(e) => { if (e.key === 'Enter') onNhan(null, k, 'CHON'); }}
       title={`${k.dong.map((g) => g.ma_phan).join(', ')}\n${fmtNum(k.tongSl)} · ${gioPhut(k.bd)} → ${gioPhut(k.kt)} · ${fmtNum(k.spGio)} SP/giờ${k.canhBao.length ? `\n${k.canhBao.join('\n')}` : ''}`}
-      className={`group absolute flex ${khoaKeo ? '' : 'touch-none'} select-none overflow-clip rounded-lg px-1.5 py-1 text-left text-[11px] leading-tight shadow-sm transition-shadow
-        ${kieu} ${giuCho || khoaKeo ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${laDich ? LA_DICH : chon ? 'ring-2 ring-amber-400 ring-offset-1' : 'hover:shadow-card-hover'} ${mo || dangKeo ? 'opacity-25' : ''} ${dangGui ? 'animate-pulse' : ''}`}
+      className={`group absolute flex ${khoaKeo ? '' : 'touch-none'} select-none overflow-clip rounded-lg px-1.5 py-1 text-left text-[11px] font-medium leading-tight shadow-sm transition-shadow
+        ${VIEN} ${kieu} ${giuCho || khoaKeo ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${laDich ? LA_DICH : chon ? DANG_CHON : 'hover:shadow-card-hover'} ${mo || dangKeo ? 'opacity-25' : ''} ${dangGui ? 'animate-pulse' : ''}`}
       style={{ left: x, width: Math.max(w, 8), top, height: cao }}>
-      {k.han && <span className={`absolute inset-y-0 left-0 w-1 ${k.han === 'TRE' ? 'bg-danger' : 'bg-warning'}`} />}
+      {k.han && <span className={`absolute inset-y-0 left-0 ${w > 24 ? 'w-2 border-r-2 border-white' : 'w-1'} ${k.han === 'TRE' ? 'bg-danger' : 'bg-warning'}`} />}
       {w > 44 && (
-        <div className={`sticky max-w-full self-start ${k.han ? 'pl-1' : ''}`} style={BAM_TRAI}>
-          <span className="flex items-center gap-1 font-semibold">
-            {canhBao && <Icon name="alert-triangle" size={11} className="shrink-0 text-amber-400" />}
+        <div className={`sticky max-w-full self-start ${k.han ? 'pl-1.5' : ''}`} style={BAM_TRAI}>
+          <span className="flex items-center gap-1 text-xs font-bold leading-tight">
+            {canhBao && <Icon name="alert-triangle" size={11} className={`shrink-0 ${giuCho ? '' : 'text-yellow-300'}`} />}
             {k.ghim && <Icon name="map-pin" size={11} className="shrink-0" />}
             <span className="truncate">{tenKhoi(k)}</span>
           </span>
           <span className="block truncate">{[chuCum(k), k.chung && 'chạy chung'].filter(Boolean).map((c) => `${c} · `).join('')}{fmtNum(k.tongSl)}{k.thuTu > 0 || k.tongSl < k.viec.tongSl ? ` / ${fmtNum(k.viec.tongSl)}` : ''}</span>
-          <span className="block truncate opacity-80">{gioPhut(k.bd)}–{gioPhut(k.kt)}</span>
-          {cao >= CAO_4_DONG && <span className="block truncate opacity-80">{[k.viec.khach, k.viec.han && `giao ${ngayNgan(k.viec.han)}`].filter(Boolean).join(' · ')}</span>}
+          <span className="block truncate">{gioPhut(k.bd)}–{gioPhut(k.kt)}</span>
+          {cao >= CAO_4_DONG && <span className="block truncate">{[k.viec.khach, k.viec.han && `giao ${ngayNgan(k.viec.han)}`].filter(Boolean).join(' · ')}</span>}
         </div>
       )}
       {!giuCho && !khoaKeo && (
@@ -134,12 +141,13 @@ const ThanhKhoi = memo(function ThanhKhoi({ k, x, w, top, cao, chon, mo, dangKeo
   );
 });
 
-const O_MAU = 'inline-block h-3 w-5 shrink-0 rounded-[3px]';
+const O_MAU = 'inline-block h-3.5 w-6 shrink-0 rounded-[3px]';
+const oMau = (mau) => <span className={`${O_MAU} ${VIEN} ${mau}`} />;
 const CHU_THICH = [
-  ['Đã Ready', <span className={`${O_MAU} bg-primary`} />], ['Chờ Ready', <span className={`${O_MAU} border-2 border-violet-500 bg-violet-50`} />], ['Kế hoạch tạm', <span className={`${O_MAU} border-[1.5px] border-violet-300 bg-surface`} />],
-  ['Đang chạy', <span className={`${O_MAU} border border-emerald-300 bg-emerald-50`} />], ['Chuyển ca', <span className={`${O_MAU} border-2 border-emerald-600 bg-emerald-200`} />], ['Đã lên kế hoạch', <span className={`${O_MAU} border border-slate-300 bg-slate-100`} />], ['Chưa lưu', <span className={`${O_MAU} border border-amber-400 bg-amber-50`} />],
+  ['Đã Ready', oMau(MAU.READY)], ['Chờ Ready', oMau(MAU.CHO_READY)], ['Kế hoạch tạm', oMau(MAU.TAM)], ['Đã lên kế hoạch', oMau(MAU.CHO)],
+  ['Đang chạy', oMau(MAU.DANG_CHAY)], ['Chuyển ca', oMau(MAU.CHUYEN_CA)], ['Đã in', oMau(MAU.DA_IN)], ['Chưa lưu', oMau(MAU.CHUA_LUU)],
   ['Dọn máy', <span className={O_MAU} style={{ backgroundImage: SOC('rgb(245 158 11 / 0.45)') }} />],
-  ['Trễ hạn giao', <span className="inline-block h-3 w-1 shrink-0 bg-danger" />], ['Xong đúng ngày giao', <span className="inline-block h-3 w-1 shrink-0 bg-warning" />],
+  ['Trễ hạn giao', <span className="inline-block h-3.5 w-2 shrink-0 bg-danger" />], ['Xong đúng ngày giao', <span className="inline-block h-3.5 w-2 shrink-0 bg-warning" />],
 ];
 
 // `chiXem` = khóa kéo thả (tài khoản chỉ xem · đang gửi · điện thoại: vuốt là cuộn lịch, sửa trong chi tiết). `xem(nguon, { may, bd, kt })` = tính thử chỗ phần in sẽ rơi khi thả (trang truyền vào).
@@ -349,7 +357,7 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
                     const rongThanh = xd - Math.max(0, (t.bd - tu) * px);
                     if (rongThanh < 56) return null; // thanh hẹp: chỉ mũi tên
                     return (
-                      <span key={`${t.id}>${d.den.id}`} className="pointer-events-none absolute z-[11] rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold leading-4 text-amber-700 shadow-sm"
+                      <span key={`${t.id}>${d.den.id}`} className="pointer-events-none absolute z-[11] rounded-full border border-slate-900 bg-white px-1.5 text-[10px] font-bold leading-4 text-slate-900 shadow-sm"
                         style={{ right: `calc(100% - ${Math.min(xd, xDuoi + 1) - 3}px)`, top: top + cao - 18 }}>
                         → {d.den.may}
                       </span>
@@ -382,17 +390,19 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
             <svg className="pointer-events-none absolute left-0 top-0 z-[15]" width={COT_MAY + rong} height={y} aria-hidden="true">
               <defs>
                 <marker id="mui-tho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M0 0 L10 5 L0 10 z" fill={MAU_THO} />
+                  <path d="M0 0 L10 5 L0 10 z" fill={MAU_THO} stroke="#fff" strokeWidth="1" />
                 </marker>
               </defs>
               {ve.map((d) => {
                 const x1 = COT_MAY + (d.tu.t - tu) * px; const y1 = viTri.get(d.tu.id);
                 const x2 = COT_MAY + (d.den.t - tu) * px + 2; const y2 = viTri.get(d.den.id);
                 const dx = Math.max(28, Math.abs(x2 - x1) / 2);
+                const net = `M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
                 return (
                   <g key={`${d.tu.id}>${d.den.id}`}>
-                    <circle cx={x1} cy={y1} r={3} fill={MAU_THO} />
-                    <path d={`M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`} fill="none" stroke={MAU_THO} strokeWidth={1.75}
+                    <path d={net} fill="none" stroke="#fff" strokeWidth={5} opacity={0.9} />
+                    <circle cx={x1} cy={y1} r={3.5} fill={MAU_THO} stroke="#fff" />
+                    <path d={net} fill="none" stroke={MAU_THO} strokeWidth={1.75}
                       strokeDasharray="5 3" markerEnd="url(#mui-tho)" opacity={0.9} />
                   </g>
                 );
@@ -406,7 +416,7 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
         )}
       </div>
     </div>
-    <div className="flex h-8 shrink-0 items-center gap-x-4 overflow-x-auto whitespace-nowrap border-t border-line px-3 text-[11px] text-ink-soft">
+    <div className="flex h-8 shrink-0 items-center gap-x-3 overflow-x-auto whitespace-nowrap border-t border-line px-3 text-[11px] text-ink">
       {CHU_THICH.map(([ten, o]) => <span key={ten} className="flex items-center gap-1.5">{o}{ten}</span>)}
       {kq.soChuyen > 0 && kq.soChuyen < kq.may.length && (
         <label className="flex cursor-pointer items-center gap-1.5" title={`Chạy cùng lúc ${kq.soChuyen} chuyền: máy in xong rồi nghỉ thì tổ thợ sang máy có mũi tên chỉ tới`}>
@@ -420,4 +430,4 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
   );
 }
 
-export { tenKhoi, chuCum, NHAN_BAN };
+export { tenKhoi, chuCum, NHAN_BAN, MAU };

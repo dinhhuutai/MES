@@ -373,7 +373,8 @@ function veSheetFinishDone(wb, rows, ngayChu) {
   });
   ws.getRow(rNgay).height = 22;
   for (let r = rTen; r <= rKy; r += 1) ws.getRow(r).height = 26;
-  ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+  ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9,
+    printTitlesRow: `${R1}:${R2}` }; // in nhiều trang: 2 dòng tiêu đề bảng lặp lại đầu mỗi trang
   return ws;
 }
 

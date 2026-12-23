@@ -70,7 +70,7 @@ export default function ChiTietKhoi({ khoi, kq, duLieu, users, tho, onTho, btp, 
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
         <div className="flex flex-wrap gap-1.5">
-          <Badge tone={viec.ready ? 'success' : 'info'} className={viec.ready ? '' : '!bg-violet-50 !text-violet-700'}>{viec.ready ? 'Đã Ready' : 'Chờ Ready'}</Badge>
+          <Badge tone="info" className={viec.ready ? '!bg-primary !text-white' : '!bg-fuchsia-700 !text-white'}>{viec.ready ? 'Đã Ready' : 'Chờ Ready'}</Badge>
           {viec.han && <Badge tone={khoi.han === 'TRE' ? 'danger' : khoi.han === 'SAT' ? 'warning' : 'default'}>Giao {fmtDate(viec.han)}</Badge>}
           {viec.thanhVien && <Badge tone="info">Chạy chung {khoi.dong.length} phần in</Badge>}
           {khoi.ghim && <Badge>Đã sửa tay</Badge>}
@@ -216,7 +216,7 @@ export function ChiTietBan({ rows, kq, users, cumNhieu, onDat, onSua, onTach, on
               <div className="text-xs text-ink-soft">{[r.ma_lenh, r.ten_khach_hang, r.mau_vai, r.han_giao_hang && `giao ${fmtDate(r.han_giao_hang)}`].filter(Boolean).join(' · ')}</div>
               {(!doi || rows.length > 1) && <div className="text-xs text-ink-soft">{khiNao(r.bd, r.kt)}{r.sp_gio ? ` · ${fmtNum(r.sp_gio)} SP/giờ` : ''}</div>}
               {r.tt === 'DANG_CHAY' && r.doan.map((d) => (
-                <div key={`${d.loai}|${d.bd}`} className={`text-xs ${d.chuyen ? 'font-semibold text-emerald-700' : 'text-ink-soft'}`}>
+                <div key={`${d.loai}|${d.bd}`} className={`text-xs ${d.chuyen ? 'font-semibold text-orange-700' : 'text-ink-soft'}`}>
                   {d.ca ? `Ca ${d.ca.ma} ${ngayNgan(d.ca.ngay)}: ` : ''}{d.loai === 'DA_IN' ? `đã in ${fmtNum(d.sl)}` : `${d.chuyen ? 'chuyển ca' : 'còn in'} ${fmtNum(d.sl)}`} · {gioPhut(d.bd)}–{gioPhut(d.kt)}
                 </div>
               ))}
