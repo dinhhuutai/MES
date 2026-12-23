@@ -23,6 +23,7 @@ import { fmtNum } from '../../../utils/format';
 import { gomDotCungCodePhan, dotIdsCuaDong } from '../utils/gomDotRelease1';
 import { boGhim, gioChuoi, gioPhut, ngayCua, ngayNgan, phut, taoViec, thuCua, tinhLich } from '../utils/xepLich';
 import { SUA_TRONG, boNhapCung, datCho, donSua, keoSau, suaBan, tachBan, tachNhom, tenChung, thaoTac, timLai, xemDat } from '../utils/thaoTacLich';
+import GiaiThichMau from '../components/kehoachtudong/GiaiThichMau';
 import LichMay, { tenKhoi } from '../components/kehoachtudong/LichMay';
 import ChiTietKhoi, { ChiTietBan } from '../components/kehoachtudong/ChiTietKhoi';
 import { DsXacNhan, DsChuaDinhMuc, DsDeLai, coBtp, khoaBtp } from '../components/kehoachtudong/DanhSachCho';
@@ -367,13 +368,14 @@ export default function KeHoachTuDongPage() {
           </div>
           {chuyenCa.length > 0 && (
             <button type="button" title="Phần chưa in kịp của lệnh đang chạy, sang ca sau — bấm để tới" onClick={() => { const r = chuyenCa[0]; setChon({ loai: 'BAN', ids: [r.id] }); setNhay({ den: r.doan.find((d) => d.chuyen).bd, may: r.may, giua: true, muot: true }); }}>
-              <Badge tone="success">{chuyenCa.length} lệnh chuyển ca · {fmtNum(chuyenCa.reduce((s, r) => s + r.doan.filter((d) => d.chuyen).reduce((a, d) => a + d.sl, 0), 0))}</Badge>
+              <Badge tone="warning">{chuyenCa.length} lệnh chuyển ca · {fmtNum(chuyenCa.reduce((s, r) => s + r.doan.filter((d) => d.chuyen).reduce((a, d) => a + d.sl, 0), 0))}</Badge>
             </button>
           )}
           {soTre > 0 && <Badge tone="danger">{soTre} trễ hạn giao</Badge>}
           <div className="ml-auto flex items-center gap-2">
             {truocDo.length > 0 && <button type="button" className={nut} onClick={hoanTac}><Icon name="undo" size={15} className="mr-1.5" /> Hoàn tác</button>}
             {soGhim > 0 && <button type="button" className={nut} onClick={() => { ghiSua({ ...sua, nhom: {}, ghim: Object.fromEntries(Object.entries(ghim).filter(([, v]) => v.bo)) }); setChon(null); }}>Xếp lại từ đầu</button>}
+            <GiaiThichMau className={nut} />
             <button type="button" className={nut} onClick={() => setMoCaiDat(true)} title="Cài đặt" aria-label="Cài đặt"><Icon name="settings" size={17} /></button>
           </div>
         </div>

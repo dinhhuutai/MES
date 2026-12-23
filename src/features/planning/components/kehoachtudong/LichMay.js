@@ -1,12 +1,13 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../../../components/common/Icon';
+import GiaiThichMau, { MAU, SOC, VIEN } from './GiaiThichMau';
 import { fmtNum } from '../../../../utils/format';
 import { chuyenTho, gioPhut, ngayCua, ngayNgan, thuCua } from '../../utils/xepLich';
 import { tenChung, timDich, timMon, xemTruoc } from '../../utils/thaoTacLich';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LỊCH KHU MÁY — hàng = máy, cột = giờ (13/12/2026). Chỉ VẼ + bắt thao tác kéo; mọi phép tính ở `utils/xepLich.js`.
-//   · ⚠ MÀU = TÔ KÍN CẢ THANH, đậm + chữ tương phản cao (màn hình xưởng kém) — không dùng nền nhạt / chỉ tô viền / làm mờ chữ. Bảng màu: `MAU`.
+//   · ⚠ MÀU = TÔ KÍN CẢ THANH, đậm + chữ tương phản cao (màn hình xưởng kém) — không dùng nền nhạt / chỉ tô viền / làm mờ chữ. Bảng màu + nút ? giải thích: `GiaiThichMau.js`.
 //   · Khối đề xuất: xanh dương = đợt đã Ready · hồng tím đậm = chờ Ready · hồng tím nhạt = kế hoạch tạm + phần giữ chỗ · mép đỏ / vàng = trễ / sát hạn giao · ghim = đã sửa tay.
 //   · Lệnh đã lên máy: xám đậm (xanh lá = đang chạy · vàng = vừa dời, chưa lưu · xám nhạt = đã in), gom các lệnh cùng giờ thành 1 thanh.
 //   · Lệnh đang chạy vẽ theo CA (`doan` của xepLich): xám nhạt = đã in ca trước · xanh lá = ca này · cam "Chuyển ca" = phần in không kịp
@@ -28,7 +29,6 @@ const DAU_CA = 22;
 const DAU_GIO = 18; // dòng mốc giờ dưới dòng ca
 const DAU = DAU_NGAY + DAU_CA + DAU_GIO;
 const BAT_DINH = 15; // phút: kéo tới gần đầu ca thì hít vào đầu ca
-const SOC = (mau) => `repeating-linear-gradient(135deg, ${mau} 0 5px, transparent 5px 10px)`;
 const MAU_THO = '#0f172a'; // mũi tên thợ chuyển máy — đen, lót viền trắng để nổi trên thanh màu đậm
 const KHOA_HIEN_THO = 'khtd.hienTho';
 const docHienTho = () => { try { return window.localStorage.getItem(KHOA_HIEN_THO) !== '0'; } catch { return true; } };
@@ -61,17 +61,6 @@ function chiaLan(thanh) {
   return Math.max(1, lan.length);
 }
 
-const MAU = {
-  READY: 'bg-primary text-white',
-  CHO_READY: 'bg-fuchsia-700 text-white',
-  TAM: 'bg-fuchsia-300 text-fuchsia-950',
-  DANG_CHAY: 'bg-green-700 text-white',
-  CHUYEN_CA: 'bg-orange-700 text-white',
-  CHO: 'bg-slate-600 text-white',
-  CHUA_LUU: 'bg-yellow-300 text-slate-900',
-  DA_IN: 'bg-slate-300 text-slate-800',
-};
-const VIEN = 'border border-black/30'; // tách 2 thanh cùng màu đứng sát nhau
 const DANG_CHON = 'z-10 ring-[3px] ring-slate-900 dark:ring-white';
 const LA_DICH = 'z-10 ring-4 ring-amber-400';
 const KIEU_BAN = {
@@ -417,6 +406,7 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
       </div>
     </div>
     <div className="flex h-8 shrink-0 items-center gap-x-3 overflow-x-auto whitespace-nowrap border-t border-line px-3 text-[11px] text-ink">
+      <GiaiThichMau className="sticky left-0 z-10 -ml-3 flex h-full items-center gap-1 bg-surface pl-3 pr-2 font-semibold text-primary hover:underline">Giải thích màu</GiaiThichMau>
       {CHU_THICH.map(([ten, o]) => <span key={ten} className="flex items-center gap-1.5">{o}{ten}</span>)}
       {kq.soChuyen > 0 && kq.soChuyen < kq.may.length && (
         <label className="flex cursor-pointer items-center gap-1.5" title={`Chạy cùng lúc ${kq.soChuyen} chuyền: máy in xong rồi nghỉ thì tổ thợ sang máy có mũi tên chỉ tới`}>
@@ -430,4 +420,4 @@ export default function LichMay({ kq, tu, den, pxGio, chon, onChon, onKeo, xem, 
   );
 }
 
-export { tenKhoi, chuCum, NHAN_BAN, MAU };
+export { tenKhoi, chuCum, NHAN_BAN };

@@ -5,7 +5,8 @@ import Badge from '../../../../components/common/Badge';
 import NhieuNguoiSelect from '../../../../components/common/NhieuNguoiSelect';
 import { fmtNum, fmtDate } from '../../../../utils/format';
 import { gioPhut, ngayNgan, thuCua } from '../../utils/xepLich';
-import { chuCum, MAU, tenKhoi } from './LichMay';
+import { chuCum, tenKhoi } from './LichMay';
+import { MAU } from './GiaiThichMau';
 import NhapDinhMuc from './NhapDinhMuc';
 
 // BTP tích theo TỪNG phần in × lần chia ⇒ ghép / tách kế hoạch không làm mất dấu tích.
