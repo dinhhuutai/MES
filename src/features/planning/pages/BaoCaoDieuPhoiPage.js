@@ -43,6 +43,8 @@ export default function BaoCaoDieuPhoiPage() {
   const [luuLyDo, setLuuLyDo] = useState(false);
   const [chonDs, setChonDs] = useState(null); // { ds, nguon }
   const [hoiNgay, setHoiNgay] = useState(null); // ngày muốn chuyển khi còn sửa chưa lưu
+  const [docSale, setDocSale] = useState(false);
+  const oFile = useRef(null);
   const [nguoiKhacLuu, setNguoiKhacLuu] = useState(false);
   const yeuCau = useRef(0);
   const doiRef = useRef(false);
@@ -103,6 +105,32 @@ export default function BaoCaoDieuPhoiPage() {
     setNhap((cu) => ({ ...cu, [ds]: (cu[ds] || []).filter((_, k) => k !== i) }));
     setDoi(true);
   }, []);
+  // Xóa dòng TỰ ĐỘNG của 4.5 / 4.6 = ẩn theo khóa trong báo cáo ngày này; "Hiện lại" bỏ hết phần đã ẩn.
+  const anDong = useCallback((ds, khoaDong) => {
+    setNhap((cu) => ({ ...cu, [`an_${ds}`]: [...new Set([...(Array.isArray(cu[`an_${ds}`]) ? cu[`an_${ds}`] : []), khoaDong])] }));
+    setDoi(true);
+  }, []);
+  const hienLai = useCallback((ds) => { setNhap((cu) => ({ ...cu, [`an_${ds}`]: [] })); setDoi(true); }, []);
+  // File Check list Sale ⇒ 3 nhóm của Bán hàng ở 2.1 (đọc ngay trên máy, không gửi file lên máy chủ — chỉ lưu số).
+  const nhapFileSale = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setDocSale(true);
+    try {
+      const m = await import('../baoCaoDieuPhoi/docFileSale');
+      const kq = await m.docFileSale(file, ngay);
+      setNhap((cu) => ({ ...cu, sale_open: kq }));
+      setDoi(true);
+      const n = kq.nhom;
+      show(`Đã lấy: chờ in mẫu ${n.CHO_IN_MAU.phan} phần · chờ duyệt mẫu ${n.CHO_DUYET_MAU.phan} · chờ thông tin ${n.CHO_THONG_TIN.phan}${kq.bo_trung ? ` (bỏ ${kq.bo_trung} dòng trùng)` : ''} — bấm Lưu để giữ`);
+    } catch (err) {
+      show(err.message || 'Không đọc được file', 'error');
+    } finally {
+      setDocSale(false);
+    }
+  };
+  const boFileSale = () => { setNhap(({ sale_open: _bo, ...con }) => con); setDoi(true); };
   const dienDong = (ds, dots) => {
     setNhap((cu) => {
       const rows = (Array.isArray(cu[ds]) ? cu[ds] : []).filter((r) => r && Object.values(r).some((v) => String(v ?? '').trim()));
@@ -222,11 +250,25 @@ export default function BaoCaoDieuPhoiPage() {
           <div className={loading ? 'pointer-events-none opacity-60' : ''}>
             <KhoiBaoCao khoi={khoi} onDoi={doiO} khoa={chiXem} onThemDong={themDong} onXoaDong={xoaDong}
               onChon={(ds, nguon) => setChonDs({ ds, nguon })}
+              onAnDong={anDong} onHienLai={hienLai}
               phuOpen={(
-                <button type="button" disabled={chiXem} onClick={() => setMoLyDo(true)}
-                  className="rounded-control border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50">
-                  Gắn lý do OPEN ({so(soOpen)} đợt{soGanTay ? ` · ${so(soGanTay)} đã gắn` : ''})
-                </button>
+                <>
+                  <button type="button" disabled={chiXem || docSale} onClick={() => oFile.current && oFile.current.click()}
+                    className="rounded-control border border-line bg-surface px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary-wash disabled:opacity-50">
+                    {docSale ? 'Đang đọc file…' : 'Nhập file Check list Sale'}
+                  </button>
+                  <input ref={oFile} type="file" accept=".xlsx" className="hidden" onChange={nhapFileSale} />
+                  {nhap.sale_open && (
+                    <button type="button" disabled={chiXem} onClick={boFileSale} title={nhap.sale_open.ten_file}
+                      className="rounded-control border border-line px-2 py-0.5 text-xs font-medium text-ink-soft hover:bg-red-50 hover:text-danger disabled:opacity-50">
+                      Bỏ số từ file
+                    </button>
+                  )}
+                  <button type="button" disabled={chiXem} onClick={() => setMoLyDo(true)}
+                    className="rounded-control border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50">
+                    Gắn lý do OPEN ({so(soOpen)} đợt{soGanTay ? ` · ${so(soGanTay)} đã gắn` : ''})
+                  </button>
+                </>
               )} />
           </div>
         ) : null}

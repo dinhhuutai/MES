@@ -99,8 +99,11 @@ function bangDanhSach(nhap, ds, dau, cot, xuat) {
 // Danh sách TỰ ĐỘNG (4.5 / 4.6 — BE `ds_release_mai` / `ds_hold`) + dòng thêm tay (`nhap[ds]`) bên dưới. Dòng tự động: 7 cột
 //   số liệu + `cotTay` = [[trường, giá trị mặc định(r)]] sửa được, lưu theo KHÓA dòng ở `nhap.tay_<ds>.<khoa>.<trường>`.
 //   `cho` = số chưa tính xong (danh sách nằm ở phần tồn).
-function bangTuDong({ nhap, ds, tuDong, cotTay, dau, cot, xuat, cho }) {
+// Dòng tự động người lập XÓA khỏi báo cáo (nút thùng rác) = ẩn theo KHÓA ở `nhap.an_<ds>` (lưu theo ngày, hiện lại được; bản xuất không có).
+function bangTuDong({ nhap, ds, tuDong: tuDongGoc, cotTay, dau, cot, xuat, cho }) {
   const cfg = DS_NHAP[ds];
+  const an = new Set(Array.isArray(nhap[`an_${ds}`]) ? nhap[`an_${ds}`] : []);
+  const tuDong = (tuDongGoc || []).filter((r) => !an.has(r.khoa));
   const oTay = (r, t, macDinh) => {
     const duong = `tay_${ds}.${r.khoa}.${t}`;
     const v = layGt(nhap, duong) ?? macDinh;
@@ -118,8 +121,27 @@ function bangTuDong({ nhap, ds, tuDong, cotTay, dau, cot, xuat, cho }) {
   return {
     k: 'bang', cot, dau: [dau],
     dong: [...dongTu, ...rows.map((r, i) => cfg.truong.map((t) => nhapO(nhap, `${ds}.${i}.${t}`, { canh: 'giua' })))],
-    sua: { ds, ...cfg, tuDong: dongTu.length },
+    sua: { ds, ...cfg, tuDong: dongTu.length, khoaTu: cho ? [] : tuDong.map((r) => r.khoa), daAn: cho ? 0 : (tuDongGoc || []).length - tuDong.length },
   };
+}
+
+// ── 2.1 OPEN (23/12/2026): 5 dòng của tờ mẫu LUÔN hiện (kể cả 0) + nhóm khác khi có. 3 nhóm của Bán hàng lấy từ file Check list Sale khi đã
+//   nhập (`nhap.sale_open`, `docFileSale.js`) — thay số MES của nhóm đó; chưa nhập ⇒ đợt Kế hoạch gắn lý do tay (BE).
+const NHOM_MAU = [
+  { khoa: 'CHO_IN_MAU', ten: 'Chờ in mẫu', ten_kr: '인쇄 대기', nguyen_nhan: 'Chờ in mẫu | 인쇄 대기', bp: 'P. Bán Hàng | 영업부' },
+  { khoa: 'CHO_DUYET_MAU', ten: 'Chờ khách hàng duyệt mẫu', ten_kr: '고객 샘플 승인 대기', nguyen_nhan: 'Chờ khách hàng duyệt mẫu | 고객 샘플 승인 대기', bp: 'P. Bán Hàng | 영업부' },
+  { khoa: 'CHO_THONG_TIN', ten: 'Chờ thông tin', ten_kr: '정보 대기', nguyen_nhan: 'Chờ thông tin khách hàng (rập + mẫu) | 고객 정보 대기 (패턴 + 샘플)', bp: 'P. Bán Hàng | 영업부' },
+  { khoa: 'KT_FILM_KHUON_MUC', ten: 'Chờ film khuôn mực', ten_kr: '필름 대기 / 금형 대기 / 잉크 대기', nguyen_nhan: 'Chờ film khuôn mực từ PKT | 필름 대기 / 금형 대기 / 잉크 대기 (기술부)', bp: 'P. Kỹ thuật | 기술부' },
+  { khoa: 'KT_FILM_KHUON', ten: 'Chờ film khuôn', ten_kr: '필름 대기 / 금형 대기', nguyen_nhan: 'Chờ film khuôn từ PKT | 필름 대기 / 금형 대기 (기술부)', bp: 'P. Kỹ thuật | 기술부' },
+];
+function nhomOpen(open, sale, cho) {
+  const mes = new Map(open.nhom.map((n) => [n.khoa, n]));
+  const rong = cho ? KHOI_CHO : { don: 0, ma: 0, phan: 0, sl: 0 };
+  const mau = NHOM_MAU.map((m) => {
+    const tuFile = sale && sale.nhom ? sale.nhom[m.khoa] : null;
+    return { ...rong, theo_ngay: [], ...m, ...(tuFile || mes.get(m.khoa) || {}), tu_file: !!tuFile };
+  });
+  return [...mau, ...open.nhom.filter((n) => !NHOM_MAU.some((m) => m.khoa === n.khoa))];
 }
 
 // `sl` = số liệu BE (live hoặc bản chốt) · `nhap` = ô nhập tay · `xuat` = dựng cho file (bỏ phần chỉ có trên màn hình).
@@ -136,6 +158,8 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   const open = t.open || { nhom: [] };
   const ready = t.ready || {};
   const rel = t.release || {};
+  const sale = nhap.sale_open || null;
+  const dsNhomOpen = nhomOpen(open, sale, cho);
   const r1 = t.release1 || { nhom: [], tong: {}, khong_trung: {} };
 
   k.push({ k: 'tieu_de', dong: [
@@ -166,14 +190,17 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   k.push({
     k: 'bang', cot: COT_OPEN,
     dau: [[H('Nhóm lỗi | 오류 유형'), DAU_DON, DAU_MA, DAU_PHAN, DAU_SL, H('Nguyên nhân | 원인'), H('BP Phụ trách\n| 담당 부서')]],
-    dong: open.nhom.length ? open.nhom.map((n) => [
+    dong: dsNhomOpen.map((n) => [
       C(`${n.ten}\n${n.ten_kr}`, { canh: 'giua' }), N(n.don, { dam: true }), N(n.ma, { dam: true }), N(n.phan, { dam: true }),
       N(n.sl, { dam: true }), C(n.nguyen_nhan || n.ten, { canh: 'giua' }), C(n.bp, { canh: 'giua' }),
-    ]) : [[C(cho ? 'Đang tính…' : 'Không có đợt vải OPEN', { gc: 7, canh: 'giua' })]],
+    ]),
   });
   k.push({ k: 'chu', v: `Tổng OPEN | OPEN 총계        ${so(open.don)} đơn/건        ${pt(open.pt_don)}`, dam: true, thut: true });
+  if (sale) {
+    k.push({ k: 'chu', v: `Chờ in mẫu / duyệt mẫu / thông tin: theo file Sale "${sale.ten_file}"${sale.bo_trung ? ` (bỏ ${so(sale.bo_trung)} dòng trùng code)` : ''} — không cộng vào Tổng OPEN (tổng tính theo đợt vải trên MES).` });
+  }
   k.push({ k: 'doan', nhan: 'Nhận xét:', o: nhapO(nhap, 'nhan_xet') });
-  open.nhom.forEach((n) => {
+  dsNhomOpen.filter((n) => (n.theo_ngay || []).length).forEach((n) => {
     k.push({ k: 'chu', v: `${n.ten} | ${n.ten_kr}: Số ngày tồn so với ngày đơn hàng`, dam: true });
     const dong = gopDoc(gopDoc((n.theo_ngay || []).map((r) => [
       C(r.so_ngay == null ? '—' : `${so(r.so_ngay)} ngày`, { canh: 'giua' }), N(r.don), N(r.ma), N(r.phan), N(r.sl),
@@ -222,6 +249,9 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   k.push({ k: 'muc', v: '2.4. TEST RUN FAILED (trong ngày | 당일)', nho: true });
   k.push({ k: 'bang', cot: COT_T, dau: [[H(''), DAU_DON, DAU_MA, DAU_PHAN, H('Tình trạng | 상태')]],
     dong: [[C('TOTAL', { dam: true, canh: 'giua' }), N(tf.don), N(tf.ma), N(tf.phan), hop(!(tf.phan > 0))]] });
+  if (tf.khong_test != null) {
+    k.push({ k: 'chu', v: `Gồm: không test run ${so(tf.khong_test)} phần · test không đạt vẫn cho in ${so(tf.loi_cho_in)} phần` });
+  }
   k.push({ k: 'chu', v: `TỔNG TEST RUN FAILED        ${so(tf.don)} đơn/건`, dam: true, thut: true });
 
   // ── 2.5 RELEASE 2 ──
@@ -258,14 +288,14 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
   // ── 2.8 FINISH ──
   const fi = t.finish || { muc_tieu: {}, ket_qua: {}, chua_dat: {} };
   const CHI_SO = [['po', 'PO'], ['ma', 'MÃ | 품번'], ['phan', 'PHẦN | 공정'], ['sl', 'SỐ LƯỢNG (PCS)\n| 수량 (PCS)']];
-  k.push({ k: 'muc', v: '2.8. FINISH', nho: true });
+  k.push({ k: 'muc', v: '2.8. FINISH (Sửa hàng: tồn đầu ngày + phát sinh trong ngày | 수선: 전일 재고 + 당일 발생)', nho: true });
   k.push({
     k: 'bang', cot: [1.6, 1.4, 1.4, 1.2, 3.2, 1.3, 1.1],
     dau: [[H('Chỉ số | 지표'), H('Mục tiêu hôm nay'), H('Kết quả hôm nay'), H('Chưa đạt mục\ntiêu'), H('Nguyên nhân chưa đạt mục tiêu'),
       H('Owner'), H('Thời hạn đóng')]],
     dong: CHI_SO.map(([key, ten], i) => [
       C(ten, { dam: true, canh: 'giua' }), N(fi.muc_tieu[key], { dam: true }), N(fi.ket_qua[key], { dam: true }), N(fi.chua_dat[key], { dam: true }),
-      // Mặc định (21/12/2026): nguyên nhân = số phần chưa đạt theo khu (BE tự ghi) · owner "Linda, Hiếu" · thời hạn "Đang cập nhật".
+      // Mặc định: nguyên nhân = số phần còn chờ sửa theo dây chuyền (BE tự ghi) · owner "Linda, Hiếu" · thời hạn "Đang cập nhật".
       ...(i === 0 ? [nhapO(nhap, 'finish.nguyen_nhan', { gd: 4, canh: 'giua', dai: true, macDinh: cho ? '' : (fi.nguyen_nhan || '') }),
         nhapO(nhap, 'finish.owner', { gd: 4, canh: 'giua', macDinh: 'Linda, Hiếu' }),
         nhapO(nhap, 'finish.han', { gd: 4, canh: 'giua', macDinh: 'Đang cập nhật' })] : []),
@@ -274,22 +304,18 @@ export function dungMoHinh({ sl, nhap = {}, ngay, xuat = false }) {
 
   // ── 2.9 DONE ──
   const dn = t.done || { muc_tieu: {}, da_xac_nhan: {}, cho_xac_nhan: {} };
-  const tcDa = (key) => Number(layGt(nhap, `done.tc_da.${key}`)) || 0;
-  k.push({ k: 'muc', v: '2.9. DONE', nho: true });
+  k.push({ k: 'muc', v: '2.9. DONE (phần đã FINISH trong ngày | 당일 FINISH 완료분)', nho: true });
   k.push({
-    k: 'bang', cot: [1.5, 1.3, 1.1, 1.1, 1.8, 1.1, 1.1, 1.8],
+    k: 'bang', cot: [1.6, 1.4, 1.4, 1.4, 4],
     dau: [
-      [H('Chỉ số | 지표', { gd: 3 }), H('Mục tiêu hôm nay', { gd: 3 }), H('Kết quả hôm nay (lũy kế)', { gc: 6 })],
-      [H('Phòng Bán hàng', { gc: 3 }), H('Phòng Tài chính', { gc: 3 })],
-      [H('Đã xác nhận'), H('Đang chờ xác nhận'), H('Nghẽn cụ thể (nếu có)'), H('Đã xác nhận'), H('Đang chờ xác\nnhận'), H('Nghẽn cụ thể (nếu có)')],
+      [H('Chỉ số | 지표', { gd: 3 }), H('Mục tiêu hôm nay', { gd: 3 }), H('Kết quả hôm nay (lũy kế)', { gc: 3 })],
+      [H('Phòng Bán hàng', { gc: 3 })],
+      [H('Đã xác nhận'), H('Đang chờ xác nhận'), H('Nghẽn cụ thể (nếu có)')],
     ],
     dong: CHI_SO.map(([key, ten], i) => [
       C(ten, { dam: true, canh: 'giua' }), N(dn.muc_tieu[key], { dam: true }), N(dn.da_xac_nhan[key], { dam: true }),
       N(dn.cho_xac_nhan[key], { dam: true }),
       ...(i === 0 ? [nhapO(nhap, 'done.nghen_bh', { gd: 4, canh: 'giua', dai: true })] : []),
-      { ...nhapO(nhap, `done.tc_da.${key}`, { canh: 'giua', kieu: 'so', dam: true }), v: so(tcDa(key)) },
-      N(cho ? CHO : Math.max(0, (Number(dn.da_xac_nhan[key]) || 0) - tcDa(key)), { dam: true }),
-      ...(i === 0 ? [nhapO(nhap, 'done.nghen_tc', { gd: 4, canh: 'giua', dai: true })] : []),
     ]),
   });
 

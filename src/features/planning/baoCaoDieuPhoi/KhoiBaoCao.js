@@ -3,7 +3,7 @@ import Icon from '../../../components/common/Icon';
 // ─────────────────────────────────────────────────────────────────────────────
 // VẼ MÔ HÌNH BÁO CÁO ĐIỀU PHỐI TRÊN MÀN HÌNH (16/12/2026) — cùng mô hình với bản xuất (`moHinh.js`), khác ở chỗ ô có `nhap`
 //   là ô SỬA TẠI CHỖ (nền vàng nhạt), bảng danh sách nhập tay có nút thêm / xóa dòng / chọn từ READY; bảng 4.5 / 4.6 có dòng
-//   TỰ ĐỘNG ở đầu (`sua.tuDong`, không xóa được — chỉ sửa ô tay), dòng thêm tay ở dưới.
+//   TỰ ĐỘNG ở đầu (`sua.tuDong`; xóa = ẩn khỏi báo cáo ngày đó, hiện lại được), dòng thêm tay ở dưới.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const NEN = { dau: 'bg-slate-100', do: 'bg-red-100' };
@@ -39,17 +39,17 @@ function O({ o: oGoc, the: The = 'td', onDoi, khoa }) {
   );
 }
 
-function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon }) {
+function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon, onAnDong, onHienLai }) {
   const tong = b.cot.reduce((a, x) => a + x, 0);
   const sua = b.sua;
-  const tuDong = (sua && sua.tuDong) || 0; // dòng tự động ở đầu bảng (4.5 / 4.6) — không xóa được, dòng tay đếm từ sau
+  const tuDong = (sua && sua.tuDong) || 0; // dòng tự động ở đầu bảng (4.5 / 4.6), dòng tay đếm từ sau
   const soTay = b.dong.length - tuDong;
   return (
     <div className="my-1 overflow-x-auto">
       <table className="w-full min-w-[640px] table-fixed border-collapse">
         <colgroup>
           {b.cot.map((w, i) => <col key={i} style={{ width: `${(w / tong) * 100}%` }} />)}
-          {sua && <col style={{ width: tuDong ? 52 : 36 }} />}
+          {sua && <col style={{ width: 36 }} />}
         </colgroup>
         <thead>
           {b.dau.map((r, ri) => (
@@ -63,7 +63,16 @@ function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon }) {
           {b.dong.map((r, ri) => (
             <tr key={ri}>
               {r.map((o, ci) => <O key={ci} o={o} onDoi={onDoi} khoa={khoa} />)}
-              {sua && ri < tuDong && <td className="border border-slate-400 text-center text-[10px] text-ink-soft" title="Dòng hệ thống tự lấy">Tự động</td>}
+              {sua && ri < tuDong && (
+                <td className="border border-slate-400 text-center">
+                  {sua.khoaTu && sua.khoaTu[ri] && (
+                    <button type="button" disabled={khoa} onClick={() => onAnDong(sua.ds, sua.khoaTu[ri])} title="Xóa khỏi báo cáo (dòng hệ thống tự lấy)"
+                      className="rounded p-1 text-ink-soft hover:bg-red-50 hover:text-danger disabled:opacity-40">
+                      <Icon name="trash-2" size={14} />
+                    </button>
+                  )}
+                </td>
+              )}
               {sua && ri >= tuDong && (
                 <td className="border border-slate-400 text-center">
                   <button type="button" disabled={khoa} onClick={() => onXoaDong(sua.ds, ri - tuDong)} title="Xóa dòng"
@@ -93,6 +102,12 @@ function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon }) {
               <Icon name="list" size={14} /> {sua.chon === 'READY' ? 'Chọn từ READY' : 'Chọn từ OPEN / READY'}
             </button>
           )}
+          {sua.daAn > 0 && (
+            <button type="button" disabled={khoa} onClick={() => onHienLai(sua.ds)}
+              className="inline-flex items-center gap-1 rounded-control border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-40">
+              <Icon name="rotate-cw" size={14} /> Hiện lại {sua.daAn} dòng đã xóa
+            </button>
+          )}
           <span className="self-center text-[11px] text-ink-soft">{tuDong ? `Thêm tay tối đa ${sua.toiDa} dòng (dưới danh sách tự động)` : `Tối đa ${sua.toiDa} dòng`}</span>
         </div>
       )}
@@ -100,7 +115,7 @@ function Bang({ b, onDoi, khoa, onThemDong, onXoaDong, onChon }) {
   );
 }
 
-export default function KhoiBaoCao({ khoi, onDoi, khoa, onThemDong, onXoaDong, onChon, phuOpen }) {
+export default function KhoiBaoCao({ khoi, onDoi, khoa, onThemDong, onXoaDong, onChon, onAnDong, onHienLai, phuOpen }) {
   return (
     <div className="space-y-1 font-[Inter] text-ink">
       {khoi.map((b, i) => {
@@ -145,7 +160,8 @@ export default function KhoiBaoCao({ khoi, onDoi, khoa, onThemDong, onXoaDong, o
           );
         }
         if (b.k === 'bang') {
-          return <Bang key={key} b={b} onDoi={onDoi} khoa={khoa} onThemDong={onThemDong} onXoaDong={onXoaDong} onChon={onChon} />;
+          return <Bang key={key} b={b} onDoi={onDoi} khoa={khoa} onThemDong={onThemDong} onXoaDong={onXoaDong} onChon={onChon}
+            onAnDong={onAnDong} onHienLai={onHienLai} />;
         }
         return null;
       })}
