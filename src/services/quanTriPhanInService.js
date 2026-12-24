@@ -21,6 +21,9 @@ export const boCongDoanQt = (phanInId, body) => client.post(`${P}/${phanInId}/bo
 export const themCongDoanQt = (phanInId, body) => client.post(`${P}/${phanInId}/them-cong-doan`, body);
 // ERP lỗi không gửi đợt: tạo đợt vải tay (mọi luồng) + đặt vào màn (19/11/2026) — body.xemTruoc = chỉ đọc kế hoạch.
 export const themDotVaiQt = (phanInId, body) => client.post(`${P}/${phanInId}/them-dot-vai`, body);
+// 24/12/2026: sơ đồ các bước đã hủy + mở lại ({ lenhId, chon: [key], huyLenh: [id], lyDo }).
+export const getLuongDaHuy = (phanInId) => client.get(`${P}/${phanInId}/luong-da-huy`);
+export const moLaiLuongQt = (phanInId, body) => client.post(`${P}/${phanInId}/mo-lai-luong`, body, { timeout: 120000 });
 export const luiVeTram = (phanInId, lenhId, body) => client.post(`${P}/${phanInId}/lenh/${lenhId}/lui-ve`, body);
 // 02/12/2026: rút 1 đợt khỏi lệnh đang chạy ({ lyDo, huyDot }) · tách 1 kế hoạch đã gộp vào lệnh ra để hủy ({ lyDo }).
 export const rutDotQt = (phanInId, lenhId, dotVaiId, body) => client.post(`${P}/${phanInId}/lenh/${lenhId}/rut-dot/${dotVaiId}`, body);

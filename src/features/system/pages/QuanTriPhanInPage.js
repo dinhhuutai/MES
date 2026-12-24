@@ -18,6 +18,7 @@ import {
 import { listUserOptions } from '../../../services/userService';
 import { listToIn } from '../../../services/productionService';
 import { ToanCanhLenh, LuiVeModal, HuyLeModal, PhanCongModal, KeHoachModal, RutTachModal } from '../components/QuanTriToanCanh';
+import MoLaiLuongModal from '../components/MoLaiLuongModal';
 import { listChuyen } from '../../../services/planningService';
 import KhoiLuongSanXuat from '../components/KhoiLuongSanXuat';
 
@@ -102,6 +103,7 @@ export default function QuanTriPhanInPage() {
   const [toIns, setToIns] = useState([]);
   const [keHoachMuc, setKeHoachMuc] = useState(null);       // { kieu: 'LENH', lenh } | { kieu: 'TAM', kt } (26/10/2026)
   const [rutTach, setRutTach] = useState(null);             // { kieu: 'RUT', lenh, dot } | { kieu: 'TACH', lenh, nguon } (02/12/2026)
+  const [moLuong, setMoLuong] = useState(false);            // sơ đồ mở lại luồng đã hủy (24/12/2026)
   const [chuyen, setChuyen] = useState([]);
   useEffect(() => {
     listUserOptions({ limit: 500 }).then((r) => setUsers(r.data || [])).catch(() => {});
@@ -445,6 +447,11 @@ export default function QuanTriPhanInPage() {
                 ))}
               </div>
 
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3">
+                <span className="text-sm text-ink">Đã hủy / lùi nhầm? Xem sơ đồ và mở lại đúng chỗ đã hủy.</span>
+                <Button chiXemOk variant="secondary" onClick={() => setMoLuong(true)}>Mở lại luồng đã hủy</Button>
+              </div>
+
               <ToanCanhLenh tc={data.toan_canh} onLuiVe={setLuiLenh} onHuyLe={setHuyLe} onPhanCong={setPhanCongPhieu}
                 onSuaKeHoach={setKeHoachMuc} onRutTach={setRutTach} />
             </>
@@ -454,6 +461,8 @@ export default function QuanTriPhanInPage() {
 
       <LuiVeModal phanInId={chon} lenh={luiLenh} dichList={data?.dich_lui || []} show={show}
         onClose={() => setLuiLenh(null)} onDone={() => tai(chon, true)} />
+      <MoLaiLuongModal phanInId={chon} maPhan={pin?.ma_phan} open={moLuong && !!chon} show={show}
+        onClose={() => setMoLuong(false)} onDone={() => tai(chon, true)} />
       <HuyLeModal phanInId={chon} viec={huyLe} show={show} onClose={() => setHuyLe(null)} onDone={xongViec} />
       <PhanCongModal phanInId={chon} phieu={phanCongPhieu} users={users} toIns={toIns} show={show}
         onClose={() => setPhanCongPhieu(null)} onDone={xongViec} />
