@@ -105,7 +105,7 @@ function cotModalFinish(homNay, o) {
 const COT_DAU = ['STT', 'Khách hàng', 'PO', 'Mã hàng', 'Phần in', 'Tổ', 'Khu', 'Chuyền', 'Hạn Finish', 'Ngày cuối kiểm xong', 'Hạn hoàn tất'];
 const GIAI_THICH_CT = {
   'Phần in': 'Bấm để xem từng đợt vải về',
-  Tổ: 'Tổ theo từng đợt vải: C0 = đợt chưa có lệnh (Ready · KH tạm · chờ Release 1) · từ Release 1: lệnh đã chạy = tổ chuyền thực tế, chưa chạy = tổ chuyền kế hoạch · Gia công = chuyền gia công · nhiều tổ ⇒ phần in được đếm ở mọi tổ đó',
+  Tổ: 'Mỗi phần in chỉ thuộc 1 tổ: tổ in lần cuối · chưa chạy = tổ chuyền kế hoạch · C0 = chưa Release 1 lần nào · Gia công = chuyền gia công',
   'Hạn Finish': 'Ngày khách yêu cầu giao (sớm nhất các đợt vải)',
   'Ngày cuối kiểm xong': 'Đã chạy hoàn tất và kiểm hết: lượt KCS cuối trên tem gốc',
   'Hạn hoàn tất': 'Ngày cuối kiểm xong + 2 ngày',
@@ -155,12 +155,7 @@ function DongChiTiet({ r, stt, homNay, sua, onSua, onLuu, onHuy, onLichSu, coQuy
           </div>
         </td>
         <td className={`${td} whitespace-nowrap text-center font-semibold`}>
-          {r.to_xem ? (
-            <>
-              {tenTo(r.to_xem)}
-              {r.to_khac && <div className="text-[10px] font-normal text-ink-soft" title="Phần in có đợt vải ở tổ khác — số trạm trên dòng chỉ tính phần của tổ đang chọn">cũng ở {r.to_khac}</div>}
-            </>
-          ) : r.to_ten}
+          {r.to_ten}
         </td>
         <td className={`${td} whitespace-nowrap`}>{r.khu || '—'}</td>
         <td className={`${td} whitespace-nowrap`}>{r.ma_chuyen || '—'}</td>
@@ -238,20 +233,9 @@ function DongChiTiet({ r, stt, homNay, sua, onSua, onLuu, onHuy, onLichSu, coQuy
   );
 }
 
-// Khối 4 lọc 1 tổ (11/12/2026): phần in nhiều tổ vẫn hiện (đếm ở mọi tổ của nó) nhưng dòng NHÌN TỪ TỔ ĐÓ — số trạm (Chưa Ready
-//   … SL chờ vào kho) chỉ phần của tổ (`xemTo`, như khối tồn trạm), cột Tổ = tổ đang chọn + "cũng ở …". C0 = đợt chưa có lệnh ⇒
-//   không có khu / chuyền. Cột cấp phần in (SLĐH, SL nhận vải, ngày cuối kiểm xong, SL giao qua kho, finish) giữ nguyên.
-// Lọc tổ ở khối 4: C0 (đợt chưa có lệnh) ⇒ CHỈ phần in nằm trọn ở C0 (người dùng chốt 11/12/2026: "chọn C0 thì chỉ hiện C0");
-//   tổ khác ⇒ mọi phần in có đợt ở tổ đó (kể cả còn đợt ở C0 / tổ khác).
-const khopToCt = (r, to) => (to === TAT_CA ? true : to === 'C0' ? r.to_ds.every((t) => t === 'C0') : coTo(r, to));
-function dongTheoTo(r, to) {
-  const khac = r.to_ds.filter((t) => t !== to).map(tenTo).join(', ');
-  return {
-    ...xemTo(r, to), to_xem: to, to_khac: khac,
-    to_ten: khac ? `${tenTo(to)} (cũng ở ${khac})` : tenTo(to),
-    ...(to === 'C0' ? { khu: null, ma_chuyen: null } : {}),
-  };
-}
+// Khối 4 lọc 1 tổ: mỗi phần in thuộc đúng 1 tổ (25/12/2026, BE `to_ds` 1 phần tử). C0 = chưa có lệnh ⇒ không có khu / chuyền.
+const khopToCt = (r, to) => (to === TAT_CA ? true : coTo(r, to));
+const dongTheoTo = (r, to) => ({ ...xemTo(r, to), to_xem: to, to_ten: tenTo(to), ...(to === 'C0' ? { khu: null, ma_chuyen: null } : {}) });
 
 const TRANG_THAI = [{ v: 'CHUA', label: 'Chưa finish' }, { v: 'DA', label: 'Đã finish' }, { v: TAT_CA, label: 'Tất cả' }];
 // Khối Chi tiết theo mã / đơn (17/12/2026): mã finish khi mọi phần in của mã finish, đơn finish khi mọi mã finish.
@@ -457,8 +441,8 @@ export default function BaoCaoTongFinishPage() {
                   gồm tồn chuyển tiếp từ trước — cộng phần in đã finish trong {tu === den ? ngayDMY(tu) : `${ngayDMY(tu)} → ${ngayDMY(den)}`}
                 </>
               )}
-              {' '}· finish theo 7 điều kiện · hạn hoàn tất = ngày cuối kiểm xong + 2 ngày · tổ theo từng đợt vải: C0 = đợt chưa có lệnh,
-              từ Release 1 = tổ của chuyền (thực tế / kế hoạch) — phần in ở nhiều tổ được đếm ở mọi tổ, dòng Tổng không đếm trùng · bấm 1 số để xem chi tiết.
+              {' '}· finish theo 7 điều kiện · hạn hoàn tất = ngày cuối kiểm xong + 2 ngày · mỗi phần in thuộc 1 tổ: tổ in lần cuối
+              (chưa chạy = tổ chuyền kế hoạch, chưa Release 1 = C0) nên cộng các tổ = dòng Tổng · bấm 1 số để xem chi tiết.
             </div>
             {po.bat && (
               <div className="flex flex-wrap items-center gap-2 rounded-card border border-primary/30 bg-primary-wash/40 px-3 py-2 text-xs text-ink">

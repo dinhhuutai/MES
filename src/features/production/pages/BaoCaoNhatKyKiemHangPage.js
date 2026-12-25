@@ -309,7 +309,7 @@ export default function BaoCaoNhatKyKiemHangPage() {
 
       <div className="mb-2 text-xs text-ink-soft">
         <span className="font-semibold text-ink">NHẬT KÝ KIỂM HÀNG TỪ NGÀY {hienNgay(tu)} ĐẾN NGÀY {hienNgay(den)}</span>
-        <span className="ml-2">Ngày SX 06:00 → 06:00 · KCS nhận = SL in tem trong kỳ · Vải hư = vải hủy lúc in · Nặng / Nhẹ chưa ghi trên MES</span>
+        <span className="ml-2">Ngày SX 06:00 → 06:00 · KCS nhận = SL in tem trong kỳ · không gồm tem công đoạn không đi KCS (in kiếng, BTP trước) · Vải hư = vải hủy lúc in · Nặng / Nhẹ chưa ghi trên MES</span>
       </div>
 
       <div className="relative">

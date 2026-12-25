@@ -8,6 +8,8 @@ import Icon from './Icon';
 //   File đổi ⇒ chép lại mảng `NHOM` bên dưới (chỉ hiển thị; luật SLA thật ở BE `utils/slaTheoGio.js`).
 //   Đặt ở: dải "Theo dõi" của mọi màn dòng chảy (`SiSoTram`) + Dashboard.
 // ─────────────────────────────────────────────────────────────────────────────
+// 3 dòng Kỹ thuật (25/12/2026, người dùng chốt): mỗi mục có giờ riêng, MES tính TỔNG 12 giờ từ lúc lên READY.
+const KT_TONG = 'Film + Khuôn + Mực có giờ chuẩn bị riêng: 4h + 4h + 4h = tổng 12 giờ. MES tính 12 giờ từ lúc lên READY';
 const NHOM = [
   { stt: 1, ma: 'PIPELINE', dong: [['', 'Pipeline', '—', 'Chưa cập nhật', '', '']] },
   { stt: 2, ma: 'OPEN', dong: [
@@ -22,9 +24,9 @@ const NHOM = [
     ['DC-23', 'IQC Vải', '', '4 giờ', 'Kể từ lúc vải được chuẩn bị và cập nhật vào ERP', ''],
     ['DC-24', 'Chuẩn bị File hồ sơ vải về', '', '2 giờ', 'Tính từ thời gian vải về (tính từ thời gian vải về)', ''],
     ['DC-27', 'HSKT, Phương án in', '', '4 giờ', 'Kể từ lúc thông tin phần in vào màn hình chuản bị HSKT, Phương án in', ''],
-    ['DC-28', 'Kỹ thuật - Film', '0 ngày, 21 giờ, 0 phút', 'Film cũ 4h\nFilm mới: 24h', '', ''],
-    ['DC-29', 'Kỹ thuật - Khuôn', '', 'Cũ: 4h\nMới: 8h', '', ''],
-    ['DC-30', 'Kỹ thuật - Mực', '', 'Bàn/RB: 4 giờ\nMáy: 8 giờ', '', ''],
+    ['DC-28', 'Kỹ thuật - Film', '0 ngày, 21 giờ, 0 phút', 'Film cũ: 4h\nFilm mới: 24h', 'Film mới xuất ngoài trong 24h không tính trễ', KT_TONG],
+    ['DC-29', 'Kỹ thuật - Khuôn', '', 'Cũ: 4h\nMới: 8h', 'Tính cho 1 mã', KT_TONG],
+    ['DC-30', 'Kỹ thuật - Mực', '', 'Bàn/RB: 4 giờ\nMáy: 8 giờ', '', KT_TONG],
     ['DC-31', 'Ready KT - QA', '', '1 giờ', 'Kể từ lúc thông tin phần in chuyển qua màn hình chuẩn bị Ready QA', ''],
   ] },
   { stt: 4, ma: 'RELEASE_1', dong: [

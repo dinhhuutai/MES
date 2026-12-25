@@ -105,7 +105,7 @@ function cotModalDone(homNay) {
 const COT_DAU = ['STT', 'Khách hàng', 'PO', 'Mã hàng', 'Phần in', 'Tổ', 'Khu', 'Chuyền', 'Hạn Done Delivery'];
 const GIAI_THICH = {
   'Phần in': 'Bấm để xem từng đợt vải về',
-  Tổ: 'Tổ theo từng đợt vải (như Báo cáo tổng finish): C0 = đợt chưa có lệnh · từ Release 1 = tổ của chuyền · phần in nhiều tổ được đếm ở mọi tổ',
+  Tổ: 'Mỗi phần in chỉ thuộc 1 tổ: tổ in lần cuối · chưa chạy = tổ chuyền kế hoạch · C0 = chưa Release 1 lần nào (như Báo cáo tổng finish)',
   'Hạn Done Delivery': 'Ngày khách yêu cầu giao (sớm nhất các đợt vải) — cùng hạn finish',
   'SL tồn chưa Finish': 'Chưa finish: SLĐH − SL đạt đã GN tích',
   'SL tồn chưa giao khách': 'SL đạt đã qua OQC mà chưa nằm trên phiếu giao đã giao',

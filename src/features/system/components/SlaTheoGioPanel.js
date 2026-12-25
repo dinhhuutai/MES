@@ -28,7 +28,7 @@ const THU_TU = ['GIO_HANH_CHANH', 'SLA_LEAD_TIME', 'QC_READY_THEO_GIO', 'READY_T
 const MOC_HC = [['RELEASE_1', 'Release 1'], ['PLL', 'Phân loại lỗi'], ['SUA', 'Sửa'], ['OQC', 'OQC'],
   ['TICH_GIAO', 'Hàng vào kho (tích tem giao)'], ['FINISH', 'Giao hàng'], ['CHOT_FINISH', 'Chốt Finish (finish → DONE)']];
 const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-const LEAD_TIME = [['film_moi_phut', 'READY — Film mới'], ['muc_may_phut', 'READY — Mực PA Máy (hoặc chưa có PA)'],
+const LEAD_TIME = [['ready_tong_phut', 'READY Kỹ thuật — TỔNG giờ chuẩn bị Film + Khuôn + Mực'], ['film_moi_phut', 'READY — Film mới'], ['muc_may_phut', 'READY — Mực PA Máy (hoặc chưa có PA)'],
   ['muc_ban_phut', 'READY — Mực PA Bàn / Robot / Ép / Logo'], ['cap_nhat_sx_phut', 'Sản xuất — in tem đầu sau Xác nhận chạy'],
   ['dong_dot_sx_phut', 'Sản xuất — Chạy hoàn tất sau tem cuối'], ['pll_phut', 'Phân loại lỗi (giờ HC, từ KCS)'],
   ['tich_giao_phut', 'Hàng vào kho — tích tem giao (giờ HC, từ OQC)'], ['chot_finish_phut', 'Chốt Finish — finish → DONE (giờ HC)']];
@@ -84,8 +84,10 @@ function ghiChu(it, duPhong, coHamHc = true) {
     dong.push('Vào ngoài giờ ⇒ bắt đầu đếm từ đầu giờ làm kế tiếp (Release 1 "4 giờ + 1 đêm"). Ví dụ SLA 4 giờ, vào 15:00 ⇒ hạn 10:00 sáng hôm sau.');
     if (!coHamHc) dong.push('⚠ Chưa chạy migration 144 (hàm han_hc) ⇒ luật CHƯA có hiệu lực, mọi nơi vẫn đếm giờ đồng hồ.');
   } else if (it.ma === 'SLA_LEAD_TIME') {
-    LEAD_TIME.forEach(([k, ten]) => dong.push(`${ten}: ${thoiLuong(g[k])}.`));
-    dong.push('READY: giữ song song luật theo hạn giao / giờ lên MES — lấy hạn sớm hơn. Khuôn · HSKT dùng SLA checklist.');
+    const tong = Number(g.ready_tong_phut) > 0;
+    if (tong) dong.push(`READY Kỹ thuật: tổng ${thoiLuong(g.ready_tong_phut)} cho cả Film + Khuôn + Mực, tính từ lúc đợt lên READY — không xét hạn giao, không tính hạn riêng từng mục.`);
+    LEAD_TIME.filter(([k]) => k !== 'ready_tong_phut' && !(tong && k.startsWith('muc_'))).forEach(([k, ten]) => dong.push(`${ten}${tong && k === 'film_moi_phut' ? ' (nhãn Phim mới · trễ)' : ''}: ${thoiLuong(g[k])}.`));
+    if (!tong) dong.push('READY: tổng giờ = 0 ⇒ đếm riêng từng mục, song song luật theo hạn giao / giờ lên MES — lấy hạn sớm hơn. Khuôn · HSKT dùng SLA checklist.');
   }
   return dong;
 }
@@ -231,8 +233,8 @@ function SuaModal({ it, onClose, onSaved }) {
       {it.ma === 'SLA_LEAD_TIME' && (
         <div className="mb-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2">
           {LEAD_TIME.map(([k, ten]) => (
-            <Field key={k} label={`${ten} (phút)`} hint={g[k] ? thoiLuong(Number(g[k])) : ''}>
-              <Input type="number" min="1" value={g[k] ?? ''} onChange={(e) => setG({ ...g, [k]: e.target.value })} />
+            <Field key={k} label={`${ten} (phút)`} hint={g[k] ? thoiLuong(Number(g[k])) : (k === 'ready_tong_phut' ? '0 = về luật cũ (từng mục + hạn giao)' : '')}>
+              <Input type="number" min={k === 'ready_tong_phut' ? 0 : 1} value={g[k] ?? ''} onChange={(e) => setG({ ...g, [k]: e.target.value })} />
             </Field>
           ))}
         </div>
@@ -258,6 +260,10 @@ export default function SlaTheoGioPanel({ canManage, show }) {
 
   if (!data) return null;
   const duPhong = data.du_phong || [];
+  const lead = data.items.find((x) => x.ma === 'SLA_LEAD_TIME');
+  // Tổng giờ READY > 0 ⇒ 2 luật READY theo hạn giao / giờ lên MES không còn dùng (BE `slaTheoGio.readyTong`).
+  const tongReady = !!lead?.bat && Number(lead.gia_tri?.ready_tong_phut) > 0;
+  const khongDung = (ma) => tongReady && (ma === 'READY_THEO_HAN_GIAO' || ma === 'READY_THEO_GIO');
   const items = THU_TU.map((ma) => data.items.find((x) => x.ma === ma)).filter(Boolean);
 
   return (
@@ -272,12 +278,13 @@ export default function SlaTheoGioPanel({ canManage, show }) {
             <div className="mb-2 flex items-start justify-between gap-2">
               <div className="font-medium text-ink">{TIEU_DE[it.ma]}</div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <Badge tone={it.bat ? 'success' : 'danger'}>{it.bat ? 'Bật' : 'Tắt'}</Badge>
+                {khongDung(it.ma) ? <Badge tone="neutral">Không dùng</Badge> : <Badge tone={it.bat ? 'success' : 'danger'}>{it.bat ? 'Bật' : 'Tắt'}</Badge>}
                 {canManage && data.co_bang && <Button variant="ghost" className="px-3 py-1" onClick={() => setSua(it)}>Sửa</Button>}
               </div>
             </div>
             <ul className="list-disc space-y-1 pl-5 text-sm text-ink-soft">
-              {(it.bat ? ghiChu(it, duPhong, data.co_ham_hc !== false) : [tatNoi(it, duPhong)]).map((d) => <li key={d}>{d}</li>)}
+              {(khongDung(it.ma) ? ['READY đang tính theo TỔNG giờ chuẩn bị ở khối "Các mốc Lead time V.1" ⇒ luật này không có hiệu lực.']
+                : it.bat ? ghiChu(it, duPhong, data.co_ham_hc !== false) : [tatNoi(it, duPhong)]).map((d) => <li key={d}>{d}</li>)}
             </ul>
             {(it.ghi_chu || it.nguoi_sua) && (
               <div className="mt-2 text-xs text-ink-soft">

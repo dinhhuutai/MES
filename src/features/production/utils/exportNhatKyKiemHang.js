@@ -172,7 +172,7 @@ function sheetNhatKy(wb, rows, { tu, den: denNgay, moTa }) {
       o.numFmt = PT;
     }
   });
-  ws.getCell(rt + 2, 1).value = 'Tồn cuối chưa kiểm = Tồn đầu + KCS nhận − Đã kiểm + Dư − Thiếu − Mẫu · KCS nhận = SL in tem trong kỳ · '
+  ws.getCell(rt + 2, 1).value = 'Tồn cuối chưa kiểm = Tồn đầu + KCS nhận − Đã kiểm + Dư − Thiếu − Mẫu · KCS nhận = SL in tem trong kỳ (không gồm tem công đoạn không đi KCS: in kiếng, BTP trước) · '
     + 'Vải hư = vải hủy lúc in tem · Phân loại: Tổng sửa / Hủy = phần phân loại trong kỳ (Nặng / Nhẹ chưa ghi trên MES) · '
     + 'Lượt "hệ thống tự chạy đến giao" không tính đã kiểm (ghi ở cột Ghi chú).';
   ws.getCell(rt + 2, 1).font = { italic: true, size: 9, color: { argb: 'FF6B7280' } };

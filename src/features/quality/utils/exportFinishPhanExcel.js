@@ -94,7 +94,7 @@ export function dongPhanIn(f, p) {
     owner: '', qa: '',
     ghi_chu: f.finish === false ? (f.ghi_chu || '') : (KIEU_FINISH[f.kieu_finish] || ''),
     _po: f.ma_don_hang || '', _ma: `${f.ma_don_hang || ''}|${f.ma_hang || ''}`, _phan: f.phan_in_id, _slnv: so(f.slnv),
-    _chuyen: f.ma_chuyen || '', _sl_giao: so(t.sl_da_giao), // sheet Finish -> Done
+    _chuyen: f.ma_chuyen || '', _kh: f.ten_khach_hang || '', // sheet Finish -> Done (KH không kèm nhà gia công)
   };
   return tyLe(r);
 }
@@ -263,11 +263,12 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
 // ─── SHEET "Finish -> Done" (22/12/2026 — mẫu giấy "DANH SÁCH FINISH XÁC NHẬN DONE" người dùng gửi) ───
 //   Cùng dòng `dongPhanIn` của sheet Danh sách finish, chỉ đổi form: dòng tóm tắt Ngày · PO · Mã · Phần · SLĐH; bảng 2 tầng;
 //   cột FINISH (Sản xuất / QC) và KÝ XN DONE BÁN HÀNG để trống cho ký tay; cuối tờ 4 ô ký Sản xuất · Kế hoạch · Chất lượng ·
-//   Bán hàng. SLNV = tổng vải nhận · Thiếu / Dư = SL dư − SL thiếu lúc kiểm (âm = thiếu) · SL giao = Σ phiếu đã giao.
+//   Bán hàng. SLNV = tổng vải nhận · Thiếu / Dư = SL dư − SL thiếu lúc kiểm (âm = thiếu).
+//   25/12/2026 người dùng: cột KH chỉ tên khách (bỏ nhà gia công) + bỏ cột SL giao.
 const COT_FD = [
   { k: 'stt', p: ['STT'], w: 5 },
   { k: '_chuyen', p: ['Chuyền'], w: 9 },
-  { k: 'kh', p: ['KH'], w: 11 },
+  { k: '_kh', p: ['KH'], w: 9 },
   { k: 'don', p: ['PO'], w: 15 },
   { k: 'ma', p: ['Mã'], w: 22 },
   { k: 'mau', p: ['PHẦN IN', 'Màu vải'], w: 11 },
@@ -284,12 +285,11 @@ const COT_FD = [
   { k: 'nhap_kho', p: ['SL vào kho'], w: 9, so: true },
   { k: '_fin_sx', p: ['FINISH', 'Sản xuất'], w: 10 },
   { k: '_fin_qc', p: ['FINISH', 'QC'], w: 10 },
-  { k: '_sl_giao', p: ['SL giao'], w: 9, so: true },
   { k: '_ky_done', p: ['KÝ XN DONE BÁN HÀNG'], w: 14 },
   { k: 'ghi_chu', p: ['Ghi chú'], w: 26 },
 ];
 // 4 ô ký cuối tờ: [nhãn, cột đầu, cột cuối] (1-based, theo COT_FD).
-const KY_FD = [['Phòng sản xuất', 1, 5], ['Phòng Kế hoạch', 6, 9], ['Phòng Chất Lượng', 10, 15], ['Phòng Bán Hàng', 16, 22]];
+const KY_FD = [['Phòng sản xuất', 1, 5], ['Phòng Kế hoạch', 6, 9], ['Phòng Chất Lượng', 10, 15], ['Phòng Bán Hàng', 16, 21]];
 const TNR = 'Times New Roman';
 
 function veSheetFinishDone(wb, rows, ngayChu) {
@@ -335,7 +335,7 @@ function veSheetFinishDone(wb, rows, ngayChu) {
   ws.views = [{ state: 'frozen', ySplit: R2 }];
 
   // Dữ liệu.
-  const trai = new Set(['kh', 'don', 'ma', 'mau', 'ghi_chu']);
+  const trai = new Set(['_kh', 'don', 'ma', 'mau', 'ghi_chu']);
   rows.forEach((r, i) => {
     const gt = { ...r, stt: i + 1, _slnv_fd: so(r.sl_nhan) || so(r._slnv), _thieu_du: so(r.k_du) - so(r.k_thieu) };
     const d = ws.addRow(cot.map((c) => (c.so ? (gt[c.k] ?? null) : (gt[c.k] ?? ''))));

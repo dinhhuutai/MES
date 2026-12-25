@@ -2,7 +2,7 @@
 // GOM SỐ BÁO CÁO TỔNG DONE DELIVERY (11/12/2026 — mẫu "BẢNG THEO DÕI DONE DELIVERY TỔNG"). Dữ liệu 1 dòng / phần in từ BE
 //   `delivery/baoCaoTongDone.js` (cùng dòng Báo cáo tổng finish + trường DONE). Dùng lại phép gom của Báo cáo tổng finish
 //   (`utils/baoCaoTongFinish.js`) với "đã xong" = DONE và nhóm hạn DONE:
-//   · PO / mã hàng "đã DONE" khi MỌI phần in của nó trong nhóm đã DONE · dòng Tổng đếm DISTINCT (phần in nhiều tổ đếm ở mọi tổ).
+//   · PO / mã hàng "đã DONE" khi MỌI phần in của nó trong nhóm đã DONE · dòng Tổng đếm DISTINCT (mỗi phần in 1 tổ).
 //   · Quá hạn / Đến hạn hôm nay = chưa DONE & hạn DONE delivery (= hạn finish, ngày khách yêu cầu giao) < / = hôm nay.
 //   · Phần tồn chưa DONE (chỉ phần in chưa DONE, 1 phần in có thể ở nhiều cột): Chưa finish · Chưa giao khách hàng · Chờ ký
 //     nhận / xác nhận.

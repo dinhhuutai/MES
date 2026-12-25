@@ -7,9 +7,9 @@
 //   · Quá hạn hoàn tất / Đến hạn hoàn tất hôm nay = cùng luật trên HẠN HOÀN TẤT (ngày cuối kiểm xong + 2, BE tính) — 2 nhóm quá
 //     hạn có thể trùng nhau. 4 nhóm hạn chỉ đếm Số phần + SL.
 //   · Tồn ở các trạm: chỉ phần in CHƯA finish; 1 phần in có thể ở nhiều trạm cùng lúc (đi theo đợt vải) ⇒ không cộng ngang.
-//   · TỔ đi theo đợt / lệnh (BE): 1 phần in có thể thuộc NHIỀU tổ (`to_ds`, vd đợt cũ đã in ở C1 + đợt mới còn ở Ready = C0)
-//     ⇒ đếm ở MỌI tổ đó (người dùng chốt cách a); số trạm của từng tổ lấy ở `theo_to[tổ]` (`xemTo`).
-//   · Dòng Tổng đếm DISTINCT trên cả tập (không cộng số đếm các dòng — PO / mã hàng / phần in có thể ở nhiều tổ / khách).
+//   · TỔ (25/12/2026, người dùng chốt lại): mỗi phần in CHỈ 1 tổ = tổ in lần cuối (chưa chạy ⇒ tổ chuyền kế hoạch, chưa Release 1
+//     ⇒ C0) — BE trả `to_ds` 1 phần tử, `theo_to[tổ]` = số trạm cả phần in ⇒ cộng số phần / SL các tổ = dòng Tổng.
+//   · Dòng Tổng đếm DISTINCT trên cả tập (không cộng số đếm các dòng — PO / mã hàng có thể ở nhiều tổ).
 //   · Bấm 1 số tổng hợp ⇒ bảng chi tiết lọc đúng tập đó (`khopLoai`).
 // ─────────────────────────────────────────────────────────────────────────────
 import { khopNhieu } from '../../../utils/timKiem';
