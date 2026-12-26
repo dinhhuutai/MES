@@ -4,6 +4,7 @@ import Badge from '../../../components/common/Badge';
 import Modal from '../../../components/common/Modal';
 import SearchableSelect from '../../../components/common/SearchableSelect';
 import NhieuNguoiSelect from '../../../components/common/NhieuNguoiSelect';
+import { loiMaNhanVien } from '../../../utils/maNhanVien';
 import ChuyenPicker from '../../../components/common/ChuyenPicker';
 import TimeSelect from '../../../components/common/TimeSelect';
 import Spinner from '../../../components/common/Spinner';
@@ -650,13 +651,14 @@ export function PhanCongModal({ phanInId, phieu, users, toIns, onClose, onDone, 
     catch (e) { show(e.message || 'Lưu thất bại', 'error'); } finally { setBusy(false); }
   };
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  const loiCt = loiMaNhanVien(f.chuyenTruong); const loiTho = loiMaNhanVien(f.thoIn);
   return (
     <Modal open={!!phieu} onClose={onClose} size="md" title={`Phân công — phiếu ${phieu?.ma_phieu_san_xuat || ''}`}
       footer={(
         <>
           <Button chiXemOk variant="secondary" onClick={onClose}>Đóng</Button>
           <Button variant="danger" disabled={busy} onClick={() => luu({ caTruongId: null, chuyenTruong: '', thoIn: '', toInId: null })}>Xóa phân công</Button>
-          <Button loading={busy} onClick={() => luu({ ...f, caTruongId: f.caTruongId || null, toInId: f.toInId || null })}>Lưu</Button>
+          <Button loading={busy} disabled={!!(loiCt || loiTho)} onClick={() => luu({ ...f, caTruongId: f.caTruongId || null, toInId: f.toInId || null })}>Lưu</Button>
         </>
       )}>
       <div className="space-y-3">
@@ -672,9 +674,11 @@ export function PhanCongModal({ phanInId, phieu, users, toIns, onClose, onDone, 
         <Field label="Chuyền trưởng">
           <SearchableSelect chapNhanTuDo value={f.chuyenTruong} onChange={(v) => set('chuyenTruong', v)} options={users}
             getValue={(u) => u.ho_ten || u.ten_dang_nhap || ''} getLabel={(u) => u.ho_ten || u.ten_dang_nhap || ''} placeholder="Gõ tên để tìm..." />
+          {loiCt && <p className="mt-1 text-xs font-medium text-danger">{loiCt}</p>}
         </Field>
         <Field label="Thợ in">
           <NhieuNguoiSelect value={f.thoIn} onChange={(v) => set('thoIn', v)} options={users} placeholder="Gõ tên thợ in rồi chọn / Enter..." />
+          {loiTho && <p className="mt-1 text-xs font-medium text-danger">{loiTho}</p>}
         </Field>
         {toIns.length > 0 && (
           <Field label="Tổ in">

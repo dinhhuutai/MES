@@ -7,6 +7,7 @@ import Icon from '../../../components/common/Icon';
 import Toast from '../../../components/common/Toast';
 import SearchableSelect from '../../../components/common/SearchableSelect';
 import NhieuNguoiSelect, { tenMsnv, ganMsnv } from '../../../components/common/NhieuNguoiSelect';
+import { loiMaNhanVien } from '../../../utils/maNhanVien';
 import TimeSelect from '../../../components/common/TimeSelect';
 import { Field, Input, Textarea, Select } from '../../../components/common/controls';
 import useToast from '../../../hooks/useToast';
@@ -522,6 +523,7 @@ export function PhanCongInline({ pc, users, toIns = [], onSave, busy, canRun, th
 
   const dangSua = canRun && (!daLuu || sua); // không có quyền PROD_RUN → chỉ xem
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const loiCt = loiMaNhanVien(form.chuyenTruong); const loiTho = loiMaNhanVien(form.thoIn);
 
   if (!dangSua) {
     return (
@@ -580,6 +582,7 @@ export function PhanCongInline({ pc, users, toIns = [], onSave, busy, canRun, th
           getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`}
           placeholder="Gõ tên hoặc MSNV để tìm..."
         />
+        {loiCt && <p className="mt-1 text-xs font-medium text-danger">{loiCt}</p>}
       </Field>
       <Field label="Thợ in trên chuyền" hint="Chọn xong 1 người là tự thêm (Tên - MSNV), chọn tiếp được; tên chưa có trong danh sách thì gõ rồi Enter">
         <NhieuNguoiSelect
@@ -589,6 +592,7 @@ export function PhanCongInline({ pc, users, toIns = [], onSave, busy, canRun, th
           getLabel={tenMsnv}
           placeholder="Gõ tên hoặc MSNV thợ in để tìm rồi chọn / Enter..."
         />
+        {loiTho && <p className="mt-1 text-xs font-medium text-danger">{loiTho}</p>}
       </Field>
       {/* TỔ IN (mig 084) — `ma_to` được GỬI THẲNG lên ERP qua `@pToin`. Ô chọn thuần danh mục, KHÔNG
           bật `chapNhanTuDo` như ô Chuyền trưởng: gõ tự do sẽ ra mã tổ ERP không có, gửi lên là hỏng
@@ -609,7 +613,7 @@ export function PhanCongInline({ pc, users, toIns = [], onSave, busy, canRun, th
       )}
       <div className="flex gap-2">
         {daLuu && <Button chiXemOk variant="ghost" className="flex-1" onClick={() => setSua(false)} disabled={busy}>Hủy</Button>}
-        <Button className="flex-1" icon="check" loading={busy}
+        <Button className="flex-1" icon="check" loading={busy} disabled={!!(loiCt || loiTho)}
           onClick={async () => {
             const ok = await onSave({
               caTruongId: form.caTruongId || null,

@@ -15,6 +15,7 @@ import { listChuyen, getVaiTem, suaTem, reprintTem, getTemLabel, listToIn, datKh
 import { listUserOptions } from '../../../services/userService';
 import SearchableSelect from '../../../components/common/SearchableSelect';
 import NhieuNguoiSelect, { tenMsnv } from '../../../components/common/NhieuNguoiSelect';
+import { loiMaNhanVien } from '../../../utils/maNhanVien';
 import FieldFilters, { FilterToggle } from '../../../components/common/FieldFilters';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import { CA_LOC } from '../../../utils/caLoc';
@@ -1099,6 +1100,7 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
     (pc.caTruongId || '') !== (pcGoc.caTruongId || '') || (pc.chuyenTruong || '').trim() !== (pcGoc.chuyenTruong || '').trim()
     || chuanTho(pc.thoIn) !== chuanTho(pcGoc.thoIn) || (coToIn && (pc.toInId || '') !== (pcGoc.toInId || '')));
   const pcThieuTho = doiPc && !chuanTho(pc.thoIn);
+  const loiCt = doiPc ? loiMaNhanVien(pc.chuyenTruong) : ''; const loiTho = doiPc ? loiMaNhanVien(pc.thoIn) : '';
   const khoaSl = !!tem.da_kiem;
   const slSai = !khoaSl && (!/^\d+$/.test(String(sl).trim()) || Number(sl) <= 0);
   const caSai = !!maCa && !NGAY_CA_RE.test(maCa);
@@ -1165,7 +1167,7 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
       footer={(
         <>
           <Button chiXemOk variant="ghost" onClick={onClose} disabled={dangLuu}>Hủy</Button>
-          <Button onClick={luu} loading={dangLuu} disabled={!coDoi || slSai || caSai || pcThieuTho || bsVuot || vaiSai || vaiThieuDot || !lyDo.trim()}>Lưu &amp; gửi ERP</Button>
+          <Button onClick={luu} loading={dangLuu} disabled={!coDoi || slSai || caSai || pcThieuTho || !!loiCt || !!loiTho || bsVuot || vaiSai || vaiThieuDot || !lyDo.trim()}>Lưu &amp; gửi ERP</Button>
         </>
       )}>
       <div className="space-y-3">
@@ -1233,10 +1235,12 @@ function SuaTemModal({ tem, onClose, onDaLuu, show }) {
                   getValue={tenMsnv} getLabel={tenMsnv}
                   getSearch={(u) => `${u.ho_ten || ''} ${u.ten_dang_nhap || ''}`} placeholder="Gõ tên hoặc MSNV để tìm..." />
               </Field>
+              {loiCt && <p className="-mt-1 text-xs font-medium text-danger">{loiCt}</p>}
               <Field label="Thợ in">
                 <NhieuNguoiSelect value={pc.thoIn} onChange={(v) => setP('thoIn', v)} options={users} getLabel={tenMsnv}
                   placeholder="Gõ tên hoặc MSNV thợ in để tìm rồi chọn / Enter..." />
               </Field>
+              {loiTho && <p className="-mt-1 text-xs font-medium text-danger">{loiTho}</p>}
               {pcThieuTho && <p className="-mt-1 text-xs text-danger">Thợ in không được để trống.</p>}
               {coToIn && (
                 <Field label="Tổ in">
