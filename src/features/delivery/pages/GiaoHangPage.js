@@ -22,13 +22,14 @@ import { evalSla, slaRowClass } from '../../../utils/sla';
 import useLyDoNghen from '../../../hooks/useLyDoNghen';
 import { trangThaiSla } from '../../../utils/nghen';
 import {
-  listTemSanSang, createGiaoHang, donHangCuaTem, xemTruocPhieuGiao, listGiaoHang, nguoiLapPhieuGiao, getGiaoHang,
+  listTemSanSang, createGiaoHang, xemTruocPhieuGiao, listGiaoHang, nguoiLapPhieuGiao, getGiaoHang,
   listTemChoTich, tichTemGiao, traCuuTemTich, historyGiao, doneGiao, datGiaoHangTai, datKlgPhieu, huyPhieuGiao,
 } from '../../../services/deliveryService';
 import { Field, Textarea } from '../../../components/common/controls';
 import DateRangePicker from '../../../components/common/DateRangePicker';
 import { fmtNum, fmtDate, fmtDateTime, ngayLocalISO } from '../../../utils/format';
 import { maHienTemGiao, maQuetCuaTem, tachDongTheoNguon } from '../utils/dongTemGiao';
+import { dsKhachCuaDong, moTaKhach } from '../utils/motKhach';
 import exportCheckpointExcel, { moTaBoLoc } from '../../../utils/exportCheckpointExcel';
 import HanGiaoCell from '../../../components/common/HanGiaoCell';
 import exportPanelExcel from '../../../components/common/exportPanelExcel';
@@ -153,11 +154,6 @@ export default function GiaoHangPage() {
   // ⚠ Địa điểm này lưu vào PHIẾU (mig 099) nên in lại vẫn ra đúng; bỏ trống vẫn in được bình thường.
   const [inForm, setInForm] = useState(null);
   const [giaoTai, setGiaoTai] = useState('');
-  // Phiếu gom tem NHIỀU KHÁCH ⇒ người lập chọn khách đại diện (khách · đơn ở danh sách / phiếu in); cùng khách khác đơn thì
-  //   KHÔNG hỏi (BE tự lấy đơn nhiều tem nhất — `delivery.service.donHienThi`).
-  //   `donDs` = null đang tải · [] lỗi/không cần · mảng đơn của các tem đang chọn; `donChon` = id đơn đại diện của khách đã chọn.
-  const [donDs, setDonDs] = useState([]);
-  const [donChon, setDonChon] = useState('');
   // Dữ liệu phiếu XEM TRƯỚC lúc lập mới (BE dựng như phiếu thật, chưa ghi) — null đang tải · { loi } lỗi.
   const [ghMoi, setGhMoi] = useState(null);
   // KLG (kg/pcs) hàng RCS nhập lúc in — khóa: `_key` dòng chọn (tạo phiếu) · `giao_hang_tem.id` (in lại).
@@ -252,6 +248,7 @@ export default function GiaoHangPage() {
   });
 
   const selectedList = useMemo(() => Object.values(selected), [selected]);
+  const khachChon = useMemo(() => dsKhachCuaDong(selectedList.map((x) => x.row)), [selectedList]);
   // Dòng hàng RCS cần nhập KLG trong modal in: lúc TẠO lấy từ dòng đang chọn, lúc IN LẠI lấy từ phiếu.
   const dongRcs = !inForm ? [] : inForm.id
     ? (inForm.gh?.tems || []).filter((t) => laHangRcs(t.ma_hang))
@@ -283,41 +280,25 @@ export default function GiaoHangPage() {
 
   // ─── IN PHIẾU = TẠO PHIẾU + XÁC NHẬN GIAO + IN ────────────────────────────────────────────
   // `gop`: false = in CHI TIẾT (1 dòng/tem) · true = in GỘP theo code phần.
-  // Mở modal in phiếu MỚI: tải đơn hàng của các tem đang chọn (BE — lệnh gộp có thể trải nhiều đơn, bảng không đủ biết).
-  const moInMoi = async (gop) => {
-    setGiaoTai(''); setKlgMap({}); setDonChon(''); setDonDs(null); setGhMoi(null); setInForm({ gop });
-    try {
-      const r = await donHangCuaTem([...new Set(selectedList.map((x) => x.row.tem_id))]);
-      setDonDs(Array.isArray(r.data) ? r.data : []);
-    } catch (e) {
-      setDonDs([]);
-      show(`${e.message || 'Không tải được đơn hàng của tem'} — phiếu vẫn lập được, chỉ không chọn được đơn hiển thị`, 'error');
+  // Mở modal in phiếu MỚI. 1 phiếu chỉ 1 khách hàng ⇒ đang chọn tem của ≥ 2 khách thì chặn (BE kiểm lại lúc lập).
+  const moInMoi = (gop) => {
+    if (khachChon.length > 1) {
+      show(`1 phiếu giao chỉ được 1 khách hàng — đang chọn ${moTaKhach(khachChon)}. Bỏ chọn bớt, in riêng từng khách.`, 'error');
+      return;
     }
+    setGiaoTai(''); setKlgMap({}); setGhMoi(null); setInForm({ gop });
   };
-  // Gom đơn theo KHÁCH (đơn nhiều tem nhất đứng đầu mỗi khách — BE đã xếp `so_tem` giảm dần) ⇒ chỉ hỏi khi ≥ 2 khách.
-  //   Số tem của khách đếm KHÔNG TRÙNG (`tem_ids`): tem của lệnh gộp trải 2 đơn có mặt ở cả 2 đơn.
-  const khachDs = useMemo(() => {
-    const m = new Map();
-    (Array.isArray(donDs) ? donDs : []).forEach((d) => {
-      const k = String(d.khach_hang_id ?? '');
-      if (!m.has(k)) m.set(k, { khoa: k, ten: d.ten_khach_hang, dons: [], tem: new Set() });
-      const g = m.get(k); g.dons.push(d);
-      (d.tem_ids || []).forEach((id) => g.tem.add(String(id)));
-    });
-    return [...m.values()].map((g) => ({ ...g, soTem: g.tem.size || g.dons[0].so_tem }));
-  }, [donDs]);
-  const canChonDon = !inForm?.id && khachDs.length >= 2;
 
-  // Tải dữ liệu xem trước phiếu MỚI: mở modal · đổi khách đại diện (đầu phiếu đổi theo). Tem/SL không đổi khi modal mở.
+  // Tải dữ liệu xem trước phiếu MỚI: mở modal. Tem/SL không đổi khi modal mở.
   const itemsXem = useMemo(() => selectedList.map((x) => ({ temId: x.row.tem_id, nguon: x.row.nguon, soLuong: Number(x.qty) || 0 })), [selectedList]);
   useEffect(() => {
-    if (!inForm || inForm.id || donDs === null || !itemsXem.length) return undefined;
+    if (!inForm || inForm.id || !itemsXem.length) return undefined;
     let huy = false;
-    xemTruocPhieuGiao({ items: itemsXem, ...(canChonDon && donChon ? { donHangId: donChon } : {}) })
+    xemTruocPhieuGiao({ items: itemsXem })
       .then((r) => { if (!huy) setGhMoi(r.data); })
       .catch((e) => { if (!huy) setGhMoi({ loi: e.message || 'Không tải được dữ liệu xem trước' }); });
     return () => { huy = true; };
-  }, [inForm, donDs, donChon, canChonDon, itemsXem]);
+  }, [inForm, itemsXem]);
   // Phiếu đưa vào khung xem trước = dữ liệu phiếu + ô đang gõ (Giao hàng tại · KLG). ⚠ `useMemo`: trang vẽ lại mỗi giây
   //   (`useNow`), object mới mỗi lần sẽ làm khung dựng lại phiếu liên tục.
   //   KLG: lập mới khóa theo `_key` dòng chọn (= `id` dòng xem trước `<tem_id>-<nguon>`) · in lại theo `giao_hang_tem.id`.
@@ -331,7 +312,7 @@ export default function GiaoHangPage() {
     };
   }, [inForm, ghMoi, giaoTai, klgMap]);
 
-  const doInPhieu = async (gop, giaoHangTai = '', donHangId = '') => {
+  const doInPhieu = async (gop, giaoHangTai = '') => {
     // Tem quá SLA ⇒ nhập lý do nghẽn trước khi xác nhận giao (mig 106).
     if (!(await hoiLyDoNghen(selectedList.map((x) => x.row)))) return;
     setCreating(true);
@@ -343,7 +324,7 @@ export default function GiaoHangPage() {
       }));
       // `giaoHangTai` lưu vào CHÍNH phiếu (mig 099) ⇒ in lại từ sidebar vẫn ra đúng địa điểm.
       // ⚠ Thiếu migration thì backend tự bỏ qua trường này, phiếu vẫn lập bình thường.
-      const r = await createGiaoHang({ items, xacNhan: true, giaoHangTai, ...(donHangId ? { donHangId } : {}) });
+      const r = await createGiaoHang({ items, xacNhan: true, giaoHangTai });
       show(`Đã tạo & xác nhận giao phiếu ${r.data.ma_phieu_giao}`);
       setSelected({});
       load();
@@ -765,7 +746,9 @@ export default function GiaoHangPage() {
             <div className="sticky bottom-4 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-2 shadow-card-hover">
               <span className="text-sm text-ink">Đã chọn <b>{selectedList.length}</b> tem · Tổng giao <b>{fmtNum(selectedList.reduce((s, x) => s + (Number(x.qty) || 0), 0))}</b></span>
               <div className="flex items-center gap-2">
-                <span className="hidden text-xs text-ink-soft sm:inline">In phiếu = xác nhận giao</span>
+                {khachChon.length > 1
+                  ? <span className="text-xs font-medium text-danger">Đang chọn {khachChon.length} khách: {moTaKhach(khachChon)} — 1 phiếu chỉ 1 khách</span>
+                  : <span className="hidden text-xs text-ink-soft sm:inline">In phiếu = xác nhận giao</span>}
                 <Button chiXemOk variant="ghost" onClick={() => setSelected({})}>Bỏ chọn</Button>
                 {canManage && <>
                   {/* 2 kiểu in (người dùng chốt): chi tiết từng tem · gộp theo code phần.
@@ -857,10 +840,9 @@ export default function GiaoHangPage() {
           <>
             <Button chiXemOk variant="ghost" onClick={() => setInForm(null)}>Đóng</Button>
             <Button icon="printer" loading={creating}
-              disabled={!inForm?.id && (donDs === null || (canChonDon && !donChon))}
               onClick={async () => {
                 if (inForm.id) { await doInLai(); return; }          // in lại phiếu đã có
-                const g = inForm.gop; setInForm(null); await doInPhieu(g, giaoTai, canChonDon ? donChon : '');
+                const g = inForm.gop; setInForm(null); await doInPhieu(g, giaoTai);
               }}>
               {inForm?.id ? 'In phiếu' : 'Tạo phiếu & in'}
             </Button>
@@ -880,36 +862,6 @@ export default function GiaoHangPage() {
             Bấm <b>Tạo phiếu &amp; in</b> là <b>xác nhận giao luôn</b>: {selectedList.length} tem
             (tổng <b>{fmtNum(selectedList.reduce((s, x) => s + (Number(x.qty) || 0), 0))}</b>) sẽ rời
             danh sách này. Lấy lại ở <i>Hệ thống › Hủy lệnh xác nhận › Hủy phiếu giao</i>.
-          </div>
-        )}
-        {!inForm?.id && donDs === null && (
-          <div className="mb-3 text-xs text-ink-soft">Đang kiểm đơn hàng của các tem…</div>
-        )}
-        {canChonDon && (
-          <div className="mb-3">
-            <div className="mb-1 text-sm font-medium text-ink">Khách hàng đại diện trên phiếu <span className="text-red-600">*</span></div>
-            <p className="mb-2 text-xs text-ink-soft">
-              Các tem thuộc <b>{khachDs.length}</b> khách hàng — chọn 1 khách để phiếu hiện tên khách và mã đơn.
-            </p>
-            <div className="max-h-56 overflow-auto rounded-control border border-line">
-              {khachDs.map((k) => {
-                const dai = String(k.dons[0].id);
-                const dangChon = k.dons.some((d) => String(d.id) === String(donChon));
-                return (
-                  <label key={k.khoa}
-                    className={`flex cursor-pointer items-start gap-2 border-t border-line px-3 py-2 text-sm first:border-t-0 ${dangChon ? 'bg-primary/5' : 'hover:bg-surface-muted'}`}>
-                    <input type="radio" name="khach-dai-dien" className="mt-1" checked={dangChon} onChange={() => setDonChon(dai)} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium text-ink">{k.ten || 'không rõ khách'}</span>
-                      <span className="block truncate text-xs text-ink-soft" title={k.dons.map((d) => d.ma_don_hang).join(', ')}>
-                        {k.dons.length > 1 ? `${k.dons.length} đơn: ` : 'Đơn '}{k.dons.map((d) => d.ma_don_hang || '—').join(', ')}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs text-ink-soft">{k.soTem} tem</span>
-                  </label>
-                );
-              })}
-            </div>
           </div>
         )}
         <Field label="Giao hàng tại">

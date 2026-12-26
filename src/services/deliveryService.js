@@ -8,9 +8,6 @@ export const getBaoCaoDoanhThu = (params) => client.get('/giao-hang/bao-cao-doan
 // Báo cáo tiến độ giao (16/12/2026) — `tuNgay`/`denNgay` bắt buộc ⇒ { tu_ngay, den_ngay, hom_nay, items: đợt vải đã chấm }.
 export const getBaoCaoTienDoGiao = (params) => client.get('/giao-hang/bao-cao-tien-do-giao', { params });
 export const createGiaoHang = (body) => client.post('/giao-hang', body);
-// Đơn hàng của các tem đang chọn ⇒ [{ id, ma_don_hang, khach_hang_id, ten_khach_hang, so_tem, tem_ids }] — ≥ 2 KHÁCH thì modal in hỏi
-//   chọn khách đại diện (cùng khách khác đơn thì BE tự lấy đơn nhiều tem nhất).
-export const donHangCuaTem = (temIds) => client.post('/giao-hang/don-hang-cua-tem', { temIds });
 // Dữ liệu phiếu XEM TRƯỚC lúc lập (chưa ghi gì) — cùng dạng `getGiaoHang` ⇒ dựng tờ bằng chính đường in.
 export const xemTruocPhieuGiao = (body) => client.post('/giao-hang/xem-truoc-phieu', body);
 export const listGiaoHang = (params) => client.get('/giao-hang', { params });

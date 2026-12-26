@@ -6,6 +6,7 @@ import Icon from '../../../components/common/Icon';
 import { listTemSanSang, themTemPhieuGiao } from '../../../services/deliveryService';
 import { fmtNum } from '../../../utils/format';
 import { maQuetCuaTem, tachDongTheoNguon } from '../utils/dongTemGiao';
+import { cungKhach } from '../utils/motKhach';
 
 // THÊM TEM VÀO PHIẾU GIAO ĐÃ LẬP (15/12/2026) — nút "+" ở panel Phiếu giao, ngược với "Bỏ tem".
 // Nguồn = tem CHỜ GIAO (đã GN tích, còn giao — cùng danh sách màn Giao hàng, tách dòng theo nguồn KCS/Sửa), trừ dòng đã có
@@ -26,7 +27,6 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
   const [chon, setChon] = useState({});           // _key → { row, qty }
   const [go, setGo] = useState('');               // chữ đang gõ trong ô tìm
   const [tim, setTim] = useState('');             // từ khóa lọc đã áp (sau khi dừng gõ)
-  const [cungKhach, setCungKhach] = useState(true); // chỉ hiện tem cùng khách với phiếu
   const [bao, setBao] = useState(null);           // { ok, text } — kết quả lượt tìm mã gần nhất
   const oTim = useRef(null);
   const henGio = useRef(null);
@@ -39,7 +39,7 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
   useEffect(() => {
     if (!open) return undefined;
     let huy = false;
-    setChon({}); setGo(''); setTim(''); setBao(null); setCungKhach(!!khachPhieu);
+    setChon({}); setGo(''); setTim(''); setBao(null);
     setLoading(true);
     listTemSanSang({})
       .then((r) => { if (!huy) setRows(tachDongTheoNguon(r.data || [])); })
@@ -47,12 +47,12 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
       .finally(() => { if (!huy) setLoading(false); });
     setTimeout(() => oTim.current?.focus(), 50);
     return () => { huy = true; };
-  }, [open, ghId, khachPhieu, show]);
+  }, [open, ghId, show]);
 
-  const ungVien = useMemo(() => rows.filter((r) => !khoaDaCo.has(r._key)), [rows, khoaDaCo]);
+  // 1 phiếu chỉ 1 khách hàng ⇒ chỉ cho chọn tem đúng khách của phiếu (BE kiểm lại lúc thêm).
+  const ungVien = useMemo(() => rows.filter((r) => !khoaDaCo.has(r._key) && (!khachPhieu || cungKhach(r.khach_list, khachPhieu))), [rows, khoaDaCo, khachPhieu]);
   const q = chuan(tim);
-  const hien = useMemo(() => ungVien.filter((r) => (!cungKhach || !khachPhieu || chuan(r.khach_list).includes(chuan(khachPhieu)))
-    && timKhop(r, q)), [ungVien, cungKhach, khachPhieu, q]);
+  const hien = useMemo(() => ungVien.filter((r) => timKhop(r, q)), [ungVien, q]);
   const dsChon = Object.values(chon);
   const tongSl = dsChon.reduce((s, x) => s + (Number(x.qty) || 0), 0);
 
@@ -82,14 +82,15 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
       setGo(''); setTim('');
       if (chon[r._key]) { setBao({ ok: true, text: `Tem ${r.ma_tem_display} đã tích rồi` }); return; }
       setChon((s) => ({ ...s, [r._key]: { row: r, qty: Number(r.con_src) || 0 } }));
-      const khacKhach = khachPhieu && !chuan(r.khach_list).includes(chuan(khachPhieu));
-      setBao({ ok: true, text: `Đã tích ${r.ma_tem_display} · còn giao ${fmtNum(r.con_src)}${khacKhach ? ` · ⚠ khách ${r.khach_list || '?'} khác khách phiếu` : ''}` });
+      setBao({ ok: true, text: `Đã tích ${r.ma_tem_display} · còn giao ${fmtNum(r.con_src)}` });
       return;
     }
     setTim(goc);
     if (/^\d{10,}$/.test(code) && !ungVien.some((r) => timKhop(r, code))) {
       const daCo = rows.some((r) => khoaDaCo.has(r._key) && dungMa(r, code));
+      const khac = rows.find((r) => !khoaDaCo.has(r._key) && dungMa(r, code)); // có trong chờ giao nhưng khác khách
       setBao({ ok: false, text: daCo ? `Tem ${goc} đã có trong phiếu này`
+        : khac ? `Tem ${goc} của khách ${khac.khach_list || '?'}, phiếu này của ${khachPhieu} — 1 phiếu chỉ 1 khách hàng`
         : `Không thấy tem ${goc} trong danh sách chờ giao (chưa GN tích / chưa OQC đạt / đã giao hết)` });
     } else setBao(null);
   };
@@ -145,10 +146,7 @@ export default function ThemTemPhieuModal({ open, onClose, gh, onDaThem, show })
               className="w-full rounded-control border border-line bg-surface py-2 pl-8 pr-3 text-base text-ink outline-none focus:border-primary md:text-sm" />
           </div>
           {khachPhieu && (
-            <label className="flex cursor-pointer items-center gap-1.5 text-sm text-ink">
-              <input type="checkbox" className="h-4 w-4 accent-primary" checked={cungKhach} onChange={(e) => setCungKhach(e.target.checked)} />
-              Chỉ khách {khachPhieu}
-            </label>
+            <span className="text-sm text-ink-soft">Khách <b className="text-ink">{khachPhieu}</b></span>
           )}
         </form>
         {bao && (

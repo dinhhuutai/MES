@@ -57,6 +57,10 @@ export function timLyDo(map, k) {
   return null;
 }
 
+// Lý do nghẽn phải ghi RÕ: có dấu chấm, hoặc chỉ toàn dấu câu ⇒ trả câu báo lỗi; hợp lệ ⇒ ''. Gương BE `lydonghen.service lyDoRo`.
+export const loiLyDoNghen = (s) => (String(s || '').includes('.') || !/[\p{L}\p{N}]/u.test(String(s || ''))
+  ? 'Ghi rõ lý do nghẽn — không nhập dấu chấm "."' : '');
+
 // NHÓM CODE PHẦN để LẤY LẠI lý do nghẽn trong ngày (07/10/2026): 3 đoạn đầu ngăn dấu '-'
 // (`DK-2610-004-A01-F01-C01` → `DK-2610-004`). Gương BE `lydonghen.service tienToCodePhan` — sửa cả hai.
 export const tienToCodePhan = (ma) => String(ma || '').trim().split('-').slice(0, 3).join('-');

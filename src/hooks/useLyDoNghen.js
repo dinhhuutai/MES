@@ -4,7 +4,7 @@ import Button from '../components/common/Button';
 import Badge from '../components/common/Badge';
 import { Field, Textarea } from '../components/common/controls';
 import { ghiLyDoNghen, goiYLyDoNghen } from '../services/lyDoNghenService';
-import { doNghen, khoaChuoi, khoaMacDinh, tienToCodePhan, codePhanCuaHang } from '../utils/nghen';
+import { doNghen, khoaChuoi, khoaMacDinh, tienToCodePhan, codePhanCuaHang, loiLyDoNghen } from '../utils/nghen';
 import { fmtDur } from '../utils/sla';
 import { fmtDateTime } from '../utils/format';
 
@@ -114,7 +114,7 @@ export default function useLyDoNghen({ maTrang, trangThai, khoa, thoiGian } = {}
       if (tien.length) {
         try {
           const res = await goiYLyDoNghen({ maTrang: o.maTrang, tien: tien.join(',') });
-          const m = new Map((res?.data?.items || []).map((g) => [g.tien, g]));
+          const m = new Map((res?.data?.items || []).filter((g) => !loiLyDoNghen(g.ly_do)).map((g) => [g.tien, g]));
           coSan = ds.filter((x) => m.has(tienToCodePhan(x.cp))).map((x) => ({ ...x, goiY: m.get(tienToCodePhan(x.cp)) }));
           can = ds.filter((x) => !m.has(tienToCodePhan(x.cp)));
         } catch (e) { coSan = []; can = ds; /* tra hỏng ⇒ hỏi như cũ */ }
@@ -144,6 +144,8 @@ export default function useLyDoNghen({ maTrang, trangThai, khoa, thoiGian } = {}
   const gui = async () => {
     const t = lyDo.trim();
     if (!t) { setLoi('Vui lòng nhập lý do nghẽn'); return; }
+    const khongRo = loiLyDoNghen(t);
+    if (khongRo) { setLoi(khongRo); return; }
     setLuu(true); setLoi('');
     const body = {
       maTrang: optsRef.current.maTrang, lyDo: t, hanhDong: phien.hanhDong,
@@ -216,7 +218,7 @@ export default function useLyDoNghen({ maTrang, trangThai, khoa, thoiGian } = {}
             </div>
           )}
           <Field label="Lý do nghẽn (bắt buộc)">
-            <Textarea rows={3} value={lyDo} autoFocus onChange={(e) => setLyDo(e.target.value)}
+            <Textarea rows={3} value={lyDo} autoFocus onChange={(e) => { const v = e.target.value; setLyDo(v); setLoi(v.trim() ? loiLyDoNghen(v) : ''); }}
               placeholder="Vd: chờ vải, thiếu khuôn, máy hỏng, chờ khách xác nhận màu..." />
           </Field>
           {tienDo && <p className="text-sm text-ink-soft">{tienDo}</p>}
