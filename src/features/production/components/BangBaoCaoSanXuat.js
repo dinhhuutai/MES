@@ -5,21 +5,17 @@ import NgayInput from '../../../components/common/NgayInput';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THÀNH PHẦN BẢNG BÁO CÁO SẢN XUẤT — trang *Sản xuất › Báo cáo sản xuất* (tách file 09/10/2026; khối báo cáo trên
-// Dashboard dùng chung đã GỠ cùng ngày — người dùng: báo cáo chỉ nằm ở trang Báo cáo sản xuất). Mỗi cột-nhóm (Tổng · HC · CA1 · CA2 · CA3): SL kế hoạch · SL in thực tế · % (= TT / KH) · Số giờ KH ·
+// Dashboard dùng chung đã GỠ cùng ngày — người dùng: báo cáo chỉ nằm ở trang Báo cáo sản xuất). Mỗi cột-nhóm (Tổng · HC · CA1 · CA2 · CA3 · D1 · D2): SL kế hoạch · SL in thực tế · % (= TT / KH) · Số giờ KH ·
 // Số giờ TT · C.lệch giờ (= TT − KH). Luật tính ở backend `utils/baoCaoSanXuat.js`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Cột ca LUÔN HIỆN ĐỦ mọi ca, ca không có số vẫn hiện (ô gạch) — ẩn bớt cột thì người xem tưởng báo cáo lỗi.
 export const NHOM_CA = [
   { k: 'TONG', l: 'Tổng' }, { k: 'HC', l: 'HC' }, { k: 'CA1', l: 'CA1' }, { k: 'CA2', l: 'CA2' }, { k: 'CA3', l: 'CA3' },
+  { k: 'D1', l: 'D1' }, { k: 'D2', l: 'D2' },
 ];
-// ⚠ 26/10/2026: cột ca THEO LOẠI CA ĐÃ CÀI (người dùng: "ca dài thì HC, D1, D2; ca ngắn HC, CA1, CA2, CA3") —
-//   `cas` = danh sách ca cần hiện (API `ca` / `gomBaoCao.caHien`); thiếu ⇒ bộ cũ HC · CA1–3.
-const TAT_CA_CA = ['HC', 'CA1', 'CA2', 'CA3', 'D1', 'D2'];
-export const nhomCa = (cas) => (cas && cas.length
-  ? [{ k: 'TONG', l: 'Tổng' }, ...TAT_CA_CA.filter((c) => cas.includes(c)).map((c) => ({ k: c, l: c }))]
-  : NHOM_CA);
 const COT_SO = ['SL kế hoạch', 'SL in thực tế', '%', 'Số giờ KH', 'Số giờ TT', 'C.lệch giờ'];
-export const TEN_CA = { NGAN: 'Ca ngắn · CA1–CA3', DAI: 'Ca dài · CA1–CA2', HANH_CHINH: 'Hành chính' };
+export const TEN_CA = { NGAN: 'Ca ngắn · CA1–CA3', DAI: 'Ca dài · D1–D2', HANH_CHINH: 'Hành chính' };
 export const TEN_LOAI_CA_RIENG = { MAY: 'Chuyền Máy', BAN: 'Chuyền Bàn', ROBOT: 'Chuyền Robot', KHAC: 'Chuyền khác' };
 // Ca đêm "ca trước" (09/11/2026, mig 125): ngày SX bắt đầu từ ca đêm TỐI HÔM TRƯỚC — BE `utils/baoCaoSanXuat.js khungCa`.
 const CA_TRUOC = ' · ca trước';
@@ -33,7 +29,7 @@ const Gach = () => <span className="text-ink-soft/50">-</span>;
 // Nền nhẹ xen kẽ cho từng cột-nhóm ca ⇒ mắt bám đúng cột trên bảng rất rộng.
 const NEN_NHOM = {
   TONG: 'bg-primary-wash/40', HC: '', CA1: 'bg-surface-muted/40', CA2: '', CA3: 'bg-surface-muted/40',
-  D1: 'bg-surface-muted/40', D2: '',
+  D1: '', D2: 'bg-surface-muted/40',
 };
 
 // 'YYYY-MM-DD' → 'DD/MM/YYYY' bằng tách chuỗi (dựng Date từ chuỗi ISO là hiểu theo UTC ⇒ có thể lệch ngày).
@@ -82,9 +78,9 @@ export function OSo({ m, nhom, dam, onChon }) {
   );
 }
 
-// 2 hàng tiêu đề: cột cố định (rowSpan 2) + 5 cột-nhóm ca × 6 cột số. Dính đầu bảng khi cuộn.
-export function TieuDe({ cotTrai, cas }) {
-  const ds = nhomCa(cas);
+// 2 hàng tiêu đề: cột cố định (rowSpan 2) + 7 cột-nhóm ca × 6 cột số. Dính đầu bảng khi cuộn.
+export function TieuDe({ cotTrai }) {
+  const ds = NHOM_CA;
   const th = 'border-b border-line bg-surface-muted px-2 text-xs font-semibold text-ink whitespace-nowrap';
   return (
     <thead>
@@ -108,12 +104,12 @@ export function TieuDe({ cotTrai, cas }) {
 // Bảng tổng hợp 1 cột nhãn (nhóm chuyền / khách hàng…) + dòng Tổng cộng cuối bảng.
 //   `dong` = [{ key, label, m }] · `tong` = m của Tổng cộng · `nhan` = tiêu đề cột nhãn · `rongNhan` = lớp bề rộng.
 //   `onChon(dong | null, ca, loai)` (tùy chọn, 26/10/2026): bấm ô SL KH / SL in TT — `dong` null = dòng Tổng cộng.
-export function BangTong({ dong, tong, nhan = 'Chuyền', rongNhan = 'w-[84px] min-w-[84px] max-w-[84px]', onChon, cas }) {
+export function BangTong({ dong, tong, nhan = 'Chuyền', rongNhan = 'w-[84px] min-w-[84px] max-w-[84px]', onChon }) {
   const chon = (n, ca) => (onChon ? (loai) => onChon(n, ca, loai) : undefined);
-  const ds = nhomCa(cas);
+  const ds = NHOM_CA;
   return (
     <table className="w-full min-w-max border-separate border-spacing-0 text-xs">
-      <TieuDe cotTrai={[{ l: nhan, dinh: 'left-0', w: rongNhan }]} cas={cas} />
+      <TieuDe cotTrai={[{ l: nhan, dinh: 'left-0', w: rongNhan }]} />
       <tbody>
         {(dong || []).map((n) => (
           <tr key={n.key}>

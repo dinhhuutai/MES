@@ -40,18 +40,6 @@ export const locChuyen = (rows, chon) => (chon && chon.length
 // ═══ BÁO CÁO SẢN XUẤT — mỗi dòng mang `m` = { TONG|HC|CA1|CA2|CA3: { kh, tt, gk, gt } } ═══
 // 26/10/2026: thêm D1 / D2 (ca dài có cột riêng — trước dồn vào CA1/CA2).
 const CA = ['TONG', 'HC', 'CA1', 'CA2', 'CA3', 'D1', 'D2'];
-const CA_THEO_LOAI = { NGAN: ['CA1', 'CA2', 'CA3'], DAI: ['D1', 'D2'], HANH_CHINH: [] };
-// Cột ca cần hiện cho tập dòng chi tiết (gương BE `utils/baoCaoSanXuat.js caHien`): HC luôn có + ca của loại ca từng
-//   chuyền (`loai_ca` của dòng) + ca nào có số. BE cũ (dòng không có `loai_ca`) ⇒ null (bảng dùng bộ HC · CA1–3).
-export function caHien(rows) {
-  if (!(rows || []).some((r) => r.loai_ca)) return null;
-  const co = new Set(['HC']);
-  (rows || []).forEach((r) => {
-    (CA_THEO_LOAI[r.loai_ca] || []).forEach((c) => co.add(c));
-    CA.slice(1).forEach((c) => { const o = (r.m || {})[c]; if (o && (Number(o.kh) || Number(o.tt) || Number(o.gk) || Number(o.gt))) co.add(c); });
-  });
-  return CA.slice(1).filter((c) => co.has(c));
-}
 const mRong = () => Object.fromEntries(CA.map((c) => [c, { kh: 0, tt: 0, gk: 0, gt: 0 }]));
 const congM = (dich, m) => {
   CA.forEach((c) => { const o = (m || {})[c] || {}; ['kh', 'tt', 'gk', 'gt'].forEach((k) => { dich[c][k] += Number(o[k]) || 0; }); });
