@@ -58,7 +58,7 @@ export const COT_DS_RELEASE_SX = [
   { key: 'gio_bd', header: 'GIỜ BD', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_bd') },
   { key: 'gio_kt', header: 'GIỜ KT', nhom: 'HẠN HOÀN THÀNH', width: 8, value: tuChecklist('gio_kt') },
   // Hạn hoàn thành = NGÀY IN TEM THỰC TẾ (ngày SX theo mã ngày ca của tem cuối lệnh in trong kỳ — BE `ngay_in_xong`), KHÁC cột
-  //   cùng tên của Kế hoạch (hạn giao). LOẠI để trống cho xưởng ghi tay. CA = các ca của tem trong kỳ (BE `ca_in`).
+  //   cùng tên của Kế hoạch (ngày kế hoạch). LOẠI để trống cho xưởng ghi tay. CA = các ca của tem trong kỳ (BE `ca_in`).
   { key: 'han_ht', header: 'Hạn hoàn thành', nhom: 'HẠN HOÀN THÀNH', width: 11, value: (r) => ngayDMY(r.ngay_in_xong) },
   { key: 'loai', header: 'LOẠI', nhom: 'HẠN HOÀN THÀNH', width: 8, value: () => '' },
   { key: 'ca', header: 'CA', width: 8, value: (r) => r.ca_in || '' },

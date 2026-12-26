@@ -108,7 +108,9 @@ export const COT_CHECKLIST = [
   { key: 'doanh_thu', header: 'Doanh thu', width: 14, num: true, gia: true, value: doanhThu },
   { key: 'gio_bd', header: 'Giờ BĐ', nhom: 'Hạn hoàn thành', width: 8, mucLenh: true, value: (r) => gio24(r.tg_bd_kh) },
   { key: 'gio_kt', header: 'Giờ KT', nhom: 'Hạn hoàn thành', width: 8, mucLenh: true, value: (r) => gio24(r.tg_kt_kh) },
-  { key: 'han_ht', header: 'Hạn hoàn thành', nhom: 'Hạn hoàn thành', width: 11, value: (r) => ngayDMY(r.han_giao) },
+  // Hạn hoàn thành = NGÀY KẾ HOẠCH của lệnh (cùng mức với Giờ BĐ / KT); Hạn giao = hạn giao sớm nhất các đợt của phần in trong lệnh.
+  { key: 'han_ht', header: 'Hạn hoàn thành', nhom: 'Hạn hoàn thành', width: 11, mucLenh: true, value: (r) => ngayDMY(r.ngay_ke_hoach) },
+  { key: 'han_giao', header: 'Hạn giao', width: 11, value: (r) => ngayDMY(r.han_giao) },
   { key: 'uu_tien', header: 'Ưu tiên', width: 7, value: trong },
   { key: 'quyet_dinh', header: 'Quyết định', width: 9, value: trong },
   { key: 'nhom_tho', header: 'Nhóm thợ', width: 8, value: trong },

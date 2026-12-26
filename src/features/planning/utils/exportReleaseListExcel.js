@@ -101,7 +101,7 @@ export default async function exportReleaseListExcel(items, meta, { chip = '', f
       const c = cols[ci - 1];
       cell.border = border;
       cell.font = { name: 'Times New Roman', size: 11, bold: ['tt', 'chuyen', 'khach', 'po', 'ten_hang', 'mau_vai', 'kich_vai', 'kich_phim', 'tinh_chat_in', 'sldh', 'slnv', 'sl_release', 'gio_bd', 'gio_kt'].includes(c?.key) };
-      cell.alignment = { vertical: 'middle', horizontal: c?.num || ['gio_bd', 'gio_kt', 'han_ht', 'kt_khuon', 'kt_muc', 'kt_test', 'tinh_chat_in'].includes(c?.key) ? 'center' : 'left', wrapText: true };
+      cell.alignment = { vertical: 'middle', horizontal: c?.num || ['gio_bd', 'gio_kt', 'han_ht', 'han_giao', 'kt_khuon', 'kt_muc', 'kt_test', 'tinh_chat_in'].includes(c?.key) ? 'center' : 'left', wrapText: true };
       // Doanh thu có thể lẻ (đơn giá 6062,5) — số nguyên thì không kéo đuôi thập phân.
       if (c?.num && typeof cell.value === 'number') cell.numFmt = c.gia && !Number.isInteger(cell.value) ? '#,##0.##' : '#,##0';
     });

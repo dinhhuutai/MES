@@ -358,7 +358,7 @@ export default function ReleaseListModal({ open, onClose }) {
       default: return c.num ? oSo(v) : v;
     }
   };
-  const canhCot = (c) => (c.num ? 'text-right tabular-nums' : ['gio_bd', 'gio_kt', 'han_ht', 'kt_khuon', 'kt_muc', 'kt_test', 'tinh_chat_in'].includes(c.key) ? 'text-center tabular-nums' : '');
+  const canhCot = (c) => (c.num ? 'text-right tabular-nums' : ['gio_bd', 'gio_kt', 'han_ht', 'han_giao', 'kt_khuon', 'kt_muc', 'kt_test', 'tinh_chat_in'].includes(c.key) ? 'text-center tabular-nums' : '');
 
   return (
     /* `size="full"` + `lapDay`: bảng 18 cột nên cần gần trọn bề ngang, và modal LUÔN cao hết mức để
