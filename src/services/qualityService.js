@@ -47,6 +47,18 @@ export const getOqcFinishList = (tuNgay, denNgay, heThong = false, nguon, cheDo,
   });
 // Chuyển finish (SL đạt < SLĐH, hoặc admin đã mở điều kiện) — lý do bắt buộc.
 export const chuyenFinish = (phanInId, lyDo) => client.post(`/quality/finish/${phanInId}/chuyen`, { lyDo });
+// Chờ bổ sung (đánh dấu / gỡ / ghi chú, nhiều phần in). `ghiChu` undefined ⇒ BE giữ ghi chú cũ. Chia lô 20 mã (~850 byte): mạng xưởng
+//   treo khi thân POST ≥ 1.300 byte. Lô giữa gửi `conNua` ⇒ BE chỉ bắn socket ở lô cuối. Trả tổng {doi, giu_nguyen, bo_qua}.
+export async function datChoBoSung(ids, cho, ghiChu) {
+  const tong = { doi: 0, giu_nguyen: 0, bo_qua: [] };
+  for (let i = 0; i < ids.length; i += 20) {
+    const r = await client.post('/quality/finish/cho-bo-sung',
+      { ids: ids.slice(i, i + 20), cho, ghiChu, conNua: i + 20 < ids.length || undefined });
+    const d = r.data || {};
+    tong.doi += d.doi || 0; tong.giu_nguyen += d.giu_nguyen || 0; tong.bo_qua.push(...(d.bo_qua || []));
+  }
+  return tong;
+}
 // Trang admin "Mở điều kiện finish": danh sách (khoảng ngày chạy hoàn tất, hoặc `q` = code phần / TDTHĐH) · mở / đóng · hủy chuyển.
 export const dsMoDieuKienFinish = (params) => client.get('/quality/finish/mo-dieu-kien', { params });
 export const moDieuKienFinish = (phanInId, mo, lyDo) => client.post(`/quality/finish/${phanInId}/mo-dieu-kien`, { mo, lyDo });

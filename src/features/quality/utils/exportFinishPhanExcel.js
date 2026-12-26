@@ -12,7 +12,7 @@
 //   TRẠNG THÁI = FINISH / CHƯA FINISH của từng phần in.
 //   22/12/2026 (người dùng gửi lại ảnh mẫu, "màn hình với Excel y như trong hình"): BỎ cột Nhà gia công — NGC ghi kèm ô Khách hàng
 //   ("2J · NGC …"). Bảng Danh sách đã finish trên màn dùng CHÍNH `COT` / `dongPhanIn` / `tongKhoi` ở đây (`BangFinishMau`).
-import { KIEU_FINISH } from './danhSachFinish';
+import { KIEU_FINISH, chuChoBoSung } from './danhSachFinish';
 import { taiExcelJs } from '../../../utils/excelJs';
 
 const so = (v) => Number(v) || 0;
@@ -92,7 +92,7 @@ export function dongPhanIn(f, p) {
     ngay_giao: f.han_giao_hang ? String(f.han_giao_hang).slice(0, 10).split('-').reverse().join('/') : '',
     trang_thai: f.finish === false ? 'CHƯA FINISH' : 'FINISH',
     owner: '', qa: '',
-    ghi_chu: f.finish === false ? (f.ghi_chu || '') : (KIEU_FINISH[f.kieu_finish] || ''),
+    ghi_chu: f.finish === false ? [chuChoBoSung(f), f.ghi_chu].filter(Boolean).join(' · ') : (KIEU_FINISH[f.kieu_finish] || ''),
     _po: f.ma_don_hang || '', _ma: `${f.ma_don_hang || ''}|${f.ma_hang || ''}`, _phan: f.phan_in_id, _slnv: so(f.slnv),
     _chuyen: f.ma_chuyen || '', _kh: f.ten_khach_hang || '', // sheet Finish -> Done (KH không kèm nhà gia công)
   };

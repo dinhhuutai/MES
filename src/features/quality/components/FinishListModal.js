@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { BANG_TRANG, BANG_MODAL } from '../../../utils/bangTrang';
 import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
@@ -15,7 +15,7 @@ import useSocketReload from '../../../hooks/useSocketReload';
 import { fmtNum, ngayLocalISO } from '../../../utils/format';
 import { khopNhieu } from '../../../utils/timKiem';
 import { nhanChip } from '../../../utils/khuChuyen';
-import { getOqcFinishList, chuyenFinish } from '../../../services/qualityService';
+import { getOqcFinishList, chuyenFinish, datChoBoSung } from '../../../services/qualityService';
 import {
   FILTER_FIELDS, oTimCols, khopChip, demChipFinish, tongHop, fmtDMY, LOC_CHOT, khopLocChot, FINISH_TABS, KIEU_FINISH, sapXepDongFinish,
 } from '../utils/danhSachFinish';
@@ -28,6 +28,7 @@ import FinishTheoDotModal from '../../finish/components/FinishTheoDotModal';
 import { DieuKienFinishChips, LoaiFinishBadge, MoDieuKienBadge } from './DieuKienFinish';
 import NutCoChe from './CoCheFinishDone';
 import NutSuaTreHan from './SuaTreHan';
+import OChoBoSung from './ChoBoSung';
 
 // Chốt Finish (Lead time V.1 DC-41): finish → DONE ≤ 8 giờ hành chánh. BE gắn `han_chot_finish` · `tg_done` · `chot_finish_tre`.
 const gioNgan = (v) => (v ? new Date(v).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '');
@@ -64,6 +65,8 @@ function OChu({ v, rong = '12rem' }) {
 
 // Ô số của bảng: 0 (hoặc trống) ghi "-" cho dễ nhìn (17/12/2026, người dùng yêu cầu).
 const soG = (v) => (Number(v) ? fmtNum(v) : '-');
+
+const td = 'px-2 py-1 align-top whitespace-nowrap';
 
 const HIEN_DAU = 150;  // số dòng vẽ ngay
 const HIEN_THEM = 300; // số dòng vẽ thêm mỗi nhịp
@@ -153,6 +156,9 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   const [heThong, setHeThong] = useState(false);    // gồm hàng script hệ thống tự chạy đến giao
   const [conLoi, setConLoi] = useState(false);      // chỉ dòng còn SL lỗi chưa xử lý
   const [chiChuyen, setChiChuyen] = useState(false); // chế độ Chưa finish: chỉ dòng chuyển finish được
+  const [locCho, setLocCho] = useState('');          // chế độ Chưa finish: '' | 'CO' (đang chờ bổ sung) | 'CHUA' (chưa ai tiếp nhận)
+  const [chon, setChon] = useState(() => new Set()); // phần in đang tích để đánh dấu / gỡ Chờ bổ sung
+  const [dangCho, setDangCho] = useState(false);     // đang gửi Chờ bổ sung
   const [locChot, setLocChot] = useState('');        // chế độ Chưa finish: '' | 'THIEU_SL' | 'SUA_DU_SL' (`LOC_CHOT`)
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -229,9 +235,12 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   // Lọc: ô tìm + panel từng trường (AND) — áp chung cho dòng finish và tập mục tiêu.
   const quaLoc = useCallback((rows) => filterRows(rows, filters, FILTER_FIELDS).filter((r) => khopNhieu(oTimCols(r), q)),
     [filters, q]);
-  const truocLocChot = useMemo(() => quaLoc(items)
+  const truocLocCho = useMemo(() => quaLoc(items)
     .filter((r) => !conLoi || r.sl_con_lai > 0)
     .filter((r) => !chua || !chiChuyen || r.duoc_chuyen), [quaLoc, items, conLoi, chua, chiChuyen]);
+  const soCho = useMemo(() => truocLocCho.filter((r) => r.cho_bo_sung).length, [truocLocCho]);
+  const truocLocChot = useMemo(() => (chua && locCho ? truocLocCho.filter((r) => !!r.cho_bo_sung === (locCho === 'CO')) : truocLocCho),
+    [truocLocCho, chua, locCho]);
   const demLocChot = useMemo(() => Object.fromEntries(LOC_CHOT.map((x) => [x.ma, truocLocChot.filter(x.khop).length])),
     [truocLocChot]);
   const truocChip = useMemo(() => (chua ? truocLocChot.filter((r) => khopLocChot(r, locChot)) : truocLocChot),
@@ -242,7 +251,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
   //   sau đó mỗi nhịp thêm `HIEN_THEM` dòng tới hết. Số tổng / chip / Excel vẫn tính trên đủ `viewItems`.
   const [soHien, setSoHien] = useState(HIEN_DAU);
   // Về lại từ đầu khi ĐỔI bộ lọc / ngày; tải lại ngầm (socket) thì giữ số dòng đang hiện (không nháy bảng).
-  useEffect(() => { setSoHien(HIEN_DAU); }, [q, filters, chip, locChot, chiChuyen, conLoi, tuNgay, denNgay, tatCa, cheDo]);
+  useEffect(() => { setSoHien(HIEN_DAU); }, [q, filters, chip, locChot, locCho, chiChuyen, conLoi, tuNgay, denNgay, tatCa, cheDo]);
   useEffect(() => {
     if (soHien >= viewItems.length) return undefined;
     const t = setTimeout(() => setSoHien((n) => n + HIEN_THEM), 80);
@@ -268,6 +277,101 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
       throw e;
     }
   };
+
+  // CHỜ BỔ SUNG: chỉ thao tác trên dòng ĐANG XEM (tích rồi đổi bộ lọc ⇒ dòng bị lọc mất không bị đụng tới).
+  const dongChon = useMemo(() => (chon.size ? viewItems.filter((r) => chon.has(r.phan_in_id)) : []), [chon, viewItems]);
+  const tichDong = useCallback((id) => setChon((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }), []);
+  const tichHet = viewItems.length > 0 && dongChon.length === viewItems.length;
+  const doiChoBoSung = useCallback(async (ids, cho, ghiChu) => {
+    setDangCho(true);
+    try {
+      const kq = await datChoBoSung(ids, cho, ghiChu);
+      const boQua = kq.bo_qua.length ? ` · bỏ qua ${kq.bo_qua.length} (${kq.bo_qua.slice(0, 3).map((x) => `${x.ma_phan || '?'} ${x.ly_do}`).join(', ')}${kq.bo_qua.length > 3 ? '…' : ''})` : '';
+      show(ghiChu !== undefined ? 'Đã lưu ghi chú chờ bổ sung'
+        : `${cho ? 'Đã ghi nhận chờ bổ sung' : 'Đã bỏ chờ bổ sung'} ${kq.doi} phần in${kq.giu_nguyen ? ` · ${kq.giu_nguyen} phần đã sẵn như vậy` : ''}${boQua}`);
+      return true;
+    } catch (e) {
+      show(e.message || 'Lưu chờ bổ sung thất bại', 'error');
+      return false;
+    } finally {
+      setDangCho(false);
+      load(true); // kể cả khi lỗi giữa chừng: các lô trước đã ghi
+    }
+  }, [show, load]);
+  const choNhieu = async (cho) => {
+    const ids = dongChon.filter((r) => !!r.cho_bo_sung !== cho).map((r) => r.phan_in_id);
+    if (await doiChoBoSung(ids, cho)) setChon(new Set());
+  };
+  const soChonCho = dongChon.filter((r) => r.cho_bo_sung).length;
+
+  // Ô của từng dòng (trừ ô tích) ghi nhớ riêng ⇒ tích chọn không vẽ lại ~1.500 dòng × 25 cột.
+  const oDong = useMemo(() => (laMau ? [] : dongVe.map((r, i) => (
+    <Fragment key={r.phan_in_id}>
+      <td className={`${td} text-center text-ink-soft`}>{i + 1}</td>
+      {chua && (
+        <td className={td}>
+          {r.duoc_chuyen && coQuyenChuyen ? (
+            <Button variant="primary" className="!px-2.5 !py-1 !text-xs" onClick={(e) => { e.stopPropagation(); setDongChuyen(r); }}>
+              Chuyển finish
+            </Button>
+          ) : null}
+          <OChoBoSung r={r} suaDuoc={coQuyenChuyen} dangLuu={dangCho} onDoi={doiChoBoSung} />
+        </td>
+      )}
+      <td className={`${td} tabular-nums`}>
+        {fmtDMY(r.ngay)}
+        {chua && (r.dk?.CHAY
+          ? <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Hoàn tất</div>
+          : <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300" title="Ngày xác nhận chạy gần nhất — còn lệnh chưa chạy hoàn tất">Đang chạy</div>)}
+      </td>
+      {laSx && (
+        <td className={td}>
+          {chua ? (
+            <div className="space-y-1">
+              <DieuKienFinishChips r={r} />
+              <MoDieuKienBadge r={r} />
+            </div>
+          ) : <><LoaiFinishBadge r={r} /><ChotFinishChip r={r} /></>}
+        </td>
+      )}
+      <td className={td}>
+        <OChu v={r.ten_khach_hang} rong="6rem" />
+        {r.nha_gia_cong && <div className="text-[11px] text-ink-soft" title="Nhà gia công">NGC {r.nha_gia_cong}</div>}
+      </td>
+      <td className={td}><OChu v={r.ma_don_hang} rong="9rem" /></td>
+      <td className={td}>
+        <OChu v={r.ma_hang} rong="13rem" />
+        {laSx && <div className="text-[11px] text-ink-soft">{r.ma_phan}</div>}
+      </td>
+      <td className={td}><OChu v={r.mau_vai} rong="10rem" /></td>
+      <td className={td}><OChu v={r.kich_vai} rong="6rem" /></td>
+      <td className={td}><OChu v={r.kich_phim} rong="6rem" /></td>
+      <td className={`${td} tabular-nums`}><OChu v={r.barcode} rong="8rem" /></td>
+      <td className={td}><OChu v={r.ma_chuyen} rong="6rem" /></td>
+      <td className={`${td} text-right tabular-nums`}>{soG(r.so_luong_don_hang)}</td>
+      <td className={`${td} text-right tabular-nums`}>{soG(r.slnv)}</td>
+      <td className={`${td} text-right tabular-nums whitespace-nowrap`}>
+        {r.vai_thieu == null && r.vai_hu == null ? '—' : (
+          <span title={`Thiếu ${fmtNum(r.vai_thieu || 0)} · Hư ${fmtNum(r.vai_hu || 0)}`}>
+            <span className={r.vai_thieu ? 'text-amber-700 dark:text-amber-400' : 'text-ink-soft'}>{soG(r.vai_thieu)}</span>
+            <span className="text-ink-soft"> / </span>
+            <span className={r.vai_hu ? 'text-danger' : 'text-ink-soft'}>{soG(r.vai_hu)}</span>
+          </span>
+        )}
+      </td>
+      <td className={`${td} text-right tabular-nums`}>{soG(r.slin)}</td>
+      <td className={`${td} text-right tabular-nums font-semibold text-primary`}>{soG(r.sgiao)}</td>
+      <td className={`${td} text-right tabular-nums`}><SoAm v={r.chenh_lech} /></td>
+      <td className={`${td} text-right tabular-nums`}>{soG(r.ton_cuoi)}</td>
+      <td className={`${td} tabular-nums`}>{fmtDMY(r.han_giao_hang) || '—'}</td>
+      <td className={`${td} text-right tabular-nums`}><SoAm v={r.so_ngay_ton_dong} /></td>
+      <td className={`${td} tabular-nums`}>{fmtDMY(r.ngay_cap_nhat_ket_qua) || ''}</td>
+      <td className={`${td} text-right tabular-nums`}>{soG(r.sua_dat)}</td>
+      <td className={`${td} text-right tabular-nums`}>{soG(r.sua_huy)}</td>
+      <td className={`${td} text-right tabular-nums ${r.sl_con_lai > 0 ? 'font-bold text-danger' : ''}`}>{soG(r.sl_con_lai)}</td>
+      <td className={td}><OChu v={r.ghi_chu || ''} rong="14rem" /></td>
+    </Fragment>
+  ))), [laMau, dongVe, chua, laSx, coQuyenChuyen, dangCho, doiChoBoSung]);
 
   // Chế độ OQC cũ (không màn nào gọi) giữ khuôn 1 dòng / phần in cũ.
   const xuatOqcCu = () => exportFinishListExcel(viewItems, { ngay: ngayTieuDe, mucTieu, ketQua }, 'danh-sach-finish');
@@ -304,12 +408,12 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
 
   const soLoc = Object.values(filters).filter((v) => (v || '').trim()).length + (q.trim() ? 1 : 0);
   const th = 'px-2 py-1.5 text-xs font-semibold text-ink-soft align-bottom';
-  const td = 'px-2 py-1 align-top whitespace-nowrap';
-  const soCot = COT.length + 1 + (laSx ? 1 : 0) + (chua ? 1 : 0);
+  const coTich = chua && coQuyenChuyen;
+  const soCot = COT.length + 1 + (laSx ? 1 : 0) + (chua ? 1 : 0) + (coTich ? 1 : 0);
 
   // Toggle ở tiêu đề: Đã finish / Chưa finish (chỉ chế độ SX).
   const nutCheDo = (ma, ten) => (
-    <button type="button" onClick={() => { setCheDo(ma); setChiChuyen(false); setLocChot(''); }}
+    <button type="button" onClick={() => { setCheDo(ma); setChiChuyen(false); setLocChot(''); setLocCho(''); setChon(new Set()); }}
       className={`rounded-full px-3 py-1 text-xs font-semibold transition ${cheDo === ma
         ? 'bg-primary text-white shadow-sm' : 'text-ink-soft hover:bg-surface-muted'}`}>
       {ten}
@@ -385,6 +489,20 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           </span>
         </span>
       )}
+      {chua && (
+        <span className="inline-flex items-center gap-1 text-xs">
+          <span className="text-ink-soft">Chờ bổ sung:</span>
+          <span className="inline-flex rounded-full border border-line bg-surface p-0.5">
+            {[['', 'Tất cả'], ['CO', `Đang chờ (${fmtNum(soCho)})`], ['CHUA', `Chưa tiếp nhận (${fmtNum(truocLocCho.length - soCho)})`]].map(([ma, ten]) => (
+              <button key={ma || 'tat-ca'} type="button" onClick={() => setLocCho(ma)}
+                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold transition ${locCho === ma
+                  ? 'bg-primary text-white shadow-sm' : 'text-ink-soft hover:bg-surface-muted'}`}>
+                {ten}
+              </button>
+            ))}
+          </span>
+        </span>
+      )}
       {!chua && (
         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-soft"
           title="Hàng do script dọn tồn sản xuất (hệ thống tự chạy đến giao) — mặc định không lên danh sách">
@@ -406,7 +524,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
         giaiThich={`Phần in có đợt vải hạn giao ${fmtDMY(ngayTieuDe)}`} />
       {chua ? (
         <DongTong nhan="CHƯA FINISH" t={ketQua} tone="bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
-          giaiThich={tatCa ? 'Mọi phần in đã xác nhận chạy mà chưa finish (đang xem)'
+          giaiThich={tatCa ? 'Mọi phần in đã xác nhận chạy mà chưa finish (đang xem). Không gồm phần chạy trước 14/12/2026 mà Giao nhận chưa quét tem vào kho'
             : 'Phần in xác nhận chạy hoặc chạy hoàn tất trong khoảng ngày mà chưa finish (đang xem)'} />
       ) : (
         <DongTong nhan="KẾT QUẢ" t={ketQua} tone="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
@@ -477,6 +595,18 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
           Đang tải thêm phần in… {tienDo.xong}/{tienDo.tong} lượt — số dòng đang cộng dần, Excel mở khi tải xong
         </div>
       )}
+      {coTich && dongChon.length > 0 && (
+        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-2 rounded-control border border-primary/20 bg-primary-wash/40 px-3 py-1.5 text-xs text-ink">
+          <span>Đã chọn <b>{fmtNum(dongChon.length)}</b> phần in</span>
+          <Button className="!px-3 !py-1 !text-xs" loading={dangCho} disabled={soChonCho === dongChon.length} onClick={() => choNhieu(true)}>
+            Chờ bổ sung ({fmtNum(dongChon.length - soChonCho)})
+          </Button>
+          <Button variant="secondary" className="!px-3 !py-1 !text-xs" disabled={dangCho || !soChonCho} onClick={() => choNhieu(false)}>
+            Bỏ chờ bổ sung ({fmtNum(soChonCho)})
+          </Button>
+          <button type="button" className="ml-1 font-semibold text-ink-soft hover:text-danger" onClick={() => setChon(new Set())}>Bỏ chọn</button>
+        </div>
+      )}
       <div className={`${trang ? BANG_TRANG : BANG_MODAL} overflow-auto rounded-control border border-line`}>
         {laMau ? (
           <BangFinishMau items={viewItems} dongVe={dongVe} theoPhan={theoPhan} onXem={setXemDot}
@@ -501,6 +631,13 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-surface-muted">
             <tr className="border-b border-line">
+              {coTich && (
+                <th className={`${th} w-8 text-center`}>
+                  <input type="checkbox" aria-label="Chọn tất cả phần in đang xem" title={`Chọn tất cả ${fmtNum(viewItems.length)} phần in đang xem`}
+                    checked={tichHet} ref={(el) => { if (el) el.indeterminate = !tichHet && dongChon.length > 0; }}
+                    onChange={() => setChon(tichHet ? new Set() : new Set(viewItems.map((r) => r.phan_in_id)))} />
+                </th>
+              )}
               <th className={`${th} w-10 text-center`}>STT</th>
               {chua && <th className={`${th} text-left`}>Chuyển finish</th>}
               {COT.map(([ten, canh], i) => {
@@ -529,7 +666,7 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
               </td></tr>
             ) : viewItems.length === 0 ? (
               <tr><td colSpan={soCot} className="px-3 py-8 text-center text-ink-soft">
-                {soLoc || conLoi || chiChuyen || locChot ? 'Không có dòng nào khớp ô tìm / bộ lọc'
+                {soLoc || conLoi || chiChuyen || locChot || locCho ? 'Không có dòng nào khớp ô tìm / bộ lọc'
                   : chip ? `Không có phần in nào thuộc ${nhanChip(chip)} trong khoảng ngày này`
                     : chua ? 'Không có phần in nào xác nhận chạy / chạy hoàn tất mà chưa finish trong khoảng ngày này'
                       : laSx ? 'Chưa có phần in nào finish (tích tem giao đủ điều kiện) trong khoảng ngày này'
@@ -539,68 +676,12 @@ export default function FinishListModal({ open, onClose, nguon, trang = false, c
               <tr key={r.phan_in_id} onClick={laSx ? () => setXemDot(r) : undefined}
                 title={laSx ? 'Bấm để xem chi tiết finish theo đợt vải' : undefined}
                 className={`border-t border-line/60 hover:bg-surface-muted/50 ${laSx ? 'cursor-pointer' : ''}`}>
-                <td className={`${td} text-center text-ink-soft`}>{i + 1}</td>
-                {chua && (
-                  <td className={td}>
-                    {r.duoc_chuyen && coQuyenChuyen ? (
-                      <Button variant="primary" className="!px-2.5 !py-1 !text-xs" onClick={(e) => { e.stopPropagation(); setDongChuyen(r); }}>
-                        Chuyển finish
-                      </Button>
-                    ) : <span className="text-xs text-ink-soft">—</span>}
+                {coTich && (
+                  <td className={`${td} cursor-default text-center`} onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" aria-label={`Chọn ${r.ma_phan}`} checked={chon.has(r.phan_in_id)} onChange={() => tichDong(r.phan_in_id)} />
                   </td>
                 )}
-                <td className={`${td} tabular-nums`}>
-                  {fmtDMY(r.ngay)}
-                  {chua && (r.dk?.CHAY
-                    ? <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Hoàn tất</div>
-                    : <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300" title="Ngày xác nhận chạy gần nhất — còn lệnh chưa chạy hoàn tất">Đang chạy</div>)}
-                </td>
-                {laSx && (
-                  <td className={td}>
-                    {chua ? (
-                      <div className="space-y-1">
-                        <DieuKienFinishChips r={r} />
-                        <MoDieuKienBadge r={r} />
-                      </div>
-                    ) : <><LoaiFinishBadge r={r} /><ChotFinishChip r={r} /></>}
-                  </td>
-                )}
-                <td className={td}>
-                  <OChu v={r.ten_khach_hang} rong="6rem" />
-                  {r.nha_gia_cong && <div className="text-[11px] text-ink-soft" title="Nhà gia công">NGC {r.nha_gia_cong}</div>}
-                </td>
-                <td className={td}><OChu v={r.ma_don_hang} rong="9rem" /></td>
-                <td className={td}>
-                  <OChu v={r.ma_hang} rong="13rem" />
-                  {laSx && <div className="text-[11px] text-ink-soft">{r.ma_phan}</div>}
-                </td>
-                <td className={td}><OChu v={r.mau_vai} rong="10rem" /></td>
-                <td className={td}><OChu v={r.kich_vai} rong="6rem" /></td>
-                <td className={td}><OChu v={r.kich_phim} rong="6rem" /></td>
-                <td className={`${td} tabular-nums`}><OChu v={r.barcode} rong="8rem" /></td>
-                <td className={td}><OChu v={r.ma_chuyen} rong="6rem" /></td>
-                <td className={`${td} text-right tabular-nums`}>{soG(r.so_luong_don_hang)}</td>
-                <td className={`${td} text-right tabular-nums`}>{soG(r.slnv)}</td>
-                <td className={`${td} text-right tabular-nums whitespace-nowrap`}>
-                  {r.vai_thieu == null && r.vai_hu == null ? '—' : (
-                    <span title={`Thiếu ${fmtNum(r.vai_thieu || 0)} · Hư ${fmtNum(r.vai_hu || 0)}`}>
-                      <span className={r.vai_thieu ? 'text-amber-700 dark:text-amber-400' : 'text-ink-soft'}>{soG(r.vai_thieu)}</span>
-                      <span className="text-ink-soft"> / </span>
-                      <span className={r.vai_hu ? 'text-danger' : 'text-ink-soft'}>{soG(r.vai_hu)}</span>
-                    </span>
-                  )}
-                </td>
-                <td className={`${td} text-right tabular-nums`}>{soG(r.slin)}</td>
-                <td className={`${td} text-right tabular-nums font-semibold text-primary`}>{soG(r.sgiao)}</td>
-                <td className={`${td} text-right tabular-nums`}><SoAm v={r.chenh_lech} /></td>
-                <td className={`${td} text-right tabular-nums`}>{soG(r.ton_cuoi)}</td>
-                <td className={`${td} tabular-nums`}>{fmtDMY(r.han_giao_hang) || '—'}</td>
-                <td className={`${td} text-right tabular-nums`}><SoAm v={r.so_ngay_ton_dong} /></td>
-                <td className={`${td} tabular-nums`}>{fmtDMY(r.ngay_cap_nhat_ket_qua) || ''}</td>
-                <td className={`${td} text-right tabular-nums`}>{soG(r.sua_dat)}</td>
-                <td className={`${td} text-right tabular-nums`}>{soG(r.sua_huy)}</td>
-                <td className={`${td} text-right tabular-nums ${r.sl_con_lai > 0 ? 'font-bold text-danger' : ''}`}>{soG(r.sl_con_lai)}</td>
-                <td className={td}><OChu v={r.ghi_chu || ''} rong="14rem" /></td>
+                {oDong[i]}
               </tr>
             ))}
           </tbody>

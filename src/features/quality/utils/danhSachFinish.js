@@ -88,6 +88,8 @@ export const KIEU_FINISH = {
   NGOAI_LE_THIEU_SL: 'FINISH DUYỆT NGOẠI LỆ - SL VÀO KHO <SLĐH',
   NGOAI_LE_SUA_DU_SL: 'FINISH DUYỆT NGOẠI LỆ - SL VÀO KHO > SLĐH, chưa sửa xong',
 };
+// CHỜ BỔ SUNG (26/12/2026) — `r.cho_bo_sung` {tg, nguoi, ghi_chu} | null do BE trả; chữ cho cột Ghi chú Excel.
+export const chuChoBoSung = (r) => (r.cho_bo_sung ? `CHỜ BỔ SUNG${r.cho_bo_sung.ghi_chu ? `: ${r.cho_bo_sung.ghi_chu}` : ''}` : '');
 export const khopLocChot = (r, ma) => !ma || !!LOC_CHOT.find((x) => x.ma === ma)?.khop(r);
 
 export const fmtDMY =(s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : ''; };
