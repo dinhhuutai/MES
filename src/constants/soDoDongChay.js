@@ -5,7 +5,7 @@
 // thêm route vào đúng trạm ở đây.
 // `con`: checklist con hiện thành dòng nhỏ (vd Film / Khuôn / Mực của Ready kỹ thuật).
 export const TRAM_SO_DO = [
-  { ma: 'DOT_VAI', ten: 'Đợt vải về', viec: 'Phần in lên MES', phong: 'Phòng bán hàng',
+  { ma: 'DOT_VAI', ten: 'Đợt vải về', viec: 'Xác nhận phần in lên MES', phong: 'Phòng bán hàng',
     checklist: ['DOT_VAI'], routes: ['/don-hang/phan-in'] },
   { ma: 'READY_KT', ten: 'Ready kỹ thuật', viec: 'Xác nhận Film · Khuôn · Mực', phong: 'Phòng kỹ thuật',
     tram: 'READY', con: [['FILM', 'Film'], ['KHUON', 'Khuôn'], ['MUC', 'Mực']], routes: ['/ky-thuat/ready'] },
