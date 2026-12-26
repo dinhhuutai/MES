@@ -262,7 +262,7 @@ export default async function exportFinishPhanExcel(items, theoPhan, {
 
 // ─── SHEET "Finish -> Done" (22/12/2026 — mẫu giấy "DANH SÁCH FINISH XÁC NHẬN DONE" người dùng gửi) ───
 //   Cùng dòng `dongPhanIn` của sheet Danh sách finish, chỉ đổi form: dòng tóm tắt Ngày · PO · Mã · Phần · SLĐH; bảng 2 tầng;
-//   cột FINISH (Sản xuất / QC) và KÝ XN DONE BÁN HÀNG để trống cho ký tay; cuối tờ 4 ô ký Sản xuất · Kế hoạch · Chất lượng ·
+//   cột FINISH (Sản xuất / QC) và KÝ XN DONE BÁN HÀNG để trống cho ký tay; cuối tờ 4 ô ký Sản xuất · Chất lượng · Kế hoạch ·
 //   Bán hàng. SLNV = tổng vải nhận · Thiếu / Dư = SL dư − SL thiếu lúc kiểm (âm = thiếu).
 //   25/12/2026 người dùng: cột KH chỉ tên khách (bỏ nhà gia công) + bỏ cột SL giao.
 const COT_FD = [
@@ -271,25 +271,26 @@ const COT_FD = [
   { k: '_kh', p: ['KH'], w: 9 },
   { k: 'don', p: ['PO'], w: 15 },
   { k: 'ma', p: ['Mã'], w: 22 },
-  { k: 'mau', p: ['PHẦN IN', 'Màu vải'], w: 11 },
-  { k: 'kv', p: ['PHẦN IN', 'Kích vải'], w: 10 },
-  { k: 'kp', p: ['PHẦN IN', 'Kích phim'], w: 10 },
-  { k: 'sldh', p: ['SLĐH'], w: 8, so: true },
-  { k: '_slnv_fd', p: ['SLNV'], w: 8, so: true },
+  { k: 'mau', p: ['PHẦN IN', 'Màu vải'], w: 12 },
+  { k: 'kv', p: ['PHẦN IN', 'Kích vải'], w: 11 },
+  { k: 'kp', p: ['PHẦN IN', 'Kích phim'], w: 11 },
+  { k: 'sldh', p: ['SLĐH'], w: 9, so: true },
+  { k: '_slnv_fd', p: ['SLNV'], w: 9, so: true },
   { k: 'in_tong', p: ['SL in'], w: 8, so: true },
-  { k: 'kcs_dat', p: ['KẾT QUẢ KIỂM TRA', 'Đạt'], w: 8, so: true },
-  { k: 'kd', p: ['KẾT QUẢ KIỂM TRA', 'Không đạt'], w: 9, so: true },
-  { k: 'sua_dat', p: ['KẾT QUẢ KIỂM TRA', 'Sửa đạt'], w: 8, so: true },
-  { k: 'tong_huy', p: ['KẾT QUẢ KIỂM TRA', 'Hủy'], w: 7, so: true },
-  { k: '_thieu_du', p: ['KẾT QUẢ KIỂM TRA', 'Thiếu/ Dư'], w: 9, so: true },
-  { k: 'nhap_kho', p: ['SL vào kho'], w: 9, so: true },
+  { k: 'kcs_dat', p: ['KẾT QUẢ KIỂM TRA', 'Đạt'], w: 10, so: true },
+  { k: 'kd', p: ['KẾT QUẢ KIỂM TRA', 'Không đạt'], w: 10, so: true },
+  { k: 'sua_dat', p: ['KẾT QUẢ KIỂM TRA', 'Sửa đạt'], w: 10, so: true },
+  { k: 'tong_huy', p: ['KẾT QUẢ KIỂM TRA', 'Hủy'], w: 9, so: true },
+  { k: '_thieu_du', p: ['KẾT QUẢ KIỂM TRA', 'Thiếu/ Dư'], w: 11, so: true },
+  { k: 'nhap_kho', p: ['SL vào kho'], w: 10, so: true },
   { k: '_fin_sx', p: ['FINISH', 'Sản xuất'], w: 10 },
   { k: '_fin_qc', p: ['FINISH', 'QC'], w: 10 },
   { k: '_ky_done', p: ['KÝ XN DONE BÁN HÀNG'], w: 14 },
   { k: 'ghi_chu', p: ['Ghi chú'], w: 26 },
 ];
 // 4 ô ký cuối tờ: [nhãn, cột đầu, cột cuối] (1-based, theo COT_FD).
-const KY_FD = [['Phòng sản xuất', 1, 5], ['Phòng Kế hoạch', 6, 9], ['Phòng Chất Lượng', 10, 15], ['Phòng Bán Hàng', 16, 21]];
+//   26/12/2026 người dùng: Chất lượng TRƯỚC Kế hoạch, 4 ô đều nhau ⇒ tổng độ rộng cột mỗi nhóm = 60 (đổi `w` thì giữ tổng này).
+const KY_FD = [['Phòng sản xuất', 1, 5], ['Phòng Chất Lượng', 6, 11], ['Phòng Kế hoạch', 12, 17], ['Phòng Bán Hàng', 18, 21]];
 const TNR = 'Times New Roman';
 
 function veSheetFinishDone(wb, rows, ngayChu) {
