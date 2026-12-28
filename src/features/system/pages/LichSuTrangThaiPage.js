@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import Toolbar from '../../../components/common/Toolbar';
 import DataTable from '../../../components/common/DataTable';
 import Pagination from '../../../components/common/Pagination';
@@ -121,14 +121,14 @@ function ReadyCancelSection({ show }) {
     <div>
       <Toolbar title="Hủy xác nhận READY"
         subtitle="Các xác nhận READY (Khuôn/Film/Mực/HSKT/QC) đã thực hiện — bấm nhầm thì hủy để người phụ trách xác nhận lại"
-        search={search} onSearch={setSearch} searchPlaceholder="Tìm code phần, mã hàng, màu/kích...">
-        <NgayInput value={date} onChange={(e) => setDate(e.target.value)}
+        search={search} onSearch={setSearch} searchPlaceholder="Code phần (mọi ngày), mã hàng, màu/kích...">
+        <NgayInput value={date} onChange={(e) => setDate(e.target.value)} title="Ngày xác nhận — ô tìm là code phần thì tìm mọi ngày"
           className="h-10 rounded-input border border-line px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
         <Badge tone="default">{rows.length} lượt</Badge>
       </Toolbar>
 
       <DataTable columns={columns} rows={rows} loading={loading} rowKey="ket_qua_id"
-        emptyText="Không có xác nhận nào trong ngày" />
+        emptyText={search.trim() ? 'Không có xác nhận nào khớp (đã tìm code phần ở mọi ngày)' : 'Không có xác nhận nào trong ngày'} />
 
       <ConfirmDialog
         open={!!confirm}
@@ -1348,9 +1348,14 @@ const QC_CANCEL_CFG = {
   },
 };
 
+// Ô tìm khớp MÃ TEM / CODE PHẦN ⇒ tìm ở server, MỌI NGÀY (28/12/2026: "nhập mã tem rồi thì không cần lọc theo ngày"); khách, mã hàng,
+//   màu / kích ⇒ lọc trong danh sách của ngày đang chọn. Hai tập gộp lại, mới nhất trước.
 function QcCancelSection({ show, kind }) {
   const cfg = QC_CANCEL_CFG[kind];
   const [rows, setRows] = useState([]);
+  const [timThay, setTimThay] = useState([]); // lượt khớp mã tem / code phần, mọi ngày
+  const [dangTim, setDangTim] = useState(false);
+  const [lanTai, setLanTai] = useState(0); // +1 sau khi hủy ⇒ tìm lại
   const [loading, setLoading] = useState(true);
   const [date, setDate] = useState(todayStr);
   const [search, setSearch] = useState('');
@@ -1361,7 +1366,7 @@ function QcCancelSection({ show, kind }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await cfg.list(date);
+      const res = await cfg.list({ date });
       setRows(res.data);
     } catch (e) {
       show(e.message || 'Lỗi tải', 'error');
@@ -1372,10 +1377,31 @@ function QcCancelSection({ show, kind }) {
 
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
 
+  const maTim = search.trim().length >= 3 ? search.trim() : '';
+  useEffect(() => {
+    if (!maTim) { setTimThay([]); setDangTim(false); return undefined; }
+    let bo = false; // ô tìm đã đổi ⇒ bỏ kết quả của lượt cũ
+    setDangTim(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await cfg.list({ q: maTim });
+        if (!bo) setTimThay(res.data || []);
+      } catch (e) {
+        if (!bo) { setTimThay([]); show(e.message || 'Lỗi tìm', 'error'); }
+      } finally {
+        if (!bo) setDangTim(false);
+      }
+    }, 300);
+    return () => { bo = true; clearTimeout(t); };
+  }, [maTim, cfg, show, lanTai]);
+
   const kw = chuanTuKhoa(search);
-  const view = kw
-    ? rows.filter((r) => khopNhieu([r.ma_tem, r.ma_hang, r.mau_vai, r.kich_vai, r.kich_phim, r.ten_khach_hang], kw))
-    : rows;
+  const view = useMemo(() => {
+    if (!kw) return rows;
+    const trongNgay = rows.filter((r) => khopNhieu([r.ma_tem, r.ma_phan, r.ma_hang, r.mau_vai, r.kich_vai, r.kich_phim, r.ten_khach_hang], kw));
+    const theoId = new Map([...(maTim ? timThay : []), ...trongNgay].map((r) => [r.id, r]));
+    return [...theoId.values()].sort((a, b) => new Date(b.tg) - new Date(a.tg));
+  }, [rows, timThay, maTim, kw]);
 
   const doCancel = async () => {
     setBusy(true);
@@ -1384,6 +1410,7 @@ function QcCancelSection({ show, kind }) {
       show(`Đã hủy xác nhận ${cfg.short} — tem ${target.ma_tem} đã đảo về trước lần xác nhận.`);
       setTargetRow(null); setLyDo('');
       load();
+      setLanTai((n) => n + 1);
     } catch (e) {
       show(e.message || 'Hủy xác nhận thất bại', 'error');
     } finally {
@@ -1396,6 +1423,7 @@ function QcCancelSection({ show, kind }) {
     { key: 'ma_tem', header: 'Tem', render: (r) => <Badge tone="info">{r.ma_tem}</Badge> },
     { key: 'ten_khach_hang', header: 'Khách hàng', className: 'font-medium text-ink', render: (r) => r.ten_khach_hang || '—' },
     { key: 'ma_hang', header: 'Mã hàng', render: (r) => r.ma_hang || '—' },
+    { key: 'ma_phan', header: 'Code phần', render: (r) => r.ma_phan || '—' },
     { key: 'mau_vai', header: 'Màu · Kích', render: (r) => [r.mau_vai, r.kich_vai, r.kich_phim].filter(Boolean).join(' · ') || '—' },
     ...(cfg.ketQua ? [{ key: 'ket_qua', header: 'Kết quả', render: (r) => (
       <div className="flex items-center gap-1">
@@ -1412,8 +1440,8 @@ function QcCancelSection({ show, kind }) {
   return (
     <div>
       <Toolbar title={cfg.title} subtitle={cfg.subtitle}
-        search={search} onSearch={setSearch} searchPlaceholder="Tìm mã tem, mã hàng, màu/kích, khách...">
-        <NgayInput value={date} onChange={(e) => setDate(e.target.value)}
+        search={search} onSearch={setSearch} searchPlaceholder="Mã tem / code phần (mọi ngày), khách, mã hàng...">
+        <NgayInput value={date} onChange={(e) => setDate(e.target.value)} title="Ngày xác nhận — ô tìm là mã tem / code phần thì tìm mọi ngày"
           className="h-10 rounded-input border border-line px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
         <Badge tone="info">{view.length} lượt</Badge>
       </Toolbar>
@@ -1422,8 +1450,8 @@ function QcCancelSection({ show, kind }) {
         {cfg.hint} Thao tác được ghi <b>audit</b> (người, giờ, lý do) và loại bản ghi khỏi lịch sử/hành trình.
       </div>
 
-      <DataTable columns={columns} rows={view} loading={loading} rowKey="id" sttStart={0}
-        emptyText="Không có lượt xác nhận nào trong ngày" />
+      <DataTable columns={columns} rows={view} loading={loading || (dangTim && !view.length)} rowKey="id" sttStart={0}
+        emptyText={kw ? 'Không có lượt xác nhận nào khớp (đã tìm mã tem / code phần ở mọi ngày)' : 'Không có lượt xác nhận nào trong ngày'} />
 
       <Modal
         open={!!target}
@@ -1583,7 +1611,7 @@ function PhanLoaiCancelSection({ show }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await listPhanLoaiLoi({ ngay: date, search: search.trim() || undefined, tinhTrang: 'DA', page: 1, limit: 200 });
+      const res = await listPhanLoaiLoi({ ngay: date, search: search.trim() || undefined, moiNgay: 1, tinhTrang: 'DA', page: 1, limit: 200 });
       setRows((res.data && res.data.rows) || []);
     } catch (e) {
       show(e.message || 'Lỗi tải', 'error');
@@ -1626,13 +1654,13 @@ function PhanLoaiCancelSection({ show }) {
   return (
     <div>
       <Toolbar title="Hủy phân loại lỗi" subtitle="Phân loại lỗi nhầm — hủy để tem về chưa phân loại (hư dồn về sửa), báo ERP hủy phiếu phân loại"
-        search={search} onSearch={setSearch} searchPlaceholder="Tìm mã tem, code phần, khách...">
+        search={search} onSearch={setSearch} searchPlaceholder="Mã tem / code phần (mọi ngày), khách...">
         <NgayInput value={date} onChange={(e) => setDate(e.target.value)} title="Ngày KCS của tem"
           className="h-10 rounded-input border border-line px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
         <Badge tone="info">{rows.length} tem</Badge>
       </Toolbar>
       <div className="mb-3 rounded-control border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700">
-        Ngày lọc = ngày KCS của tem (như màn Phân loại lỗi); ô tìm là mã tem thì tìm mọi ngày. Tem đã xác nhận sửa / đã nhận sửa phải
+        Ngày lọc = ngày KCS của tem (như màn Phân loại lỗi); ô tìm là mã tem / code phần thì tìm mọi ngày. Tem đã xác nhận sửa / đã nhận sửa phải
         hủy phần đó trước. Hủy xong mở lại được ở tab <b>Mở lại phân loại lỗi</b>.
       </div>
       <DataTable columns={columns} rows={rows} loading={loading} rowKey="tem_id" sttStart={0}

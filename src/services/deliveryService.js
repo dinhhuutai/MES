@@ -1,5 +1,9 @@
 import client from './axiosClient';
 
+// Các nút gửi phiếu sang ERP rồi ĐỢI kết quả: BE chờ ERP tới 120 giây / lần × 3 lần ⇒ đè timeout 45 giây mặc định, không thì
+//   màn hình báo lỗi giả trong khi BE còn đang gửi.
+const CHO_ERP = { timeout: 8 * 60 * 1000 };
+
 export const listTemSanSang = (params) => client.get('/giao-hang/tem-san-sang', { params });
 // Danh sách tem chưa giao (GN đã tích, chưa giao) — modal màn Giao hàng thay "Tồn từ KCS" (16/12/2026). `tichTu`/`tichDen` = ngày tích.
 export const listTemChuaGiao = (params) => client.get('/giao-hang/tem-chua-giao', { params });
@@ -18,7 +22,7 @@ export const confirmGiao = (id) => client.post(`/giao-hang/${id}/confirm`);
 // Gửi LẠI phiếu sang ERP khi lượt gửi ngầm lúc xác nhận giao bị trượt (ERP lỗi / API đang tắt).
 // ⚠ Chỉ dùng được với phiếu ĐÃ xác nhận giao — backend trả 409 `CHUA_GIAO` nếu không.
 // capSoMoi = true: hủy phiếu cũ bên ERP, cấp số CT mới rồi gửi; false: giữ số CT. ERP có thể mất 1–2 phút.
-export const guiLaiErpPhieuGiao = (id, capSoMoi = false) => client.post(`/giao-hang/${id}/gui-lai-erp`, { capSoMoi }, { timeout: 180000 });
+export const guiLaiErpPhieuGiao = (id, capSoMoi = false) => client.post(`/giao-hang/${id}/gui-lai-erp`, { capSoMoi }, CHO_ERP);
 // Đổi "Giao hàng tại" của phiếu ĐÃ lập — modal hỏi trước khi IN LẠI; ghi đè vào phiếu (có audit).
 // KLG hàng RCS khi IN LẠI (mig 102). dong: [{ id (giao_hang_tem.id), klg }].
 export const datKlgPhieu = (id, dong) => client.patch(`/giao-hang/${id}/klg`, { dong });
@@ -33,10 +37,10 @@ export const doneGiao = (date) => client.get('/giao-hang/done', { params: { date
 export const listPhieuGiaoCancelable = (params) => client.get('/giao-hang/huy/cancelable', { params });
 export const huyPhieuGiao = (id, lyDo) => client.post(`/giao-hang/${id}/huy`, { lyDo });
 // Bỏ 1 tem (dòng `giao_hang_tem.id`) khỏi phiếu — BE trừ sổ cái + gửi lại phiếu sang ERP; còn 1 tem ⇒ hủy cả phiếu.
-export const boTemPhieuGiao = (id, dongId, lyDo) => client.post(`/giao-hang/${id}/tem/${dongId}/bo`, { lyDo });
+export const boTemPhieuGiao = (id, dongId, lyDo) => client.post(`/giao-hang/${id}/tem/${dongId}/bo`, { lyDo }, CHO_ERP);
 // Thêm tem (đã GN tích, còn giao) vào phiếu đã lập — items [{ temId, nguon, soLuong }]. Phiếu đã giao ⇒ BE cộng sổ cái + gửi lại ERP
 //   (kết quả ở `erp`: { ok, loi }).
-export const themTemPhieuGiao = (id, items) => client.post(`/giao-hang/${id}/tem`, { items });
+export const themTemPhieuGiao = (id, items) => client.post(`/giao-hang/${id}/tem`, { items }, CHO_ERP);
 
 // DONE DELIVERY theo phần in (19/11/2026): `cheDo` DONE | CHUA · xác nhận DONE (SL giao < SLĐH) · admin hủy xác nhận.
 // `tatCa` (chỉ CHUA): mọi ngày giao · `lo` / `stamp`: tải theo lượt (22/12/2026 — `doneDelivery.danhSachDoneLo`).

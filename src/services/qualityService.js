@@ -64,12 +64,13 @@ export const dsMoDieuKienFinish = (params) => client.get('/quality/finish/mo-die
 export const moDieuKienFinish = (phanInId, mo, lyDo) => client.post(`/quality/finish/${phanInId}/mo-dieu-kien`, { mo, lyDo });
 export const huyChuyenFinish = (phanInId, lyDo) => client.post(`/quality/finish/${phanInId}/huy-chuyen`, { lyDo });
 
-// Hủy xác nhận KCS / Sửa / OQC (lỡ xác nhận lộn / nhập sai số) — trang Hủy lệnh xác nhận
-export const listCancelKcs = (date) => client.get('/quality/kcs/cancelable', { params: { date } });
+// Hủy xác nhận KCS / Sửa / OQC (lỡ xác nhận lộn / nhập sai số) — trang Hủy lệnh xác nhận. Tham số: { date } hoặc { q } (mã tem /
+//   code phần ≥ 3 ký tự, mọi ngày).
+export const listCancelKcs = (params) => client.get('/quality/kcs/cancelable', { params });
 export const cancelKcs = (id, lyDo) => client.post(`/quality/kcs/${id}/huy`, { lyDo });
-export const listCancelSua = (date) => client.get('/quality/sua/cancelable', { params: { date } });
+export const listCancelSua = (params) => client.get('/quality/sua/cancelable', { params });
 export const cancelSua = (id, lyDo) => client.post(`/quality/sua/${id}/huy`, { lyDo });
-export const listCancelOqc = (date) => client.get('/quality/oqc/cancelable', { params: { date } });
+export const listCancelOqc = (params) => client.get('/quality/oqc/cancelable', { params });
 export const cancelOqc = (id, lyDo) => client.post(`/quality/oqc/${id}/huy`, { lyDo });
 // MỞ LẠI lượt đã hủy xác nhận KCS / Sửa (25/11/2026) — danh sách theo ngày HỦY hoặc ô tìm (mã tem / code phần, mọi ngày).
 export const listMoLaiKcs = (date, search) => client.get('/quality/kcs/da-huy', { params: { date, search: search || undefined } });
