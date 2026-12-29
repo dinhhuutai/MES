@@ -199,7 +199,7 @@ export default function BangTheoDoi() {
                   <td className="border border-line px-2 py-1 text-[11px] leading-snug text-ink-soft">
                     <span title={r.ghi_chu || ''}>
                       SL = {r.don_vi_sl}
-                      {r.sla_phut ? ` · SLA ${fmtNum(r.sla_phut)}p` : ' · chưa đặt SLA'}
+                      {r.sla_phut ? ` · SLA ${fmtNum(r.sla_phut)}${r.sla_den_phut > r.sla_phut ? `–${fmtNum(r.sla_den_phut)}` : ''}p` : ' · chưa đặt SLA'}
                     </span>
                   </td>
                 </tr>

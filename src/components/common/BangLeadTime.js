@@ -8,8 +8,8 @@ import Icon from './Icon';
 //   File đổi ⇒ chép lại mảng `NHOM` bên dưới (chỉ hiển thị; luật SLA thật ở BE `utils/slaTheoGio.js`).
 //   Đặt ở: dải "Theo dõi" của mọi màn dòng chảy (`SiSoTram`) + Dashboard.
 // ─────────────────────────────────────────────────────────────────────────────
-// 3 dòng Kỹ thuật (25/12/2026, người dùng chốt): mỗi mục có giờ riêng, MES tính TỔNG 12 giờ từ lúc lên READY.
-const KT_TONG = 'Film + Khuôn + Mực có giờ chuẩn bị riêng: 4h + 4h + 4h = tổng 12 giờ. MES tính 12 giờ từ lúc lên READY';
+// 3 dòng Kỹ thuật (29/12/2026, người dùng chốt): MES tính TỔNG giờ từ lúc lên READY theo film / khuôn cũ-mới × phương án in (BE `slaTheoGio` (8d)).
+const KT_TONG = 'MES tính TỔNG giờ từ lúc lên READY (Bàn/RB · Máy):\n- Film cũ + khuôn cũ: 12h · 16h\n- Film cũ + khuôn mới: 16h · 22h\n- Film mới: 36h · 40h\nNgưng đếm từ 16:00 thứ 7 tới 07:30 thứ 2';
 const NHOM = [
   { stt: 1, ma: 'PIPELINE', dong: [['', 'Pipeline', '—', 'Chưa cập nhật', '', '']] },
   { stt: 2, ma: 'OPEN', dong: [

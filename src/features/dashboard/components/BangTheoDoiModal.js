@@ -155,7 +155,7 @@ export default function BangTheoDoiModal({ open, onClose, dong, range, oMacDinh 
         <div className="shrink-0 space-y-2 pb-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
             <span>Kỳ: <b className="text-ink">{range.from}{range.to && range.to !== range.from ? ` → ${range.to}` : ''}</b></span>
-            <span>SLA trạm: <b className="text-ink">{data?.sla_phut ? fmtDur(Number(data.sla_phut)) : 'chưa đặt'}</b></span>
+            <span>SLA trạm: <b className="text-ink">{data?.sla_phut ? fmtDur(Number(data.sla_phut)) : 'chưa đặt'}{data?.sla_den_phut > data?.sla_phut ? ` – ${fmtDur(Number(data.sla_den_phut))}` : ''}</b></span>
             <span>Owner chịu trách nhiệm: <b className="text-ink">{ctn}</b></span>
             <span>Người xử lý: <b className="text-ink">{xl}</b></span>
             {data?.ghi_chu && <span>{data.ghi_chu}</span>}

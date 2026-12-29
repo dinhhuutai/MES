@@ -65,6 +65,10 @@ const COT_LICH_SU = [
   { key: 'ten_chuyen', header: 'Chuyền' },
   { key: 'han_giao_hang', header: 'Hạn giao', kieu: 'ngay' },
 ];
+// GIỜ LÊN MES của đợt vải: lịch sử = `tg_len_mes` (BE), hàng READY / QC READY = `tg_qua_ready`. Màn theo lệnh / tem không có ⇒ ẩn cột.
+const gioLenMes = (r) => r.tg_len_mes || r.tg_qua_ready || null;
+// Bảng chỉ VẼ tối đa ngần này dòng (vẽ vài nghìn dòng là khựng máy); Excel + ô tìm vẫn đủ mọi dòng.
+const TOI_DA_VE = 1000;
 const homNay = () => ngayLocalISO(new Date());
 
 // Nhãn/màu theo loại danh sách.
@@ -130,14 +134,15 @@ export default function NghenListModal({
   const [ngayLs, setNgayLs] = useState(() => ({ from: homNay(), to: homNay() }));
   const [lichSu, setLichSu] = useState([]);
   const [taiLs, setTaiLs] = useState(false);
+  const [biCat, setBiCat] = useState(false);
   const laLichSu = coLyDo && cheDo === 'DA_XN';
   useEffect(() => { if (open) { setCheDo('HIEN_TAI'); setNgayLs({ from: homNay(), to: homNay() }); } }, [open]);
   useEffect(() => {
-    if (!open || !laLichSu || !ngayLs.from) { setLichSu([]); return undefined; }
+    if (!open || !laLichSu || !ngayLs.from) { setLichSu([]); setBiCat(false); return undefined; }
     let huy = false;
     setTaiLs(true);
     lichSuNghen({ maTrang, tuNgay: ngayLs.from, denNgay: ngayLs.to || ngayLs.from })
-      .then((r) => { if (!huy) setLichSu(r.data?.items || []); })
+      .then((r) => { if (!huy) { setLichSu(r.data?.items || []); setBiCat(!!r.data?.bi_cat); } })
       .catch((e) => { if (!huy) { setLichSu([]); show(e.message || 'Không tải được lịch sử nghẽn', 'error'); } })
       .finally(() => { if (!huy) setTaiLs(false); });
     return () => { huy = true; };
@@ -147,6 +152,7 @@ export default function NghenListModal({
   const dsLichSu = useMemo(() => lichSu.map((r) => ({
     ...r, _batDau: r.tg_bat_dau_nghen, _qua: r.so_phut_nghen, _sla: r.sla_phut,
     _lyDo: { ly_do: r.ly_do, nguoi: r.nguoi, created_date: r.created_date },
+    _lenMesChu: gioLenMes(r) ? fmtDateTime(gioLenMes(r)) : '',
     _batDauChu: r.tg_bat_dau_nghen ? fmtDateTime(r.tg_bat_dau_nghen) : '—',
     _xacNhanChu: r.created_date ? fmtDateTime(r.created_date) : '—',
   })), [lichSu]);
@@ -173,6 +179,7 @@ export default function NghenListModal({
       return {
         ...r, _phut: d ? d.phut : null, _qua: d ? d.qua : null, _sla: d ? d.sla : null, _batDau: d ? d.batDau : null,
         _lyDo: lyDo,
+        _lenMesChu: gioLenMes(r) ? fmtDateTime(gioLenMes(r)) : '',
         _batDauChu: d && d.batDau ? fmtDateTime(d.batDau) : '—',
         _lyDoChu: lyDo ? fmtDateTime(lyDo.created_date) : '',
       };
@@ -206,10 +213,11 @@ export default function NghenListModal({
     if (!tim.trim()) return nguon;
     return nguon.filter((r) => cotHien.some((c) => khop(oGiaTri(r, c), tim)) || khop(r._lyDo?.ly_do || '', tim));
   }, [nguon, tim, cotHien]);
+  const coLenMes = nguon.some((r) => r._lenMesChu);
   const coCotThoiGian = laLichSu || coThoiGian;
 
   // Thân bảng dựng theo `ds` (không theo mỗi lần trang vẽ lại) — modal mở trên màn hàng nghìn dòng vẫn nhẹ.
-  const thanBang = useMemo(() => ds.map((r, i) => (
+  const thanBang = useMemo(() => ds.slice(0, TOI_DA_VE).map((r, i) => (
     <tr key={r.id || r.tem_id || r.lenh_id || r.dot_vai_id || i}
       className={`border-t border-line align-top ${L.nen}`}>
       <td className="px-2 py-1.5 tabular-nums text-ink-soft">{i + 1}</td>
@@ -218,6 +226,7 @@ export default function NghenListModal({
           {oGiaTri(r, c) || <span className="text-ink-soft">—</span>}
         </td>
       ))}
+      {coLenMes && <td className="whitespace-nowrap px-2 py-1.5 text-xs">{r._lenMesChu || '—'}</td>}
       {laLichSu && (
         <>
           <td className="whitespace-nowrap px-2 py-1.5 text-xs">{r._batDauChu}</td>
@@ -259,8 +268,9 @@ export default function NghenListModal({
         </td>
       )}
     </tr>
-  )), [ds, cotHien, laLichSu, coThoiGian, laCanhBao, coLyDo, chiXem, L.nen]);
+  )), [ds, cotHien, laLichSu, coLenMes, coThoiGian, laCanhBao, coLyDo, chiXem, L.nen]);
 
+  const cotExcelLenMes = coLenMes ? [{ header: 'Giờ lên MES', width: 18, value: (r) => r._lenMesChu }] : [];
   const doXuat = async () => {
     setXuat(true);
     try {
@@ -277,6 +287,7 @@ export default function NghenListModal({
               header: c.header, type: c.kieu === 'ngay' ? 'date' : undefined,
               value: (r) => (c.kieu === 'ngay' ? r[c.key] : oGiaTri(r, c)),
             })),
+            ...cotExcelLenMes,
             { header: 'Nghẽn từ', width: 18, value: (r) => (r._batDau ? fmtDateTime(r._batDau) : '') },
             { header: 'SLA (phút)', num: true, value: (r) => r._sla || null },
             { header: 'Nghẽn bao lâu (phút)', num: true, value: (r) => r._qua, red: () => true },
@@ -303,6 +314,7 @@ export default function NghenListModal({
               type: c.kieu === 'ngay' ? 'date' : undefined,
               value: (r) => (c.kieu === 'ngay' ? r[c.key] : oGiaTri(r, c)),
             })),
+          ...cotExcelLenMes,
           ...(coThoiGian ? [
             { header: 'Đã ở (phút)', num: true, value: (r) => r._phut },
             { header: 'SLA (phút)', num: true, value: (r) => r._sla || null },
@@ -349,6 +361,9 @@ export default function NghenListModal({
                 {laLichSu ? `${ds.length} mục đã xác nhận` : `${ds.length} mục đang ${L.ten}`}
               </Badge>
               {laLichSu && taiLs && <span className="text-xs text-ink-soft">Đang tải…</span>}
+              {laLichSu && biCat && !taiLs && (
+                <span className="text-xs font-medium text-danger">Quá nhiều dòng, chỉ lấy {fmtNum(lichSu.length)} dòng mới nhất. Chọn khoảng ngày ngắn hơn để đủ.</span>
+              )}
               {tim.trim() && nguon.length !== ds.length && (
                 <span className="text-xs text-ink-soft">({nguon.length} tổng, đang tìm)</span>
               )}
@@ -384,6 +399,7 @@ export default function NghenListModal({
                     <th key={c.key || c.header}
                       className={`whitespace-nowrap px-2 py-2 ${canhPhai(c)} text-xs font-semibold text-ink-soft`}>{c.header}</th>
                   ))}
+                  {coLenMes && <th className="whitespace-nowrap px-2 py-2 text-left text-xs font-semibold text-ink-soft">Giờ lên MES</th>}
                   {laLichSu && (
                     <>
                       <th className="whitespace-nowrap px-2 py-2 text-left text-xs font-semibold text-ink-soft">Nghẽn từ</th>
@@ -405,9 +421,17 @@ export default function NghenListModal({
               </thead>
               <tbody>
                 {thanBang}
+                {ds.length > TOI_DA_VE && (
+                  <tr>
+                    <td colSpan={cotHien.length + 1 + (coLenMes ? 1 : 0) + (coCotThoiGian ? 4 : 0) + (coLyDo ? 1 : 0)}
+                      className="border-t border-line px-3 py-3 text-center text-sm text-ink-soft">
+                      Đang hiện {fmtNum(TOI_DA_VE)} dòng đầu trong {fmtNum(ds.length)} dòng. Bấm Excel để lấy đủ, hoặc dùng ô tìm.
+                    </td>
+                  </tr>
+                )}
                 {!ds.length && (
                   <tr>
-                    <td colSpan={cotHien.length + 1 + (coCotThoiGian ? (laCanhBao ? 3 : 4) : 0) + (coLyDo ? 1 : 0)}
+                    <td colSpan={cotHien.length + 1 + (coLenMes ? 1 : 0) + (coCotThoiGian ? (laCanhBao ? 3 : 4) : 0) + (coLyDo ? 1 : 0)}
                       className="px-3 py-10 text-center text-sm text-ink-soft">
                       {laLichSu
                         ? (taiLs ? 'Đang tải…' : nguon.length ? 'Không có mục nào khớp từ khóa tìm.' : 'Không có mục nghẽn nào được xác nhận trong ngày đã chọn.')

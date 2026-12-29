@@ -128,20 +128,26 @@ export default function DonePanel({
   const [tuNgay, denNgay] = denHieuLuc && denHieuLuc < date ? [denHieuLuc, date] : [date, denHieuLuc];
   const nhieuNgay = !!denNgay || moiNgay;
 
+  // Số thứ tự lần tải: đổi "Từ" rồi "Đến" liền tay ⇒ 2 lần gọi chồng nhau, chỉ nhận kết quả của lần CUỐI.
+  const lanTai = useRef(0);
   const load = useCallback(async () => {
     if (!open || !fetcherRef.current) return;
-    if (!tuNgay && !qServer) { setRows([]); return; }
+    lanTai.current += 1;
+    const lan = lanTai.current;
+    if (!tuNgay && !qServer) { setRows([]); setLoading(false); return; }
     setLoading(true);
     try {
       const res = qServer ? await fetcherRef.current('', qServer)
         : denNgay ? await fetcherRef.current(tuNgay, undefined, denNgay) : await fetcherRef.current(tuNgay);
+      if (lan !== lanTai.current) return;
       setRows((res.data || []).map((r, i) => ({ ...r, _k: i })));
       setChon(new Set()); // dữ liệu đổi → bỏ tích cũ (đừng in theo lựa chọn của danh sách trước)
     } catch (e) {
+      if (lan !== lanTai.current) return;
       show(e.message || 'Lỗi tải danh sách', 'error');
       setRows([]);
     } finally {
-      setLoading(false);
+      if (lan === lanTai.current) setLoading(false);
     }
   }, [open, tuNgay, denNgay, qServer, show]);
 

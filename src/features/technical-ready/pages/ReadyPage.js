@@ -743,7 +743,7 @@ export default function ReadyPage() {
       />
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
         title="Phần in đã hoàn tất kỹ thuật (3 mục)" maHeader="Phần in"
-        fetcher={(date) => readyDone(date, 'tech')} showPhuongAnIn showGioLenMes />
+        khoangNgay fetcher={(date, _q, den) => readyDone(date, 'tech', den)} showPhuongAnIn showGioLenMes />
 
       <TraVeListModal open={traVeOpen} onClose={() => setTraVeOpen(false)}
         tenMan="Chuẩn bị kỹ thuật — READY" loais={TRA_VE_THEO_MAN.KT_READY} tenFile="tra-ve-ready" />

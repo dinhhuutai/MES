@@ -46,7 +46,8 @@ export const confirmReadyQcBatch = (items) =>
 // Lịch sử theo ngày. scope: 'tech' | 'qc'.
 export const readyHistory = (date, scope, q) => client.get('/ready/history', { params: { date, scope, q } });
 // Danh sách phần in đã hoàn thành checkpoint READY theo ngày. scope: 'tech' | 'qc'.
-export const readyDone = (date, scope) => client.get('/ready/done', { params: { date, scope } });
+// `den` = ngày cuối khi xem khoảng ngày (≤ 62 ngày).
+export const readyDone = (date, scope, den) => client.get('/ready/done', { params: { date, scope, den } });
 
 // ── Ghi chú phần in + phần in BẤT THƯỜNG (mig 103, 24/09/2026) ──
 export const getGhiChuPhanIn = (phanInId) => client.get(`/ready/${phanInId}/ghi-chu`);

@@ -28,7 +28,12 @@ const THU_TU = ['GIO_HANH_CHANH', 'SLA_LEAD_TIME', 'QC_READY_THEO_GIO', 'READY_T
 const MOC_HC = [['RELEASE_1', 'Release 1'], ['PLL', 'Phân loại lỗi'], ['SUA', 'Sửa'], ['OQC', 'OQC'],
   ['TICH_GIAO', 'Hàng vào kho (tích tem giao)'], ['FINISH', 'Giao hàng'], ['CHOT_FINISH', 'Chốt Finish (finish → DONE)']];
 const THU = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-const LEAD_TIME = [['ready_tong_phut', 'READY Kỹ thuật — TỔNG giờ chuẩn bị Film + Khuôn + Mực'], ['film_moi_phut', 'READY — Film mới'], ['muc_may_phut', 'READY — Mực PA Máy (hoặc chưa có PA)'],
+// 6 mức TỔNG GIỜ READY Kỹ thuật (BE `slaTheoGio` (8d)) + mốc phân biệt khuôn cũ / mới. `ready_tong_phut` = 0 ⇒ về luật cũ.
+const READY_TONG = [['ready_tong_phut', 'READY — Film cũ + khuôn cũ · Bàn/RB'], ['ready_cu_may_phut', 'READY — Film cũ + khuôn cũ · Máy'],
+  ['ready_khuon_moi_ban_phut', 'READY — Film cũ + khuôn mới · Bàn/RB'], ['ready_khuon_moi_may_phut', 'READY — Film cũ + khuôn mới · Máy'],
+  ['ready_film_moi_ban_phut', 'READY — Film mới · Bàn/RB'], ['ready_film_moi_may_phut', 'READY — Film mới · Máy'],
+  ['khuon_cu_phut', 'READY — Khuôn xác nhận trong … là khuôn cũ']];
+const LEAD_TIME = [...READY_TONG, ['film_moi_phut', 'READY — Film mới (hạn riêng của mục Film)'], ['muc_may_phut', 'READY — Mực PA Máy (hoặc chưa có PA)'],
   ['muc_ban_phut', 'READY — Mực PA Bàn / Robot / Ép / Logo'], ['cap_nhat_sx_phut', 'Sản xuất — in tem đầu sau Xác nhận chạy'],
   ['dong_dot_sx_phut', 'Sản xuất — Chạy hoàn tất sau tem cuối'], ['pll_phut', 'Phân loại lỗi (giờ HC, từ KCS)'],
   ['tich_giao_phut', 'Hàng vào kho — tích tem giao (giờ HC, từ OQC)'], ['chot_finish_phut', 'Chốt Finish — finish → DONE (giờ HC)']];
@@ -85,8 +90,12 @@ function ghiChu(it, duPhong, coHamHc = true) {
     if (!coHamHc) dong.push('⚠ Chưa chạy migration 144 (hàm han_hc) ⇒ luật CHƯA có hiệu lực, mọi nơi vẫn đếm giờ đồng hồ.');
   } else if (it.ma === 'SLA_LEAD_TIME') {
     const tong = Number(g.ready_tong_phut) > 0;
-    if (tong) dong.push(`READY Kỹ thuật: tổng ${thoiLuong(g.ready_tong_phut)} cho cả Film + Khuôn + Mực, tính từ lúc đợt lên READY — không xét hạn giao, không tính hạn riêng từng mục.`);
-    LEAD_TIME.filter(([k]) => k !== 'ready_tong_phut' && !(tong && k.startsWith('muc_'))).forEach(([k, ten]) => dong.push(`${ten}${tong && k === 'film_moi_phut' ? ' (nhãn Phim mới · trễ)' : ''}: ${thoiLuong(g[k])}.`));
+    if (tong) {
+      dong.push(`READY Kỹ thuật, tổng giờ từ lúc đợt lên READY (Bàn/RB · Máy): film cũ + khuôn cũ ${thoiLuong(g.ready_tong_phut)} · ${thoiLuong(g.ready_cu_may_phut)}; film cũ + khuôn mới ${thoiLuong(g.ready_khuon_moi_ban_phut)} · ${thoiLuong(g.ready_khuon_moi_may_phut)}; film mới ${thoiLuong(g.ready_film_moi_ban_phut)} · ${thoiLuong(g.ready_film_moi_may_phut)}.`);
+      dong.push(`Film xác nhận trong 1 giờ là film cũ, khuôn xác nhận trong ${thoiLuong(g.khuon_cu_phut)} là khuôn cũ; muộn hơn là mới. Khách II/AD, Ép/Logo tính mức film cũ + khuôn cũ.`);
+      dong.push('READY ngưng đếm từ 16:00 thứ 7 tới 07:30 thứ 2.');
+    }
+    LEAD_TIME.filter(([k]) => !READY_TONG.some((x) => x[0] === k) && !(tong && k.startsWith('muc_'))).forEach(([k, ten]) => dong.push(`${ten}${tong && k === 'film_moi_phut' ? ' (nhãn Phim mới · trễ)' : ''}: ${thoiLuong(g[k])}.`));
     if (!tong) dong.push('READY: tổng giờ = 0 ⇒ đếm riêng từng mục, song song luật theo hạn giao / giờ lên MES — lấy hạn sớm hơn. Khuôn · HSKT dùng SLA checklist.');
   }
   return dong;

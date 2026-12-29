@@ -663,7 +663,7 @@ export default function ReadyQcPage() {
       />
       <DonePanel open={doneOpen} onClose={() => setDoneOpen(false)}
         title="Phần in đã QC (READY hoàn thành)" maHeader="Phần in"
-        fetcher={(date) => readyDone(date, 'qc')} showLoaiDotVai showPhuongAnIn />
+        khoangNgay fetcher={(date, _q, den) => readyDone(date, 'qc', den)} showLoaiDotVai showPhuongAnIn />
 
       <TraVeListModal open={traVeOpen} onClose={() => setTraVeOpen(false)}
         tenMan="QC chuẩn bị kỹ thuật" loais={TRA_VE_THEO_MAN.CL_QC_READY} tenFile="tra-ve-qc-ready" />
