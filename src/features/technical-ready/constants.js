@@ -37,6 +37,13 @@ export const filmHien = (x) => khuonRequired(x) && !tachDong(x).ep;
 //   công tắc tổng Cài đặt tính năng). Chuỗi tên khách (luật cũ) ⇒ không.
 export const hsktRequired = (x) => !!(x && typeof x === 'object' && x.kt_hskt);
 
+// Dòng CÒN PHẢI xác nhận mục `ma` không = công đoạn cần mục đó VÀ chưa xác nhận. Nguồn duy nhất cho "Xác nhận hàng loạt" + hỏi
+//   lý do nghẽn (29/12/2026): mục đã xác nhận / không cần thì không hiện lại, không bị ghi thêm lượt nghẽn.
+const CAN_MUC = {
+  FILM: [filmHien, 'film_done'], KHUON: [khuonRequired, 'khuon_done'], MUC: [mucRequired, 'muc_done'], HSKT: [hsktRequired, 'hskt_done'],
+};
+export const conMuc = (r, ma) => !!CAN_MUC[ma] && CAN_MUC[ma][0](r) && !r[CAN_MUC[ma][1]];
+
 // Số mục kỹ thuật PHẢI BẤM (dựng nhãn "x/N") — Film tính riêng (16/12/2026).
 export const soMucKtCan = (x) => (khuonRequired(x) ? 1 : 0) + (filmHien(x) ? 1 : 0) + (mucRequired(x) ? 1 : 0)
   + (hsktRequired(x) ? 1 : 0);

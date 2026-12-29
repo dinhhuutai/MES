@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Modal from './Modal';
 import Button from './Button';
@@ -104,7 +104,7 @@ const dongTrong = () => { demId += 1; return { id: `d${demId}`, ma: '', tt: 'TRO
 //   các ô đó. Kết quả kiểm tra (`dgOk` · `dgChu` · `dgVang`) do modal tính theo CẢ tem, truyền dạng giá trị đơn để `memo`
 //   không vẽ lại mọi dòng.
 const DongTichTem = memo(function DongTichTem({
-  d, i, truong, dangLuu, coNutBo, h, dau = true, soDong = 1, dgOk, dgChu, dgVang, coSoDa = false,
+  d, i, truong, dangLuu, coNutBo, h, dau = true, soDong = 1, dgOk, dgChu, dgVang, coSoDa = false, viTriConLai = -1,
 }) {
   const r = d.row || {};
   const ok = d.tt === 'OK';
@@ -113,6 +113,13 @@ const DongTichTem = memo(function DongTichTem({
   const nen = dau && soDong > 1 ? 'align-top' : '';
   const dem = soDong > 1 ? 'pt-3' : '';
   const kich = [r.kich_vai, r.kich_phim].filter(Boolean).join(' / ');
+  // Cột "Còn lại" (prop `conLaiSau`): phần của tem ở lại màn sau lượt này — đổi theo số đang gõ; âm = nhập vượt (đỏ).
+  const conLai = ok && viTriConLai >= 0 ? Number(H.conLaiSau(r, d.f)) || 0 : 0;
+  const oConLai = viTriConLai >= 0 ? (
+    <td className={`px-1.5 py-1 text-right font-semibold tabular-nums ${conLai < 0 ? 'text-danger' : conLai > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-ink-soft'}`}>
+      {ok ? fmtNum(conLai) : ''}
+    </td>
+  ) : null;
   return (
     <tr className={`${dau ? 'border-t border-line/70' : 'border-t border-dashed border-line/50'} align-middle ${d.kq ? 'bg-danger/5' : ''}`}>
       <td className="px-1 py-1 text-right tabular-nums text-ink-soft">{i + 1}</td>
@@ -146,13 +153,18 @@ const DongTichTem = memo(function DongTichTem({
           <td {...gop} className={`${CHI_MAN_RONG} px-1.5 py-1 ${nen} ${dem}`}>{r.kich_vai || ''}</td>
           <td {...gop} className={`${CHI_MAN_RONG} px-1.5 py-1 ${nen} ${dem}`}>{r.kich_phim || ''}</td>
           {coSoDa && (
-            <td {...gop} className={`px-1.5 py-1 text-right tabular-nums text-ink-soft ${nen} ${dem}`}>{ok ? fmtNum(H.soDa(r)) : ''}</td>
+            <td {...gop} className={`px-1.5 py-1 text-right tabular-nums text-ink-soft ${nen} ${dem}`}>
+              {ok ? fmtNum(H.soDa(r)) : ''}
+              {ok && H.ghiSoDa && H.ghiSoDa(r) && <div className="text-[11px] leading-tight">{H.ghiSoDa(r)}</div>}
+            </td>
           )}
           <td {...gop} className={`px-1.5 py-1 text-right font-semibold tabular-nums text-primary ${nen} ${dem}`}>{ok ? fmtNum(H.soCan(r)) : ''}</td>
         </>
       )}
-      {truong.map((t) => (
-        <td key={t.k} className="px-1 py-1">
+      {truong.map((t, iT) => (
+        <Fragment key={t.k}>
+        {iT === viTriConLai && oConLai}
+        <td className="px-1 py-1">
           {ok && t.kieu === 'chon' && (
             // ⚠ Ô chọn: Enter khi danh sách đang mở do Combobox xử lý (chọn mục, chặn nổi bọt) ⇒ `onChange` tự sang ô kế;
             //   danh sách đóng thì Enter nổi lên đây ⇒ sang ô kế. ↑↓ để Combobox dùng.
@@ -182,7 +194,9 @@ const DongTichTem = memo(function DongTichTem({
               onKeyDown={(e) => h.current.phim(e, d, t.k)} />
           )}
         </td>
+        </Fragment>
       ))}
+      {viTriConLai >= truong.length && oConLai}
       {dau && (
         <td {...gop} className={`min-w-[100px] break-words px-1.5 py-1 text-xs leading-snug ${nen} ${dem}`}>
           {d.kq ? <span className="text-danger">✗ {d.kq}</span>
@@ -206,11 +220,16 @@ export default function TichTemNhapModal({
   open, onClose, title, nhanXacNhan, show,
   traMa, khoaDong, maHien, soCan, nhanSoCan, truong, formMoi, danhGia, luu,
   truocXacNhan, onXong, phuTro, moTruoc, sauKhiLuu, iconXacNhan = 'check-circle', nhom, hangDoi, luuLo,
-  soDa, nhanSoDa, luuTam, thuLaiMatMang = false,
+  soDa, nhanSoDa, ghiSoDa, conLaiSau, nhanConLai, luuTam, thuLaiMatMang = false,
 }) {
   // `soDa` / `nhanSoDa` (tùy chọn, 26/11/2026 — KCS: "thêm cột Đã kiểm bên trái Còn kiểm"): cột số ĐÃ LÀM của tem, đứng ngay
-  //   trước cột `nhanSoCan`. Không truyền ⇒ không có cột (Phân loại lỗi / Nhận sửa / Sửa như cũ).
+  //   trước cột `nhanSoCan`. Không truyền ⇒ không có cột (Phân loại lỗi / Nhận sửa). `ghiSoDa(row)` = chữ nhỏ dưới số đó.
   const coSoDa = typeof soDa === 'function';
+  // `conLaiSau(row, f)` / `nhanConLai` (tùy chọn, 29/12/2026 — Sửa): cột "Còn lại" = số ở lại màn sau lượt này, đứng ngay sau
+  //   các ô số (trước cột người). Chỉ dùng cho bảng 1 tem 1 dòng (không `nhom`).
+  const iNguoi = truong.findIndex((t) => t.kieu === 'nguoi');
+  const viTriConLai = typeof conLaiSau === 'function' && !nhom ? (iNguoi >= 0 ? iNguoi : truong.length) : -1;
+  const thConLai = <th className="px-1.5 py-2 text-right">{nhanConLai || 'Còn lại'}</th>;
   const [dong, setDong] = useState(() => [dongTrong()]);
   const [dangLuu, setDangLuu] = useState(false);
   const [tienDo, setTienDo] = useState('');
@@ -463,7 +482,7 @@ export default function TichTemNhapModal({
   // Hàm cho từng dòng (`DongTichTem`) — 1 ref ổn định, nội dung cập nhật mỗi lần vẽ (các hàm đọc `dongRef` nên không cũ).
   const h = useRef({});
   h.current = {
-    sua, setF, doiMa, phim, oKe, henSangKe, muiTenNguoi, boDong, soCan, soDa, maHien,
+    sua, setF, doiMa, phim, oKe, henSangKe, muiTenNguoi, boDong, soCan, soDa, ghiSoDa, conLaiSau, maHien,
     datRef: (k, el) => { refs.current[k] = el; },
   };
 
@@ -784,9 +803,13 @@ export default function TichTemNhapModal({
                   <th className={`${CHI_MAN_RONG} px-1.5 py-2`}>Kích film</th>
                   {coSoDa && <th className="px-1.5 py-2 text-right">{nhanSoDa || 'Đã làm'}</th>}
                   <th className="px-1.5 py-2 text-right">{nhanSoCan}</th>
-                  {truong.map((t) => (
-                    <th key={t.k} className="px-1.5 py-2" style={t.minW ? { minWidth: t.minW } : { width: 72 }}>{t.label}</th>
+                  {truong.map((t, iT) => (
+                    <Fragment key={t.k}>
+                      {iT === viTriConLai && thConLai}
+                      <th className="px-1.5 py-2" style={t.minW ? { minWidth: t.minW } : { width: 72 }}>{t.label}</th>
+                    </Fragment>
                   ))}
+                  {viTriConLai >= truong.length && thConLai}
                   <th className="px-1.5 py-2">Kiểm tra</th>
                   <th className="w-7 px-1 py-2" />
                 </tr>
@@ -798,7 +821,8 @@ export default function TichTemNhapModal({
                     <DongTichTem key={d.id} d={d} i={i} truong={truong} dangLuu={dangLuu} h={h}
                       coNutBo={!!(d.tt === 'OK' || d.ma || dong.length > 1)}
                       dau={vt ? vt.dau : true} soDong={vt ? vt.so : 1}
-                      dgOk={!!vt?.dg?.ok} dgChu={vt?.dg?.chu || ''} dgVang={!!vt?.dg?.motPhan} coSoDa={coSoDa} />
+                      dgOk={!!vt?.dg?.ok} dgChu={vt?.dg?.chu || ''} dgVang={!!vt?.dg?.motPhan} coSoDa={coSoDa}
+                      viTriConLai={viTriConLai} />
                   );
                 })}
               </tbody>

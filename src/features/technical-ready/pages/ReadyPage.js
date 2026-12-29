@@ -43,7 +43,7 @@ import { PHUONG_AN_IN } from '../../../components/common/PhuongAnInBadge';
 import { fmtDateTime, fmtDate, fmtNum } from '../../../utils/format';
 import { PhimCuMoiBadge } from '../components/PhimCuMoi';
 import slDongReady from '../utils/slDongReady';
-import { khuonRequired, filmHien, mucRequired, hsktRequired, NHAN_KT_YC } from '../constants';
+import { khuonRequired, filmHien, mucRequired, hsktRequired, conMuc, NHAN_KT_YC } from '../constants';
 import exportReadyExcel from '../utils/exportReadyExcel';
 import useLyDoNghen from '../../../hooks/useLyDoNghen';
 import { trangThaiSla } from '../../../utils/nghen';
@@ -317,7 +317,13 @@ export default function ReadyPage() {
     return scanDs.filter((x) => ids.has(x.id) && coDotNhanFile(x));
   };
 
-  const openBulk = () => setBulk({ ma: permItems[0]?.ma || '' });
+  // ⚠⚠ XÁC NHẬN HÀNG LOẠT CHỈ DÒNG CÒN CHƯA XÁC NHẬN MỤC ĐÓ (29/12/2026, người dùng: "xác nhận rồi thì không cho hiện lên để xác
+  //   nhận nữa"). Bản cũ đưa cả dòng đã xác nhận vào lượt: BE bỏ qua nên giờ xác nhận không đổi, nhưng hộp LÝ DO NGHẼN vẫn ghi
+  //   thêm 1 lượt "đã xác nhận" cho chúng mỗi lần bấm ⇒ Danh sách nghẽn ra hàng nghìn lượt lặp với giờ mới.
+  //   Ô tích của dòng đã xác nhận vẫn dùng được cho menu chuột phải (nhận file · chờ ký tên).
+  const chonCan = chonXem.filter((r) => permItems.some((it) => conMuc(r, it.ma)));
+  const bulkRows = bulk ? chonXem.filter((r) => conMuc(r, bulk.ma)) : [];
+  const openBulk = () => setBulk({ ma: (permItems.find((it) => chonXem.some((r) => conMuc(r, it.ma))) || permItems[0])?.ma || '' });
 
   // Xuất Excel ĐÚNG danh sách đang lọc trên màn (viewRows) — kèm người + giờ xác nhận từng mục.
   const [exporting, setExporting] = useState(false);
@@ -331,10 +337,10 @@ export default function ReadyPage() {
 
   const doBulk = async () => {
     // Mục đang NGHẼN (quá SLA) ⇒ bắt nhập lý do trước khi xác nhận (mig 106).
-    if (!(await hoiLyDoNghen(chonXem))) return;
+    const chon = bulkRows;
+    if (!chon.length || !(await hoiLyDoNghen(chon))) return;
     setBulkSaving(true);
     try {
-      const chon = chonXem;
       // ⚠⚠ DÒNG NÀO CÓ `dot_vai_ids` THÌ XÁC NHẬN THEO ĐỢT — kể cả khi phần in chỉ còn 1 đợt chờ
       //   (bỏ điều kiện `tach_theo_loai` cũ). Lý do: phần in đã Ready từ đợt trước thì dòng TỔNG đang
       //   DAT, đi đường "mức phần in" sẽ ăn 409 "Mục đã được xác nhận" và đợt MỚI không xác nhận được
@@ -462,7 +468,10 @@ export default function ReadyPage() {
             onClick={() => { if (search) setSearch(''); else refresh(); setScanOpen(true); }}>Quét / tích mã</Button>
         )}
         {permItems.length > 0 && chonXem.length > 0 && (
-          <Button onClick={openBulk}>Xác nhận hàng loạt ({chonXem.length})</Button>
+          <Button onClick={openBulk} disabled={!chonCan.length}
+            title={chonCan.length ? undefined : 'Các dòng đang tích đã xác nhận hết mục của bạn'}>
+            Xác nhận hàng loạt ({chonCan.length})
+          </Button>
         )}
         <TraVeFilter checked={onlyReturned} onChecked={setOnlyReturned}
           range={traVeRange} onRange={setTraVeRange} label="Chỉ hiện phần bị trả về" />
@@ -564,12 +573,12 @@ export default function ReadyPage() {
       <Modal
         open={!!bulk}
         onClose={() => setBulk(null)}
-        title={`Xác nhận hàng loạt — ${chonXem.length} dòng`}
+        title={`Xác nhận hàng loạt — ${bulkRows.length} dòng`}
         size="sm"
         footer={
           <>
             <Button chiXemOk variant="ghost" onClick={() => setBulk(null)}>Hủy</Button>
-            <Button onClick={doBulk} loading={bulkSaving} disabled={!bulk?.ma}>
+            <Button onClick={doBulk} loading={bulkSaving} disabled={!bulk?.ma || !bulkRows.length}>
               Xác nhận
             </Button>
           </>
@@ -577,15 +586,16 @@ export default function ReadyPage() {
       >
         <Field label="Mục cần xác nhận" required>
           <Select value={bulk?.ma || ''} onChange={(e) => setBulk({ ma: e.target.value })}>
-            {permItems.map((it) => <option key={it.ma} value={it.ma}>{it.label}</option>)}
+            {permItems.map((it) => <option key={it.ma} value={it.ma}>{it.label} ({chonXem.filter((r) => conMuc(r, it.ma)).length})</option>)}
           </Select>
         </Field>
         <p className="text-xs text-ink-soft">
-          Áp cho {chonXem.length} dòng đã chọn — chỉ cần xác nhận (không chọn mới/cũ/gia công). Phần in đã xác nhận mục này (hoặc đã QC) sẽ được bỏ qua.
+          {bulkRows.length ? <>Áp cho {bulkRows.length} dòng <b>chưa xác nhận</b> {labelOf(bulk?.ma)}.</> : <>Không còn dòng nào cần xác nhận {labelOf(bulk?.ma)}.</>}
+          {chonXem.length > bulkRows.length && ` Bỏ qua ${chonXem.length - bulkRows.length} dòng đã xác nhận hoặc không cần mục này.`}
         </p>
         {/* Liệt kê đúng các dòng sẽ xác nhận — người bấm nhìn thấy trước khi xác nhận (21/12/2026). */}
         <div className="mt-2 max-h-48 overflow-auto rounded-control border border-line bg-surface-muted/40 px-2 py-1 text-xs">
-          {chonXem.map((r) => (
+          {bulkRows.map((r) => (
             <div key={r._key} className="flex justify-between gap-2 border-b border-line/50 py-0.5 last:border-0">
               <span className="font-medium text-ink">{r.ma_phan}</span>
               <span className="truncate text-ink-soft">{[r.ten_khach_hang, r.nha_gia_cong].filter(Boolean).join(' · ')}</span>
@@ -703,7 +713,8 @@ export default function ReadyPage() {
         onScanAction={async (r) => {
           const items = [...scanSel];
           if (items.length === 0) throw new Error('Chọn mục cần xác nhận');
-          if (!(await hoiLyDoNghen(rows.filter((x) => x.id === r.id)))) throw new Error('Chưa nhập lý do nghẽn — chưa xác nhận');
+          // Chỉ hỏi lý do nghẽn cho dòng CÒN mục chưa xác nhận — quét lại phần in đã xong thì BE báo "đã xác nhận đủ".
+          if (!(await hoiLyDoNghen(rows.filter((x) => x.id === r.id && items.some((ma) => conMuc(x, ma)))))) throw new Error('Chưa nhập lý do nghẽn — chưa xác nhận');
           const st = scanItemsRef.current[r.id] || (scanItemsRef.current[r.id] = []);
           // ⚠⚠⚠ QUÉT 1 LẦN = XÁC NHẬN **MỌI ĐỢT VẢI ĐANG CHỜ** của phần in đó (người dùng chốt
           //   16/09/2026). Máy quét chỉ đọc được code phần / mã vạch phần in — KHÔNG nói được là đợt

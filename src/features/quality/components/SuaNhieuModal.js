@@ -11,11 +11,20 @@ import { fmtNum } from '../../../utils/format';
 //   Luật GƯƠNG BE `recordSua`: 0 < đạt + hủy + hủy thẳng ≤ cần sửa (nhỏ hơn = xử lý từng phần, phần còn lại ở lại màn Sửa).
 //   In tem 17 vẫn ở sidebar "Đã hoàn thành" như lượt sửa lẻ.
 const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+const tongNhap = (f) => n(f.soLuongSuaDat) + n(f.soLuongSuaHuy) + n(f.soLuongHuyThang);
+// ĐÃ SỬA / CÒN LẠI (29/12/2026, người dùng: "sửa cũng giao trước — tích lên thể hiện số đã giao trước, giống bên kiểm phẩm"):
+//   · Đã sửa = sổ cái tem (sửa đạt + hủy các lượt trước; lượt đã hủy xác nhận đã đảo khỏi sổ). Phần đạt = đã giao trước đi
+//     OQC, mỗi lượt 1 tem 17. Có hủy ⇒ ghi rõ đạt / hủy.
+//   · Còn lại = cần sửa − số đang nhập (âm = nhập vượt).
+export const slDaSua = (r) => (Number(r?.sl_sua_dat) || 0) + (Number(r?.sl_sua_huy) || 0);
+export const ghiDaSua = (r) => (Number(r?.sl_sua_huy) > 0
+  ? `đạt ${fmtNum(Number(r.sl_sua_dat) || 0)} · hủy ${fmtNum(r.sl_sua_huy)}` : '');
+export const conLaiSua = (r, f) => (Number(r?.con_sua) || 0) - tongNhap(f || {});
 export function danhGiaSua(canSua, f) {
-  const tong = n(f.soLuongSuaDat) + n(f.soLuongSuaHuy) + n(f.soLuongHuyThang);
+  const tong = tongNhap(f);
   if (tong <= 0) return { ok: false, chu: 'Nhập số lượng' };
   if (tong > canSua) return { ok: false, chu: `Vượt ${fmtNum(tong - canSua)} (cần sửa ${fmtNum(canSua)})` };
-  if (tong < canSua) return { ok: true, motPhan: true, chu: `Xử lý một phần · còn ${fmtNum(canSua - tong)} chờ sửa` };
+  if (tong < canSua) return { ok: true, motPhan: true, chu: `Sửa một phần ${fmtNum(tong)} · còn ${fmtNum(canSua - tong)} ở lại Sửa${n(f.soLuongSuaDat) > 0 ? ` · ${fmtNum(n(f.soLuongSuaDat))} đạt giao trước (tem 17)` : ''}` };
   return { ok: true, chu: 'Xử lý hết' };
 }
 
@@ -94,8 +103,10 @@ export default function SuaNhieuModal({ open, rows, onClose, onXong, truocXacNha
                 <th className="px-2 py-2">Tem</th>
                 <th className="px-2 py-2">Đơn hàng · Mã hàng · Code phần</th>
                 <th className="px-2 py-2">Màu · Kích vải · Kích phim</th>
+                <th className="px-2 py-2 text-right">Đã sửa</th>
                 <th className="px-2 py-2 text-right">Cần sửa</th>
                 {O_SO.map(([, l]) => <th key={l} className="w-24 px-2 py-2">{l}</th>)}
+                <th className="px-2 py-2 text-right">Còn lại</th>
                 <th className="px-2 py-2">Kiểm tra</th>
               </tr>
             </thead>
@@ -116,6 +127,10 @@ export default function SuaNhieuModal({ open, rows, onClose, onXong, truocXacNha
                       <div className="text-ink">{r.mau_vai || '—'}</div>
                       <div className="text-xs text-ink-soft">{[r.kich_vai, r.kich_phim].filter(Boolean).join(' · ')}</div>
                     </td>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-ink-soft">
+                      {fmtNum(slDaSua(r))}
+                      {ghiDaSua(r) && <div className="text-[11px] leading-tight">{ghiDaSua(r)}</div>}
+                    </td>
                     <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-amber-600">{fmtNum(r.con_sua)}</td>
                     {O_SO.map(([k]) => (
                       <td key={k} className="px-1 py-1">
@@ -124,6 +139,7 @@ export default function SuaNhieuModal({ open, rows, onClose, onXong, truocXacNha
                           className="h-9 w-full rounded-input border border-line bg-surface px-2 text-right text-sm tabular-nums focus:border-primary focus:outline-none disabled:opacity-50" />
                       </td>
                     ))}
+                    <td className={`px-2 py-1.5 text-right font-semibold tabular-nums ${conLaiSua(r, f) < 0 ? 'text-danger' : 'text-ink'}`}>{fmtNum(conLaiSua(r, f))}</td>
                     <td className="px-2 py-1.5 text-xs">
                       {kq ? <span className={kq.ok ? 'text-success' : 'text-danger'}>{kq.ok ? '✓ ' : '✗ '}{kq.chu}</span>
                         : <span className={dg.ok ? (dg.motPhan ? 'text-amber-700 dark:text-amber-400' : 'text-success') : 'text-danger'}>{dg.chu}</span>}

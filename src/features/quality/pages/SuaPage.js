@@ -42,7 +42,7 @@ import { printSuaOqcTem, moSanCuaSoIn, dongCuaSoIn } from '../../production/util
 import exportCheckpointExcel, { cotTemChung, moTaBoLoc } from '../../../utils/exportCheckpointExcel';
 import { fmtNum, timTheoMaTem, temCode } from '../../../utils/format';
 import VuaQuet from '../../../components/common/VuaQuet';
-import SuaNhieuModal, { danhGiaSua, formMoi as formSuaMoi, O_SO as O_SO_SUA } from '../components/SuaNhieuModal';
+import SuaNhieuModal, { danhGiaSua, slDaSua, ghiDaSua, conLaiSua, formMoi as formSuaMoi, O_SO as O_SO_SUA } from '../components/SuaNhieuModal';
 import TichTemNhapModal from '../../../components/common/TichTemNhapModal';
 import useDsNguoi, { nhoTen, KHOA_NGUOI_SUA } from '../../../hooks/useDsNguoi';
 // Badge công đoạn của tem (phần in 2 công đoạn) dưới mã tem — 14/11/2026.
@@ -640,6 +640,7 @@ export default function SuaPage() {
         title="Tích tem — xác nhận sửa nhiều tem" nhanXacNhan="Xác nhận và in tem" iconXacNhan="printer" show={show}
         traMa={traTemSua} khoaDong={(r) => r.tem_id} maHien={(r) => ma16(r.ma_tem)}
         soCan={(r) => r.con_sua} nhanSoCan="Cần sửa" truong={truongTichTem} formMoi={formSuaMoi}
+        soDa={slDaSua} nhanSoDa="Đã sửa" ghiSoDa={ghiDaSua} conLaiSau={conLaiSua} nhanConLai="Còn lại"
         danhGia={(r, f) => {
           const dg = danhGiaSua(Number(r.con_sua) || 0, f);
           // Có sửa đạt ⇒ in tem 17 ⇒ phải có người sửa (tem in tên người sửa — như modal In tem ở "Đã hoàn thành").
@@ -648,7 +649,8 @@ export default function SuaPage() {
         }}
         luu={async (r, f) => {
           const ten = String(f.nguoiSua || '').trim();
-          const res = await recordSua(r.tem_id, { ...f, nguoiSua: ten, nguoiSuaId: idNguoiSua.get(ten) || null });
+          // `conSuaMongDoi` = số cần sửa LÚC QUÉT (như KCS): sửa từng phần mà mạng mất phản hồi rồi bấm lại ⇒ BE 409, không ghi đôi.
+          const res = await recordSua(r.tem_id, { ...f, nguoiSua: ten, nguoiSuaId: idNguoiSua.get(ten) || null, conSuaMongDoi: Number(r.con_sua) || 0 });
           nhoTen.dat(KHOA_NGUOI_SUA, ten);
           return res;
         }}
@@ -673,7 +675,8 @@ export default function SuaPage() {
         }
       >
         <div className="mb-3 rounded-control bg-surface-muted px-3 py-2 text-sm text-ink-soft">
-          {editing?.ma_lenh_san_xuat} · {editing?.phan_list} · <b className="text-amber-600">SL cần sửa {fmtNum(editing?.con_sua)}</b> (kế thừa từ KCS)
+          {editing?.ma_lenh_san_xuat} · {editing?.phan_list} · {slDaSua(editing) > 0 && <>Đã sửa <b className="text-ink">{fmtNum(slDaSua(editing))}</b>{ghiDaSua(editing) && ` (${ghiDaSua(editing)})`} · </>}
+          <b className="text-amber-600">SL cần sửa {fmtNum(editing?.con_sua)}</b> (kế thừa từ KCS)
         </div>
         {/* Lỗi OQC + lý do (03/12/2026 — OQC chọn lỗi khi trả về). */}
         <TomTatTraVe khung data={editing?.tra_ve || editing?.tra_ve_ly_do} tieuDe="Bị OQC trả về — sửa lại" />
