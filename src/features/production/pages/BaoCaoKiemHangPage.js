@@ -123,20 +123,23 @@ function OSo({ icon, nhan, giaTri, phu, tone = 'default' }) {
 }
 
 const TH = 'px-3 py-2 text-right font-medium whitespace-nowrap';
-const TD = 'px-3 py-2 text-right tabular-nums whitespace-nowrap';
+// Ô số in đậm, to, chữ đen (31/12/2026) — cả dòng chuyền con (dòng đó chữ xám).
+const TD = 'px-3 py-1.5 text-right text-base font-bold tabular-nums whitespace-nowrap';
+
+const TDD = `${TD} text-ink`;
 
 // 8 ô số của 1 dòng (dây chuyền / chuyền / tổng) — dùng chung cho 3 loại dòng.
 function OSoDong({ x }) {
   return (
     <>
-      <td className={TD}>{fmtNum(x.sl_kiem)}</td>
-      <td className={TD}>{fmtNum(x.sl_dat)}</td>
-      <td className={TD}>{pt(x.ty_le_dat)}</td>
-      <td className={TD}>{x.sl_sua ? fmtNum(x.sl_sua) : '-'}</td>
-      <td className={TD}>{pt(x.ty_le_sua)}</td>
-      <td className={TD}>{fmtNum(x.sl_huy)}</td>
-      <td className={TD}>{pt(x.ty_le_huy)}</td>
-      <td className={`${TD} font-semibold ${mauKhongDat(x.ty_le_khong_dat)}`}>{pt(x.ty_le_khong_dat)}</td>
+      <td className={TDD}>{fmtNum(x.sl_kiem)}</td>
+      <td className={TDD}>{fmtNum(x.sl_dat)}</td>
+      <td className={TDD}>{pt(x.ty_le_dat)}</td>
+      <td className={TDD}>{x.sl_sua ? fmtNum(x.sl_sua) : '-'}</td>
+      <td className={TDD}>{pt(x.ty_le_sua)}</td>
+      <td className={TDD}>{fmtNum(x.sl_huy)}</td>
+      <td className={TDD}>{pt(x.ty_le_huy)}</td>
+      <td className={`${TD} ${mauKhongDat(x.ty_le_khong_dat)}`}>{pt(x.ty_le_khong_dat)}</td>
     </>
   );
 }
@@ -451,15 +454,15 @@ export default function BaoCaoKiemHangPage() {
         <div className="max-w-[200px] truncate text-[11px] text-ink-soft" title={r.ma_hang || ''}>{r.ma_hang || '—'}</div>
       </div>
     ) },
-    { key: 'sl_kiem', header: 'SL kiểm', className: 'text-right tabular-nums font-medium', render: (r) => fmtNum(r.sl_kiem) },
-    { key: 'sl_dat', header: 'Đạt', className: 'text-right tabular-nums text-emerald-700 dark:text-emerald-400', render: (r) => fmtNum(r.sl_dat) },
-    { key: 'sl_sua', header: 'Sửa', className: 'text-right tabular-nums', render: (r) => (
+    { key: 'sl_kiem', header: 'SL kiểm', className: 'text-right tabular-nums font-bold text-ink', render: (r) => fmtNum(r.sl_kiem) },
+    { key: 'sl_dat', header: 'Đạt', className: 'text-right tabular-nums font-bold text-emerald-700 dark:text-emerald-400', render: (r) => fmtNum(r.sl_dat) },
+    { key: 'sl_sua', header: 'Sửa', className: 'text-right tabular-nums font-bold', render: (r) => (
       <div className="leading-tight">
         <div className={r.sl_sua ? 'text-amber-700 dark:text-amber-400' : 'text-ink-soft'}>{fmtNum(r.sl_sua)}</div>
-        {r.chua_phan_loai ? <div className="text-[10px] text-ink-soft">chưa phân loại</div> : null}
+        {r.chua_phan_loai ? <div className="text-[10px] font-normal text-ink-soft">chưa phân loại</div> : null}
       </div>
     ) },
-    { key: 'sl_huy', header: 'Hủy', className: 'text-right tabular-nums', render: (r) => (
+    { key: 'sl_huy', header: 'Hủy', className: 'text-right tabular-nums font-bold', render: (r) => (
       <span className={r.sl_huy ? 'text-rose-600 dark:text-rose-400' : 'text-ink-soft'}>{fmtNum(r.sl_huy)}</span>
     ) },
     { key: 'tho_ds', header: 'Thợ in', render: (r) => <span className="block max-w-[180px] truncate" title={r.tho_ds || ''}>{r.tho_ds || '—'}</span> },

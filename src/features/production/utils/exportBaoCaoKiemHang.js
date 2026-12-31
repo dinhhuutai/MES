@@ -2,6 +2,7 @@
 //   · "Theo dây chuyền": khuôn tờ ERP "KẾT QUẢ CHẤT LƯỢNG SẢN PHẨM" (Dây chuyền · SL kiểm · SL đạt · %Đạt ·
 //     SL chưa đạt · %Chưa đạt · SL sửa · %Sửa · SL hủy · %Hủy; chưa đạt = sửa + hủy) + các chuyền thụt lề + Tổng.
 //   · "Chi tiết": 1 dòng / 1 lượt KCS (đúng danh sách đang lọc trên trang).
+// SỐ IN ĐẬM ở mọi sheet; sheet tổng hợp chữ số to hơn + dòng Tổng nền vàng như tờ ERP (31/12/2026, `CO_TO`).
 // Ghi SỐ THẬT + numFmt (cộng/lọc tiếp được). `exceljs` LAZY import. Khuôn trình bày = `exportBaoCaoDungChuyen`.
 import { taiExcelJs } from '../../../utils/excelJs';
 
@@ -10,29 +11,32 @@ const vien = { style: 'thin', color: { argb: 'FFD0D5DD' } };
 const VIEN = { top: vien, left: vien, bottom: vien, right: vien };
 const PT = '0.00%';
 const SO = '#,##0';
+const VANG = 'FFFFFF00'; // nền dòng Tổng
+const CO_TO = 13;        // cỡ chữ sheet tổng hợp (sheet Chi tiết giữ 11)
 
 const ngayVN = (iso) => String(iso || '').split('-').reverse().join('/');
 const gioVN = (t) => (t ? new Date(t).toLocaleString('vi-VN') : '');
 
-function tieuDeBang(ws, cols) {
+function tieuDeBang(ws, cols, co = 11) {
   const r = ws.addRow(cols.map((c) => c.header));
-  r.height = 22;
+  r.height = co * 2;
   r.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.font = { bold: true, size: co, color: { argb: 'FFFFFFFF' } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XANH } };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = VIEN;
   });
 }
 
-function dong(ws, cols, x, { dam = false, nen = null, thut = false } = {}) {
+function dong(ws, cols, x, { dam = false, nen = null, thut = false, co = 11 } = {}) {
   const r = ws.addRow(cols.map((c) => c.value(x)));
+  if (co > 11) r.height = co + 7;
   r.eachCell({ includeEmpty: true }, (cell, j) => {
     const c = cols[j - 1];
     cell.border = VIEN;
     cell.alignment = { vertical: 'middle', horizontal: c.num ? 'right' : 'left', indent: thut && j === 1 ? 2 : 0 };
     if (c.fmt) cell.numFmt = c.fmt;
-    cell.font = { bold: dam, color: { argb: thut ? 'FF4B5563' : 'FF111827' } };
+    cell.font = { bold: dam || !!c.num, size: co, color: { argb: c.num ? 'FF000000' : 'FF111827' } };
     if (nen) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: nen } };
   });
 }
@@ -53,16 +57,16 @@ function dauTrang(ws, soCot, tieuDe, phuDe) {
 }
 
 const COT_SO = [
-  { header: 'SL kiểm', width: 12, num: true, fmt: SO, value: (x) => x.sl_kiem },
-  { header: 'SL đạt', width: 12, num: true, fmt: SO, value: (x) => x.sl_dat },
-  { header: '%Đạt', width: 10, num: true, fmt: PT, value: (x) => x.ty_le_dat },
+  { header: 'SL kiểm', width: 14, num: true, fmt: SO, value: (x) => x.sl_kiem },
+  { header: 'SL đạt', width: 14, num: true, fmt: SO, value: (x) => x.sl_dat },
+  { header: '%Đạt', width: 13, num: true, fmt: PT, value: (x) => x.ty_le_dat },
   // Chưa đạt = sửa + hủy (như tờ ERP: SL KĐ = SL sửa + SL hủy).
-  { header: 'SL chưa đạt', width: 12, num: true, fmt: SO, value: (x) => (Number(x.sl_sua) || 0) + (Number(x.sl_huy) || 0) },
-  { header: '%Chưa đạt', width: 11, num: true, fmt: PT, value: (x) => x.ty_le_khong_dat },
-  { header: 'SL sửa', width: 11, num: true, fmt: SO, value: (x) => x.sl_sua },
-  { header: '%Sửa', width: 10, num: true, fmt: PT, value: (x) => x.ty_le_sua },
-  { header: 'SL hủy', width: 10, num: true, fmt: SO, value: (x) => x.sl_huy },
-  { header: '%Hủy', width: 10, num: true, fmt: PT, value: (x) => x.ty_le_huy },
+  { header: 'SL chưa đạt', width: 16, num: true, fmt: SO, value: (x) => (Number(x.sl_sua) || 0) + (Number(x.sl_huy) || 0) },
+  { header: '%Chưa đạt', width: 14, num: true, fmt: PT, value: (x) => x.ty_le_khong_dat },
+  { header: 'SL sửa', width: 13, num: true, fmt: SO, value: (x) => x.sl_sua },
+  { header: '%Sửa', width: 12, num: true, fmt: PT, value: (x) => x.ty_le_sua },
+  { header: 'SL hủy', width: 12, num: true, fmt: SO, value: (x) => x.sl_huy },
+  { header: '%Hủy', width: 12.5, num: true, fmt: PT, value: (x) => x.ty_le_huy },
 ];
 
 // `bangChieu` (11/10/2026, tùy chọn) = bảng tổng hợp theo chiều đang xem trên trang ⇒ thêm 1 sheet "Theo <chiều>":
@@ -75,16 +79,16 @@ export default async function exportBaoCaoKiemHang(data, { chiTiet, moTaLoc = ''
   const phuDe = `${khoang} (06:00 → 06:00) · xuất lúc ${new Date().toLocaleString('vi-VN')}`;
 
   // ── Sheet 1: Theo dây chuyền ──────────────────────────────────────────────
-  const cot1 = [{ header: 'Dây chuyền', width: 26, value: (x) => x.ten }, ...COT_SO];
+  const cot1 = [{ header: 'Dây chuyền', width: 30, value: (x) => x.ten }, ...COT_SO];
   const ws1 = wb.addWorksheet('Theo dây chuyền');
   ws1.columns = cot1.map((c) => ({ width: c.width }));
   dauTrang(ws1, cot1.length, 'KẾT QUẢ KIỂM TRA CLSP THEO DÂY CHUYỀN', phuDe);
-  tieuDeBang(ws1, cot1);
+  tieuDeBang(ws1, cot1, CO_TO);
   (data.theo_day_chuyen || []).forEach((d) => {
-    dong(ws1, cot1, d, { dam: true, nen: 'FFF1F5FB' });
-    (d.chuyen || []).forEach((c) => dong(ws1, cot1, { ...c, ten: `${c.ma_chuyen || '—'}${c.ten_chuyen && c.ten_chuyen !== c.ma_chuyen ? ` · ${c.ten_chuyen}` : ''}` }, { thut: true }));
+    dong(ws1, cot1, d, { dam: true, nen: 'FFE3ECF9', co: CO_TO });
+    (d.chuyen || []).forEach((c) => dong(ws1, cot1, { ...c, ten: `${c.ma_chuyen || '—'}${c.ten_chuyen && c.ten_chuyen !== c.ma_chuyen ? ` · ${c.ten_chuyen}` : ''}` }, { thut: true, co: CO_TO }));
   });
-  dong(ws1, cot1, { ...data.tong, ten: 'Tổng' }, { dam: true, nen: 'FFDCE7F7' });
+  dong(ws1, cot1, { ...data.tong, ten: 'Tổng' }, { dam: true, nen: VANG, co: CO_TO + 1 });
   ws1.addRow([]);
   ws1.addRow([`SL kiểm = đạt + chưa đạt · SL chưa đạt = sửa + hủy · % = SL / SL kiểm · Sửa/hủy theo phiếu Phân loại lỗi`
     + `${data.chua_phan_loai ? ` (${data.chua_phan_loai} lượt có hàng hư CHƯA phân loại — đang tính là sửa)` : ''}`])
@@ -97,14 +101,15 @@ export default async function exportBaoCaoKiemHang(data, { chiTiet, moTaLoc = ''
       ? [chu('Chuyền', 'ma_chuyen', 12), chu('Khách hàng', 'khach', 14), chu('PO', 'po'), chu('Mã hàng', 'ma_hang', 20),
         chu('Màu vải', 'mau_vai', 16), chu('Kích vải', 'kich_vai', 12), chu('Kích phim', 'kich_phim', 12),
         chu('Code phần', 'ma_phan', 26), chu('Thợ in', 'tho_ds', 26), ...COT_SO]
-      : [{ header: bangChieu.ten, width: 30, value: (x) => x.ten }, ...COT_SO];
+      : [{ header: bangChieu.ten, width: 34, value: (x) => x.ten }, ...COT_SO];
     const wsC = wb.addWorksheet(`Theo ${bangChieu.ten}`.slice(0, 31));
     wsC.columns = cotC.map((c) => ({ width: c.width }));
     dauTrang(wsC, cotC.length, `KẾT QUẢ KIỂM TRA CLSP THEO ${bangChieu.ten.toUpperCase()}`, `${phuDe}${moTaLoc ? ` · lọc: ${moTaLoc}` : ''}`);
-    tieuDeBang(wsC, cotC);
+    const coC = bangChieu.laChiTietPhan ? 11 : CO_TO; // chi tiết phần in 18 cột — giữ cỡ 11
+    tieuDeBang(wsC, cotC, coC);
     wsC.views = [{ state: 'frozen', ySplit: wsC.rowCount }];
-    bangChieu.rows.forEach((x, i) => dong(wsC, cotC, x, { nen: i % 2 ? 'FFF8F9FB' : null }));
-    if (bangChieu.tong) dong(wsC, cotC, { ...bangChieu.tong, ten: 'Tổng', ma_chuyen: 'Tổng' }, { dam: true, nen: 'FFDCE7F7' });
+    bangChieu.rows.forEach((x, i) => dong(wsC, cotC, x, { nen: i % 2 ? 'FFF8F9FB' : null, co: coC }));
+    if (bangChieu.tong) dong(wsC, cotC, { ...bangChieu.tong, ten: 'Tổng', ma_chuyen: 'Tổng' }, { dam: true, nen: VANG, co: coC + 1 });
   }
 
   // ── Sheet 2: Chi tiết ──────────────────────────────────────────────────────
