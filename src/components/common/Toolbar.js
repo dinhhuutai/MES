@@ -12,14 +12,16 @@ import Icon from './Icon';
 // ⚠ ĐIỆN THOẠI (28/10/2026): dưới `sm` tiêu đề nhỏ lại, ô tìm trọn hàng, các nút thành 1 DẢI CUỘN NGANG.
 //   ⚠⚠ Từ `sm` trở lên GIỮ NGUYÊN bố cục cũ (29/10/2026, người dùng: "laptop/PC về như cũ") — ô tìm + nút chung 1 hàng
 //   xuống dòng, canh phải; tiêu đề không cắt. Menu thả xuống trong `children` dùng `components/common/MenuNut`.
-export default function Toolbar({ title, search, onSearch, searchPlaceholder = 'Tìm kiếm...', searchRef, onSearchEnter, children }) {
+// `gon` (31/12/2026, READY Kỹ thuật): từ `md` tiêu đề + ô tìm + nút (`Button`) nhỏ lại, bố cục giữ nguyên ⇒ nhường chỗ cho bảng.
+const NUT_GON = 'md:gap-1.5 md:[&_button.px-5]:gap-1.5 md:[&_button.px-5]:px-2.5 md:[&_button.px-5]:py-1.5 md:[&_button.px-5]:text-xs';
+export default function Toolbar({ title, search, onSearch, searchPlaceholder = 'Tìm kiếm...', searchRef, onSearchEnter, gon = false, children }) {
   return (
-    <div className="mb-3 flex flex-col gap-2 sm:mb-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-      <div className="max-sm:min-w-0">
-        <h1 className="text-base font-bold text-ink max-sm:truncate sm:text-xl">{title}</h1>
+    <div className={`mb-3 flex flex-col gap-2 sm:mb-5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 ${gon ? 'md:!mb-2 md:!gap-3' : ''}`}>
+      <div className={`max-sm:min-w-0 ${gon ? 'md:shrink-0 md:pt-1' : ''}`}>
+        <h1 className={`text-base font-bold text-ink max-sm:truncate sm:text-xl ${gon ? 'md:!text-sm xl:!text-base' : ''}`}>{title}</h1>
       </div>
       <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end">
-        <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+        <div className={`flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end ${gon ? NUT_GON : ''}`}>
           {onSearch && (
             <div className="relative w-full sm:w-56">
               <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
@@ -29,7 +31,7 @@ export default function Toolbar({ title, search, onSearch, searchPlaceholder = '
                 onChange={(e) => onSearch(e.target.value)}
                 onKeyDown={onSearchEnter ? (e) => { if (e.key === 'Enter') { e.preventDefault(); onSearchEnter(e.currentTarget.value); } } : undefined}
                 placeholder={searchPlaceholder}
-                className="h-10 w-full rounded-control border border-line pl-9 pr-3 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 sm:text-sm"
+                className={`h-10 w-full rounded-control border border-line pl-9 pr-3 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 sm:text-sm ${gon ? 'md:!h-8 md:!text-xs' : ''}`}
               />
             </div>
           )}

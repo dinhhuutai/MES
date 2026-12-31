@@ -77,6 +77,28 @@ const ITEMS = [
   { ma: 'HSKT', label: 'HSKT', perm: 'READY_HSKT' },
 ];
 
+// Số lượng (nhận vải) + hạn giao ở bảng phiên QUÉT / TÍCH (31/12/2026): 1 lần quét xác nhận MỌI đợt đang chờ của phần in ⇒
+//   `dot` = các đợt của chính lượt quét đó ([{ sl, han }], chụp lúc quét — xác nhận đủ là dòng rời bảng). SL = tổng, ≥2 đợt thì
+//   kèm SL từng đợt; hạn giao = các hạn KHÁC NHAU, sớm nhất trước. Không có đợt chờ ⇒ lấy của dòng.
+const SlQuet = ({ r, dot }) => {
+  const ds = (dot || []).map((d) => d.sl).filter((v) => v != null);
+  const tong = ds.length ? ds.reduce((a, b) => a + b, 0) : slDongReady(r);
+  if (tong == null) return '—';
+  return (
+    <>
+      {fmtNum(tong)}
+      {ds.length > 1 && <span className="block text-[11px] text-ink-soft">{ds.map((v) => fmtNum(v)).join(' + ')}</span>}
+    </>
+  );
+};
+const HanQuet = ({ r, dot }) => {
+  const theoNgay = new Map();
+  (dot || []).forEach((d) => { if (d.han) theoNgay.set(fmtDate(d.han), d.han); });
+  const ds = [...theoNgay.values()].sort((a, b) => new Date(a) - new Date(b));
+  if (!ds.length) return <HanGiaoCell gon value={r.han_giao_hang} />;
+  return ds.map((h) => <div key={h}><HanGiaoCell gon value={h} /></div>);
+};
+
 const DoneCell = (done) =>
   done ? <Badge tone="success">✓</Badge> : <span className="text-ink-soft">–</span>;
 
@@ -179,6 +201,7 @@ export default function ReadyPage() {
   // ⚠ READY dùng chung 1 bộ checklist cho mọi công đoạn ⇒ modal Quét / tích quét trên MỌI dòng (kể cả dòng Ép/Logo).
   //   Bản cũ còn ô chọn "Công đoạn" mặc định In ⇒ quét mã TDTHĐH của phần in Logo / đợt Ép báo không thấy, gõ tay thì có.
   const scanItemsRef = useRef({}); // rowId -> mảng mục đã xác nhận (để Hủy đúng)
+  const dotCuaLuotQuet = (r) => (scanItemsRef.current[r.id] || []).at(-1)?.dot; // đợt của lượt quét gần nhất
   const labelOf = (ma) => ITEMS.find((i) => i.ma === ma)?.label || ma;
   useEffect(() => {
     if (scanOpen) setScanSel(new Set(permItems.map((it) => it.ma)));
@@ -373,14 +396,14 @@ export default function ReadyPage() {
 
   const columns = [
     ...(permItems.length ? [{
-      key: 'sel', className: 'w-10', selection: true,
+      key: 'sel', className: 'w-6', selection: true,
       header: <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="Chọn tất cả" />,
       render: (r) => (
         <input type="checkbox" checked={selected.has(r._key)}
           onClick={(e) => e.stopPropagation()} onChange={() => toggleOne(r._key)} aria-label="Chọn" />
       ),
     }] : []),
-    { key: 'ma_phan', header: 'Code phần', className: 'font-medium text-ink', copyText: (r) => r.ma_phan, render: (r) => (
+    { key: 'ma_phan', header: 'Code phần', className: 'font-medium text-ink md:min-w-[6.5rem]', copyText: (r) => r.ma_phan, render: (r) => (
       <div>
         <CodePhanCongDoan ma={r.ma_phan} luong={r.luong_sx} gd={r.giai_doan} pa={r.phuong_an_in} hienLogo
           caCongDoan caHaiDot={r.ca_hai_cong_doan} paEp={r.pa_cd_ep} epTruoc={r.ep_truoc} />
@@ -450,15 +473,15 @@ export default function ReadyPage() {
         </div>
       );
     } },
-    { key: 'han_giao_hang', header: 'Hạn giao', copyText: (r) => (r.han_giao_hang ? fmtDate(r.han_giao_hang) : ''), render: (r) => <HanGiaoCell value={r.han_giao_hang} /> },
-    { key: 'tg_qua_ready', header: 'Thời gian ERP lên MES', className: 'whitespace-nowrap', copyText: (r) => (r.tg_qua_ready ? fmtDateTime(r.tg_qua_ready) : ''), render: (r) => (
+    { key: 'han_giao_hang', header: 'Hạn giao', copyText: (r) => (r.han_giao_hang ? fmtDate(r.han_giao_hang) : ''), render: (r) => <HanGiaoCell gon value={r.han_giao_hang} /> },
+    { key: 'tg_qua_ready', header: 'Thời gian ERP lên MES', copyText: (r) => (r.tg_qua_ready ? fmtDateTime(r.tg_qua_ready) : ''), render: (r) => (
       <span className="text-ink-soft">{fmtDateTime(r.tg_qua_ready)}</span>
     ) },
   ];
 
   return (
     <div>
-      <Toolbar title="Chuẩn bị kỹ thuật — READY" subtitle="Xác nhận film / khuôn / mực trước khi Release"
+      <Toolbar gon title="Chuẩn bị kỹ thuật — READY" subtitle="Xác nhận film / khuôn / mực trước khi Release"
         search={search} onSearch={setSearch}
         searchPlaceholder="Tìm code phần, mã TDTHĐH, mã hàng, màu/kích vải, kích phim...">
         {/* ⚠ Danh sách quét lấy từ `rows`, mà `rows` bị ô tìm lọc ở server ⇒ còn chữ trong ô tìm là quét phần in
@@ -513,7 +536,7 @@ export default function ReadyPage() {
 
       <FieldFilters fields={FILTER_FIELDS} values={filters} onField={(k, v) => setFilters((f) => ({ ...f, [k]: v }))} onClear={() => setFilters({})} open={showFilters} />
 
-      <DataTable columns={columns} rows={viewRows} rowKey="_key" loading={loading} sttStart={0}
+      <DataTable gon="nhat" columns={columns} rows={viewRows} rowKey="_key" loading={loading} sttStart={0}
         // Double-click 1 ô = chép đúng chữ của ô đó (27/10/2026) — bấm 1 lần vẫn mở panel.
         onCellCopy={(ok, text, col) => show(ok
           ? `Đã chép${typeof col.header === 'string' ? ` ${col.header.replace(/\s*\(\d+\)$/, '')}` : ''}: ${text.length > 60 ? `${text.slice(0, 60)}…` : text}`
@@ -614,6 +637,7 @@ export default function ReadyPage() {
         // Gần TRỌN màn hình (26/11/2026, người dùng: "modal quét tích mã ở Ready QA với Kỹ thuật cho rộng ra gần bằng toàn
         //   màn hình") — phiên quét dạng BẢNG nhiều cột.
         size="full"
+        gon
         // Neo cách mép trên thay vì canh giữa: danh sách "Đã xác nhận phiên này" dài dần ra
         // theo số mã quét, canh giữa thì mỗi lần quét cả hộp lại nhích lên.
         canhTren={24}
@@ -664,8 +688,8 @@ export default function ReadyPage() {
         secondaryLabel={(r) => [r.ten_khach_hang, r.ma_hang, r.mau_vai].filter(Boolean).join(' · ')}
         disabledScan={scanSel.size === 0}
         renderHeader={(
-          <div className="rounded-control border border-line bg-surface-muted px-3 py-2">
-            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">Mục xác nhận khi quét</div>
+          <div className="rounded-control border border-line bg-surface-muted px-3 py-2 md:flex md:h-full md:items-center md:gap-3 md:py-1">
+            <div className="mb-1.5 text-xs md:mb-0 md:shrink-0 font-semibold uppercase tracking-wide text-ink-soft">Mục xác nhận khi quét</div>
             {permItems.length === 0 ? (
               <div className="text-xs text-danger">Bạn không có quyền xác nhận mục nào.</div>
             ) : permItems.length === 1 ? (
@@ -673,7 +697,7 @@ export default function ReadyPage() {
             ) : (
               <div className="flex flex-wrap gap-3">
                 {permItems.map((it) => (
-                  <label key={it.ma} className="flex cursor-pointer items-center gap-1.5 text-sm text-ink">
+                  <label key={it.ma} className="flex cursor-pointer items-center gap-1.5 text-sm text-ink md:text-xs">
                     <input type="checkbox" checked={scanSel.has(it.ma)} onChange={() => toggleScanItem(it.ma)} />
                     {it.label}
                   </label>
@@ -696,6 +720,9 @@ export default function ReadyPage() {
           { key: 'mau_vai', header: 'Màu vải', render: (r) => r.mau_vai || '—' },
           { key: 'kich_vai', header: 'Kích vải', render: (r) => r.kich_vai || '—' },
           { key: 'kich_phim', header: 'Kích phim', render: (r) => r.kich_phim || '—' },
+          { key: 'so_luong', header: 'Số lượng', headerClassName: '!text-right', className: 'text-right tabular-nums',
+            render: (r) => <SlQuet r={r} dot={dotCuaLuotQuet(r)} /> },
+          { key: 'han_giao', header: 'Hạn giao', render: (r) => <HanQuet r={r} dot={dotCuaLuotQuet(r)} /> },
           { key: 'phuong_an_in', header: 'Phương án in', render: (r) => (
             <PhuongAnInCell value={r.phuong_an_in} hsktId={r.hskt_id} barcode={r.barcode_hskt}
               disabled={!canDoiPain} show={show} onChanged={refresh} />
@@ -732,10 +759,11 @@ export default function ReadyPage() {
             return;
           }
           const tatCaIds = [...new Set(nhom.flatMap((g) => g.dot_vai_ids))];
+          const dot = nhom.map((g) => ({ sl: slDongReady(g), han: g.han_giao_hang }));
           const nhan = nhom.length > 1
             ? `${nhom.length} đợt` : (nhom[0].loai_dot_vai || null);
           await confirmReadyItemsBatch(r.id, items.map((ma) => ({ ma })), tatCaIds, gdQ);
-          st.push({ items, dotVaiIds: tatCaIds, loai: nhan, gd: gdQ });
+          st.push({ items, dotVaiIds: tatCaIds, loai: nhan, gd: gdQ, dot });
         }}
         onUndo={async (r) => {
           const st = scanItemsRef.current[r.id] || [];

@@ -34,6 +34,8 @@ function dangBoiDen(e) {
 // gon (29/10/2026, trang Xác nhận chạy — người dùng: "chữ trong bảng nhỏ lại để thấy được nhiều cột nhất mà không cần
 //   cuộn ngang"): chữ + đệm ô nhỏ hơn, lớn dần theo màn (11px laptop → 12px lg → 13px 2xl), vùng cuộn cao hơn. Không
 //   truyền ⇒ như cũ.
+//   `gon="nhat"` (31/12/2026, READY Kỹ thuật — bảng 19 cột): chữ 11px (12px từ 1800px), ô sát nhau, badge trong ô nhỏ theo
+//   (`.bang-gon-nhat` ở index.css).
 export default function DataTable({ columns, rows, loading, rowKey = 'id', emptyText = 'Không có dữ liệu', onRowClick, sttStart, rowClassName, pageSize = 20, subRows, onCellCopy, gon = false, onRowContextMenu, renderStt }) {
   const allRows = rows || [];
   const henMo = useRef(null);
@@ -79,10 +81,15 @@ export default function DataTable({ columns, rows, loading, rowKey = 'id', empty
   // Padding/kích thước co theo bề rộng: laptop (md→xl) gọn để đỡ kéo ngang; chỉ màn RẤT rộng (2xl+) mới giãn.
   // ⚠ 28/10/2026 (người dùng: "thông tin của bảng dữ liệu phải to ra"): chữ thân bảng 13px → 14px (lg) → 15px (2xl)
   //   (trước 11 / 12 / 14px), tiêu đề 11 / 12px. Bảng nhiều cột thì cuộn ngang (vùng cuộn riêng) thay vì chữ tí hon.
-  const PAD_H = gon
+  const gonNhat = gon === 'nhat';
+  const PAD_H = gonNhat
+    ? 'px-[3px] py-1.5 min-[1800px]:px-1.5 text-[10px] min-[1800px]:text-[11px] leading-tight font-semibold uppercase text-ink-soft'
+    : gon
     ? 'px-1.5 py-1.5 2xl:px-2.5 2xl:py-2 text-[10px] lg:text-[11px] 2xl:text-xs font-semibold uppercase text-ink-soft'
     : 'px-2 py-2 lg:px-3 lg:py-2.5 2xl:px-4 2xl:py-3 text-[11px] lg:text-xs font-semibold uppercase tracking-wide text-ink-soft';
-  const PAD_C = gon
+  const PAD_C = gonNhat
+    ? 'px-[3px] py-1 min-[1800px]:px-1.5 min-[1800px]:py-1.5 align-middle'
+    : gon
     ? 'px-1.5 py-1.5 2xl:px-2.5 2xl:py-2 align-middle'
     : 'px-2 py-2 lg:px-3 lg:py-2.5 2xl:px-4 2xl:py-3 align-middle';
   // Header dính đỉnh (sticky top-0) để cuộn dọc trong bảng vẫn thấy tiêu đề.
@@ -150,12 +157,12 @@ export default function DataTable({ columns, rows, loading, rowKey = 'id', empty
       <div className="hidden md:block card overflow-hidden" aria-busy={loading || undefined}>
         {dangTaiNgam && <VachTai />}
         <div className={`overflow-auto ${gon ? 'max-h-[calc(100vh-11rem)]' : 'max-h-[calc(100vh-13rem)]'}`}>
-          <table className={`w-full ${gon ? 'text-[11px] lg:text-xs 2xl:text-[13px]' : 'text-[13px] lg:text-sm 2xl:text-[15px]'}`}>
+          <table className={`w-full ${gonNhat ? 'bang-gon-nhat text-[11px] leading-tight min-[1800px]:text-xs min-[1800px]:leading-tight' : gon ? 'text-[11px] lg:text-xs 2xl:text-[13px]' : 'text-[13px] lg:text-sm 2xl:text-[15px]'}`}>
             <thead>
               <tr className="border-b border-line bg-surface-muted/60 text-left">
                 {selCols.map(renderHeader)}
                 {showStt && (
-                  <th className={`sticky top-0 z-20 bg-surface-muted w-10 text-right ${PAD_H}`}>STT</th>
+                  <th className={`sticky top-0 z-20 bg-surface-muted ${gonNhat ? 'w-8' : 'w-10'} text-right ${PAD_H}`}>STT</th>
                 )}
                 {bodyCols.map((c) => renderHeader(c))}
                 {trailingActions.map((c) => renderHeader(c, true))}

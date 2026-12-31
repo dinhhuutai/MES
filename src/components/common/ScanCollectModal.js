@@ -25,16 +25,17 @@ const CHOT_SAU_MS = 120;
 // Bộ vạch cố định cho hình ảnh động "đang quét" (barcode + thanh dọc chạy qua lại).
 const BARS = [3, 1, 2, 4, 1, 3, 1, 1, 2, 5, 1, 2, 3, 1, 4, 1, 2, 1, 3, 2, 1, 5, 1, 3, 1, 2, 4, 1, 2, 1, 3, 1, 2, 5, 1, 3, 1, 2, 1, 4];
 
-function ScanViz() {
+function ScanViz({ gon = false }) {
   return (
-    <div className="relative mx-auto flex h-28 w-full max-w-xs items-center justify-center overflow-hidden rounded-card border border-line bg-white px-4 dark:bg-slate-900">
+    <div className={`relative flex items-center justify-center overflow-hidden rounded-card border border-line bg-white px-4 dark:bg-slate-900 ${
+      gon ? 'h-9 w-48 shrink-0' : 'mx-auto h-28 w-full max-w-xs'}`}>
       <style>{'@keyframes sc_scan{0%{left:4%}50%{left:92%}100%{left:4%}}'}</style>
-      <div className="flex h-16 items-stretch gap-[2px]">
+      <div className={`flex items-stretch ${gon ? 'h-5 gap-px' : 'h-16 gap-[2px]'}`}>
         {BARS.map((w, i) => (
           <span key={i} style={{ width: `${w}px` }} className="block bg-ink dark:bg-slate-200" />
         ))}
       </div>
-      <span className="pointer-events-none absolute top-2 bottom-2 w-[3px] rounded bg-danger shadow-[0_0_8px_2px_rgba(239,68,68,0.6)]"
+      <span className={`pointer-events-none absolute w-[3px] ${gon ? 'inset-y-1' : 'top-2 bottom-2'} rounded bg-danger shadow-[0_0_8px_2px_rgba(239,68,68,0.6)]`}
         style={{ animation: 'sc_scan 1.6s ease-in-out infinite' }} />
     </div>
   );
@@ -147,6 +148,9 @@ export default function ScanCollectModal({
   // NGĂN THỨ HAI của modal: `{ nhanQuet, nhan, node }` ⇒ đầu modal có 2 nút chuyển (phần quét / `node`). Đang ở ngăn phụ thì
   //   KHÔNG quét (tắt camera + bộ bắt phím) và ẩn nút Xác nhận; tem đã quét vẫn giữ. Không truyền ⇒ modal như cũ.
   nganPhu = null,
+  // GỌN (31/12/2026, READY Kỹ thuật — nhường chỗ cho bảng phiên quét): từ `md` mục xác nhận + chọn loại mã + hình đang quét
+  //   chung 1 hàng, ô nhập thấp, bảng phiên chữ 11px và cao hơn. Mặc định TẮT ⇒ các màn khác giữ nguyên; điện thoại như cũ.
+  gon = false,
 }) {
   // ⚠⚠ 2 CHẾ ĐỘ TÁCH RIÊNG (chốt 2026-07-30) — 'qr' | 'barcode'. Trước đây camera quét CHUNG QR + 1D
   // trong cùng một vòng nên **QR rất khó "qua"** (thực tế iPhone quét mãi không ra QR, còn reader 1D
@@ -522,8 +526,27 @@ export default function ScanCollectModal({
       - (thuTuRef.current.get(String(getId(a))) || 0))
     : selectedRows;
 
+  // CHỌN LOẠI MÃ — hiện ở MỌI màn quét. Mỗi chế độ chỉ dò 1 nhóm reader (xem ghi chú ở đầu component + cameraDecoder):
+  //   quét chung QR + 1D làm QR rất khó "qua".
+  const nutLoaiMa = (
+    <div className={`flex gap-2 ${gon ? 'md:w-64 md:shrink-0' : ''}`}>
+      {[
+        { v: 'qr', label: 'QR', icon: 'scan-line' },
+        { v: 'barcode', label: 'Mã vạch', icon: 'barcode' },
+      ].map((o) => (
+        <button key={o.v} type="button" onClick={() => setModeSel(o.v)}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-control border px-3 py-1.5 text-sm font-medium transition-colors ${gon ? 'md:text-xs' : ''} ${
+            mode === o.v ? 'border-primary bg-primary-wash/50 text-primary' : 'border-line text-ink-soft hover:text-ink'
+          }`}>
+          <Icon name={o.icon} size={14} />{o.label}
+        </button>
+      ))}
+    </div>
+  );
+  const oBang = gon ? 'px-2.5 py-2 md:px-1.5 md:py-1' : 'px-2.5 py-2'; // đệm ô bảng phiên quét
+
   return (
-    <Modal open={open} onClose={handleClose} title={title} size={size} canhTren={canhTren} chiDongBangNut={chiDongBangNut}
+    <Modal open={open} onClose={handleClose} title={title} size={size} gon={gon} canhTren={canhTren} chiDongBangNut={chiDongBangNut}
       footer={(
         <>
           <Button variant="ghost" chiXemOk onClick={handleClose}>Đóng</Button>
@@ -545,25 +568,15 @@ export default function ScanCollectModal({
         </div>
       )}
       {oNganPhu ? nganPhu.node : (
-      <div className="space-y-3">
+      <div className={gon ? 'space-y-3 md:space-y-2' : 'space-y-3'}>
         {help && <p className="rounded-control bg-surface-muted px-3 py-2 text-xs text-ink-soft">{help}</p>}
-        {renderHeader}
-
-        {/* CHỌN LOẠI MÃ — hiện ở MỌI màn quét. Mỗi chế độ chỉ dò 1 nhóm reader (xem ghi chú ở đầu
-            component + cameraDecoder): quét chung QR + 1D làm QR rất khó "qua". */}
-        <div className="flex gap-2">
-          {[
-            { v: 'qr', label: 'QR', icon: 'scan-line' },
-            { v: 'barcode', label: 'Mã vạch', icon: 'barcode' },
-          ].map((o) => (
-            <button key={o.v} type="button" onClick={() => setModeSel(o.v)}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-control border px-3 py-1.5 text-sm font-medium transition-colors ${
-                mode === o.v ? 'border-primary bg-primary-wash/50 text-primary' : 'border-line text-ink-soft hover:text-ink'
-              }`}>
-              <Icon name={o.icon} size={14} />{o.label}
-            </button>
-          ))}
-        </div>
+        {gon ? (
+          <div className="space-y-3 md:flex md:items-stretch md:gap-2 md:space-y-0">
+            <div className="min-w-0 md:flex-1">{renderHeader}</div>
+            {nutLoaiMa}
+            {usbMode && <ScanViz gon />}
+          </div>
+        ) : <>{renderHeader}{nutLoaiMa}</>}
 
         {/* Vùng quét — bọc thêm 1 lớp để NHÁY xanh/đỏ báo trúng-trượt (opt-in `nhayKhiQuet`).
             ⚠ `nhayKhiQuet=false` ⇒ class rỗng, DOM y hệt trước ⇒ 9 màn kia không đổi gì. */}
@@ -572,7 +585,7 @@ export default function ScanCollectModal({
             : nhay === 'loi' ? 'ring-4 ring-danger/60 bg-danger/5' : ''
         }`}>
         {/* ĐẦU ĐỌC USB (chỉ READY trên máy tính): không có camera, bắt phím tự động → tự xác nhận. */}
-        {usbMode && <ScanViz />}
+        {usbMode && !gon && <ScanViz />}
 
         {/* CAMERA — chỉ đọc đúng loại mã đang chọn (QR hoặc mã vạch 1D) */}
         {camMode && (
@@ -630,11 +643,11 @@ export default function ScanCollectModal({
             onChange={(e) => setManual(e.target.value)}
             onKeyDown={onPhimNhap}
             placeholder="Quét đầu đọc / nhập mã: code phần · barcode phần in · barcode HSKT · barcode đợt vải"
-            className={`min-w-0 flex-1 rounded-control border bg-surface px-3 py-2 text-base md:text-sm text-ink outline-none focus:border-primary ${
+            className={`min-w-0 flex-1 rounded-control border bg-surface px-3 py-2 text-base md:text-sm text-ink outline-none focus:border-primary ${gon ? 'md:!py-1.5 md:!text-xs' : ''} ${
               tuFocus ? 'border-primary ring-2 ring-primary/25' : 'border-line'
             }`}
           />
-          <Button type="submit" variant="secondary" disabled={!manual.trim()}>Thêm</Button>
+          <Button type="submit" variant="secondary" disabled={!manual.trim()} className={gon ? 'md:!px-3 md:!py-1.5 md:!text-xs' : ''}>Thêm</Button>
         </form>
 
         {/* Feedback tạm */}
@@ -651,7 +664,7 @@ export default function ScanCollectModal({
         {/* IMMEDIATE: lịch sử đã xác nhận phiên này (+ Hủy) */}
         {immediate ? (
           <div className="rounded-control border border-line">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface-muted px-3 py-2">
+            <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface-muted px-3 py-2 ${gon ? 'md:py-1' : ''}`}>
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Đã xác nhận phiên này ({session.length})</span>
               {sessionNut && sessionNut({ chon: dsChonPhien, boChon: boChonPhien })}
             </div>
@@ -661,22 +674,22 @@ export default function ScanCollectModal({
               /* Dạng BẢNG (READY): nhiều cột thông tin + ô đổi phương án in ngay tại dòng.
                  ⚠ `e.row` là ẢNH CHỤP lúc quét — cell nào cần sống theo dữ liệu mới phải tự giữ state
                  (xem `PhuongAnInCell`), vì khối này không được cha làm mới. */
-              <div className={`${size === 'full' ? 'max-h-[55vh]' : 'max-h-[22rem]'} overflow-auto`}>
-                <table className="w-full text-sm">
+              <div className={`${size === 'full' ? 'max-h-[55vh]' : 'max-h-[22rem]'} ${gon ? 'md:!max-h-[calc(100vh-18.5rem)]' : ''} overflow-auto`}>
+                <table className={`w-full ${gon ? 'bang-gon-nhat text-sm md:text-[11px] md:leading-tight min-[1800px]:text-xs min-[1800px]:leading-tight' : 'text-sm'}`}>
                   <thead className="sticky top-0 z-10 bg-surface-muted">
                     <tr>
                       {sessionChon && (
-                        <th className="w-8 px-2.5 py-2">
+                        <th className={`w-8 ${oBang}`}>
                           <input type="checkbox" className="h-4 w-4 cursor-pointer accent-primary" aria-label="Tích tất cả dòng phiên quét"
                             checked={tichHetPhien} onChange={() => setChonPhien(tichHetPhien ? new Set() : new Set(session.map((e) => e.id)))} />
                         </th>
                       )}
                       {sessionColumns.map((c) => (
-                        <th key={c.key} className={`whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-ink-soft ${c.headerClassName || ''}`}>
+                        <th key={c.key} className={`whitespace-nowrap text-[11px] tracking-wide ${gon ? 'md:whitespace-normal md:text-[10px] md:leading-tight md:tracking-normal' : ''} ${oBang} text-left font-bold uppercase text-ink-soft ${c.headerClassName || ''}`}>
                           {c.header}
                         </th>
                       ))}
-                      <th className="px-2.5 py-2" />
+                      <th className={oBang} />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -684,17 +697,17 @@ export default function ScanCollectModal({
                       <tr key={e.id} onContextMenu={moMenuPhien ? (ev) => moMenuPhien(e, ev) : undefined}
                         className={chonPhien.has(e.id) ? 'bg-primary/5' : ''}>
                         {sessionChon && (
-                          <td className="px-2.5 py-2">
+                          <td className={oBang}>
                             <input type="checkbox" className="h-4 w-4 cursor-pointer accent-primary" aria-label="Tích dòng"
                               checked={chonPhien.has(e.id)} onChange={() => doiChonPhien(e.id)} />
                           </td>
                         )}
                         {sessionColumns.map((c) => (
-                          <td key={c.key} className={`px-2.5 py-2 text-ink ${c.className || ''}`}>
+                          <td key={c.key} className={`${oBang} text-ink ${c.className || ''}`}>
                             {c.render ? c.render(e.row, e) : (e.row?.[c.key] ?? '—')}
                           </td>
                         ))}
-                        <td className="px-2.5 py-2 text-right">
+                        <td className={`${oBang} text-right`}>
                           <button type="button" onClick={() => undoEntry(e)}
                             className="shrink-0 rounded-control px-2 py-1 text-xs font-medium text-danger hover:bg-surface-muted">Hủy</button>
                         </td>
