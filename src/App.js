@@ -98,6 +98,10 @@ const BaoCaoTongFinishPage = taiLuoi(() => import('./features/finish/pages/BaoCa
 const DanhSachDaFinishPage = taiLuoi(() => import('./features/finish/pages/DanhSachDaFinishPage'));
 const DanhSachDonePage = taiLuoi(() => import('./features/finish/pages/DanhSachDonePage'));
 const BaoCaoTongDonePage = taiLuoi(() => import('./features/finish/pages/BaoCaoTongDonePage'));
+const RaiNoPage = taiLuoi(() => import('./features/ketoan/pages/RaiNoPage'));
+const NoTheoDonPage = taiLuoi(() => import('./features/ketoan/pages/NoTheoDonPage'));
+const DongBoSoDuPage = taiLuoi(() => import('./features/ketoan/pages/DongBoSoDuPage'));
+const ClosedFinancePage = taiLuoi(() => import('./features/closedfinance/pages/ClosedFinancePage'));
 const DashboardPage = taiLuoi(() => import('./features/dashboard/pages/DashboardPage'));
 const LichSuNghenPage = taiLuoi(() => import('./features/dashboard/pages/LichSuNghenPage'));
 const ThoiGianTramPage = taiLuoi(() => import('./features/dashboard/pages/ThoiGianTramPage'));
@@ -157,6 +161,10 @@ const PAGES = {
   '/finish/danh-sach': <DanhSachDaFinishPage />,
   '/done/bao-cao-tong': <BaoCaoTongDonePage />,
   '/done': <DanhSachDonePage />,
+  '/ke-toan/rai-no': <RaiNoPage />,
+  '/ke-toan/no': <NoTheoDonPage />,
+  '/ke-toan/dong-bo': <DongBoSoDuPage />,
+  '/closed-finance': <ClosedFinancePage />,
   '/dashboard': <DashboardPage />,
   '/dashboard/lich-su-nghen': <LichSuNghenPage />,
   '/dashboard/thoi-gian-tram': <ThoiGianTramPage />,

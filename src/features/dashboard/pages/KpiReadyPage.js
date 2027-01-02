@@ -104,7 +104,7 @@ export default function KpiReadyPage() {
   //   bằng khối "Đang tải") và không bắn toast đỏ khi người dùng không hề bấm gì.
   // ⚠ Lấy toàn bộ: giãn nhịp (`NHIP_TAI_TOAN_BO`) — xưởng xác nhận liên tục, mỗi lượt tải lại cả nghìn phần in.
   useEffect(() => () => clearTimeout(henTai.current), []);
-  useSocketReload(['ready:confirmed', 'workflow:updated', 'quality:updated', 'delivery:updated'], () => {
+  useSocketReload(['ready:confirmed', 'workflow:updated', 'quality:updated', 'delivery:updated', 'finance:updated'], () => {
     if (!data?.lay_toan_bo) { load(true); return; }
     if (henTai.current) return;
     const cho = Math.max(0, lanTai.current + NHIP_TAI_TOAN_BO - Date.now());

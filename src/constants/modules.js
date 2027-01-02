@@ -159,6 +159,33 @@ export const MODULES = [
       { ten: 'Danh sách đã DONE', route: '/done', perm: 'DONE_VIEW' },
     ],
   },
+  // ─── KẾ TOÁN + CLOSED FINANCE (mig 145) ──────────────────────────────────
+  // Kế toán có số tiền (rải nợ, nợ theo đơn / hóa đơn, số dư đầu). Closed Finance cho mọi phòng xem đơn đã thu đủ + DONE, KHÔNG có số tiền.
+  //   Quyền gác lại ở BE `congno.routes.js`.
+  {
+    ma: 'TAI_CHINH',
+    ten: 'Kế toán',
+    icon: 'wallet',
+    base: '/ke-toan',
+    perm: ['FINANCE_VIEW', 'FINANCE_MANAGE'],
+    mau: 'bg-yellow-50 text-yellow-700',
+    children: [
+      { ten: 'Rải nợ', route: '/ke-toan/rai-no', perm: ['FINANCE_VIEW', 'FINANCE_MANAGE'] },
+      { ten: 'Nợ theo đơn hàng', route: '/ke-toan/no', perm: ['FINANCE_VIEW', 'FINANCE_MANAGE'] },
+      { ten: 'Đồng bộ và số dư đầu', route: '/ke-toan/dong-bo', perm: ['FINANCE_VIEW', 'FINANCE_MANAGE'] },
+    ],
+  },
+  {
+    ma: 'CLOSED_FINANCE',
+    ten: 'Closed Finance',
+    icon: 'lock',
+    base: '/closed-finance',
+    perm: ['CLOSED_FINANCE_VIEW', 'FINANCE_VIEW', 'FINANCE_MANAGE'],
+    mau: 'bg-cyan-50 text-cyan-700',
+    children: [
+      { ten: 'Danh sách Closed Finance', route: '/closed-finance', perm: ['CLOSED_FINANCE_VIEW', 'FINANCE_VIEW', 'FINANCE_MANAGE'] },
+    ],
+  },
   {
     ma: 'DASHBOARD',
     ten: 'Dashboard',
